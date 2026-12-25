@@ -40,7 +40,11 @@ from qalam.pipeline.dedup import repair_chapter_text
 from qalam.pipeline.engine import DEFAULT_PROJECTS_DIR, StageName, TranslationPipeline
 from qalam.pipeline.usage import summarize_usage
 from qalam.style.auditor import audit_chapter
-from qalam.style.benchmark import run_aranjiyyah_benchmark
+from qalam.style.benchmark import (
+    benchmark_project_corpus,
+    judge_chapter_literary_quality,
+    run_aranjiyyah_benchmark,
+)
 from qalam.style.linter import lint_arabic_text, load_aranjiyyah_rules
 
 # Ensure UTF-8 stdout/stderr on Windows consoles so Arabic renders cleanly
@@ -609,28 +613,95 @@ def lint(
 
 
 @app.command()
-def benchmark() -> None:
-    """Run the 20-passage golden Anti-‘Aranjiyyah benchmark suite."""
+def benchmark(
+    project: str | None = typer.Option(None, "--project", "-p", help="Benchmark real translated chapters in this project."),
+    chapter: str | None = typer.Option(None, "--chapter", "-c", help="Specific chapter ID for --judge."),
+    judge: bool = typer.Option(False, "--judge", help="Run blind adversarial Arabic literary critic (Gemini by default)."),
+    judge_model: str = typer.Option("gemini:gemini-3.8-flash", "--judge-model", help="Critic model spec as provider:model."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Run the 4-tier adversarial Anti-‘Aranjiyyah benchmark, stylometrics & optional blind critic."""
     res = run_aranjiyyah_benchmark()
     rule_count = len(load_aranjiyyah_rules().get("rules", []))
     console.print(
         Panel(
-            f"Rules loaded: [bold]{rule_count}[/bold]\n"
-            f"Clean prose avg: [bold green]{res['clean_avg']}/100[/bold green] "
-            f"(false positives: {res['false_positives_on_clean']})\n"
-            f"Dirty prose avg: [bold red]{res['dirty_avg']}/100[/bold red] "
-            f"(detection rate: {res['detection_rate_on_dirty'] * 100:.1f}%)\n"
-            f"Separation margin: [bold cyan]{res['separation_margin']}[/bold cyan]",
-            title="Anti-‘Aranjiyyah Golden Benchmark",
+            f"Rules loaded: [bold]{rule_count}[/bold] (40 passages, 4 tiers)\n"
+            f"Tier 1 Clean avg:       [bold green]{res['clean_avg']}/100[/bold green] (FP: {res['false_positives_on_clean']})\n"
+            f"Tier 2 False-Friends:   [bold green]{res['trap_avg']}/100[/bold green] (FP: {res['false_positives_on_traps']})\n"
+            f"Tier 3 Subtle calques:  [bold yellow]{res['subtle_avg']}/100[/bold yellow] (detect: {res['detection_rate_on_subtle'] * 100:.1f}%)\n"
+            f"Tier 4 Heavy calques:   [bold red]{res['dirty_avg']}/100[/bold red] (detect: {res['detection_rate_on_dirty'] * 100:.1f}%)\n"
+            f"Precision: {res['precision']:.3f} | Recall: {res['recall']:.3f} | F1: [bold cyan]{res['f1_score']:.3f}[/bold cyan]\n"
+            f"Margins — Dirty: [bold]{res['separation_margin']}[/bold] | Subtle: [bold]{res['subtle_margin']}[/bold]",
+            title="Anti-‘Aranjiyyah Adversarial Benchmark v2",
         )
     )
-    table = Table(title="Per-Passage Results")
+
+    if project:
+        pipe = _pipe(project, projects_dir)
+        rows = benchmark_project_corpus(pipe)
+        if rows:
+            st = Table(title=f"Real-Chapter Stylometric Benchmark: {project}")
+            st.add_column("Chapter")
+            st.add_column("Words", justify="right")
+            st.add_column("Lint", justify="right")
+            st.add_column("Calques/1k", justify="right")
+            st.add_column("MATTR", justify="right")
+            st.add_column("Rhythm CV", justify="right")
+            st.add_column("Cohesion", justify="right")
+            st.add_column("Voice Div", justify="right")
+            st.add_column("Craft", justify="right")
+            for r in rows:
+                st.add_row(
+                    r["chapter_id"],
+                    str(r["ar_words"]),
+                    str(r["aranjiyyah_score"]),
+                    f"{r['calques_per_1k']:.2f}",
+                    f"{r['mattr_100']:.3f}",
+                    f"{r['sentence_rhythm_cv']:.3f}",
+                    f"{r['syndetic_cohesion']:.2f}",
+                    f"{r['voice_divergence']:.3f}",
+                    f"{r['craft_score']:.1f}",
+                )
+            console.print(st)
+
+        if judge:
+            targets = [chapter] if chapter else [r["chapter_id"] for r in rows]
+            for cid in targets:
+                try:
+                    jres = judge_chapter_literary_quality(pipe, cid, judge_spec=judge_model)
+                except Exception as exc:
+                    console.print(f"[yellow]Blind judge failed for {cid}: {exc}[/yellow]")
+                    continue
+                console.print(
+                    Panel(
+                        f"Judge: {jres['judge_model']}\n"
+                        f"Overall Literary Score: [bold]{jres['literary_score']}/100[/bold]\n"
+                        f"Fidelity: {jres['fidelity']} | Anti-‘Aranjiyyah: {jres['aranjiyyah_purity']} | "
+                        f"Elegance: {jres['literary_elegance']} | Voice: {jres['character_voice']} | "
+                        f"Cohesion: {jres['cohesion_grammar']}\n\n"
+                        f"{jres['verdict']}",
+                        title=f"Blind Literary Critic: {cid}",
+                    )
+                )
+                for idx, crit in enumerate(jres["critiques"], start=1):
+                    console.print(
+                        f"  [yellow]{idx}.[/yellow] «{crit.get('quote', '')}»\n"
+                        f"     Issue: {crit.get('issue', '')}\n"
+                        f"     Better: [green]{crit.get('better_ar', '')}[/green]"
+                    )
+        return
+
+    table = Table(title="Per-Passage Results (4 Tiers)")
     table.add_column("Passage")
-    table.add_column("Group")
+    table.add_column("Tier")
     table.add_column("Score", justify="right")
     table.add_column("Findings", justify="right")
     for item in res["clean_results"]:
         table.add_row(item["id"], "[green]clean[/green]", str(item["score"]), str(item["findings"]))
+    for item in res["trap_results"]:
+        table.add_row(item["id"], "[cyan]trap[/cyan]", str(item["score"]), str(item["findings"]))
+    for item in res["subtle_results"]:
+        table.add_row(item["id"], "[yellow]subtle[/yellow]", str(item["score"]), str(item["findings"]))
     for item in res["dirty_results"]:
         table.add_row(item["id"], "[red]dirty[/red]", str(item["score"]), str(item["findings"]))
     console.print(table)

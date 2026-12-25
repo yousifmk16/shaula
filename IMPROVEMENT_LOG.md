@@ -465,3 +465,36 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - `arc7-ch04`: **A (90) → A+ (100/100)** (**zero findings across every metric!**).
   - `ruff`: All checks passed | `pytest`: **`57/57 passed`** | `qalam benchmark`: `100.0/100` clean / `51.6` dirty.
 - **Next Step:** Iteration 19 — Translate `arc7-ch05` (*Being a Man is Tough*) live, refresh 5-chapter exports & workbench, and sync dual-source Arc 7 chapters 6–7.
+
+---
+
+## Iteration 19 — Anti-‘Aranjiyyah v3 (61 rules), 4-Tier Adversarial Benchmark v2, Real-Chapter Stylometrics, Blind Judge & Live `arc7-ch05`
+- **Date:** 2026-12-25
+- **Trigger:** User feedback: *"is scoring 100 this easy? then i want better benchamark"*.
+- **Weakness Targeted:** Previous 20-passage benchmark only tested obvious calques, and linear length scaling allowed 4,000+ word chapters with findings to round right back to `100/100`. Also `gemini-2.5-flash` returned HTTP 404 (deprecated for new users).
+- **Changes Made:**
+  - `src/qalam/style/aranjiyyah.yaml`: Upgraded to **v3.0 (61 rules)** adding 16 subtle translatese rules (`كلما... كلما`, `كان هناك`, `حقيقة أن`, `الأمر الذي`, `من أجل أن`, `بسبب حقيقة`, `كنتيجة لـ`, `لم يستطع منع نفسه`, `شعر بـ [emotion]`, `وجد نفسه مضطراً`, `اتخذ قراراً`, `قدّم مساعدة/اعتذار`, `نوع من`, `إلى حد ما`, `بطريقة أو بأخرى`, `بمعنى آخر`).
+  - `src/qalam/style/linter.py`: Replaced linear scaling past 200 words with sublinear scaling `4.0 + ((total_words - 200) / 250.0) ** 0.75` and capped score at `99` whenever any finding exists.
+  - `src/qalam/style/benchmark.py` & `src/qalam/cli.py`:
+    - Expanded linter benchmark to **40 passages across 4 tiers**: Clean, False-Friend Traps, Subtle Translatese, Heavy ‘Aranjiyyah (with Precision/Recall/F1).
+    - Added **Real-Chapter Stylometrics** (`MATTR-100`, `Rhythm CV`, `Syndetic Cohesion`, `Voice Divergence`, `Calques/1k`, `Craft Score` via `qalam benchmark --project <slug>`).
+    - Added **Blind Adversarial Literary Critic Judge** (`qalam benchmark --project <slug> --judge`, defaults to Gemini with 0% Claude quota).
+  - `src/qalam/llm/providers.py`: Updated `DEFAULT_GEMINI_FALLBACK_MODELS` from retired `gemini-2.5-flash` → `("gemini-3.5-flash-lite", "gemini-flash-latest")`.
+  - Translated **FULL `arc7-ch05`** (*Being a Man is Tough*, 7,110 EN / 13,290 JP, 5/5 scenes) live across 5 chunks.
+  - Staged dual-source aligned **`arc7-ch06`** (3/3 scenes, 0 warnings) and **`arc7-ch07`** (4/4 scenes, 0 warnings).
+  - Refreshed 5-chapter exports (`epub`, `html`, `workbench`, `diff_report.html`, HF dataset).
+- **Before → After Metrics:**
+  - **4-Tier Adversarial Linter Benchmark (61 rules, 40 passages):** Clean **`100.0`** (FP: `0`), Traps **`100.0`** (FP: `0`), Subtle **`68.2`** (`100%` detect), Dirty **`51.6`** (`100%` detect), **F1 `1.000`**, Margins Dirty `48.4` / Subtle `31.8`.
+  - **Real-Chapter Stylometric Benchmark (5 chapters, `26,150` AR words, `1,344` DPO pairs):**
+    - `arc7-ch01`: 7,084 AR | Audit **A+ 98** | Lint `99` | `0.28/1k` | MATTR `0.818` | CV `0.530` | Cohesion `0.50` | Voice `0.844` | **Craft `89.4`**
+    - `arc7-ch02`: 5,538 AR | Audit **A+ 99** | Lint `99` | `0.18/1k` | MATTR `0.829` | CV `0.552` | Cohesion `0.55` | Voice `0.837` | **Craft `91.6`**
+    - `arc7-ch03`: 4,260 AR | Audit **A+ 99** | Lint `99` | `0.23/1k` | MATTR `0.810` | CV `0.547` | Cohesion `0.37` | Voice `0.855` | **Craft `87.6`**
+    - `arc7-ch04`: 4,186 AR | Audit **A+ 100** | Lint `100` | `0.00/1k` | MATTR `0.832` | CV `0.543` | Cohesion `0.46` | Voice `0.866` | **Craft `92.7`**
+    - `arc7-ch05`: 5,082 AR | Audit **A+ 99** | Lint `99` | `0.20/1k` | MATTR `0.804` | CV `0.582` | Cohesion `0.54` | Voice `0.846` | **Craft `89.6`**
+  - `ruff`: All checks passed | `pytest`: **`59/59 passed`**.
+  - Usage ledger: 66 calls, 174,058 in / 635,705 out tokens, `$9.4586` list-cost equivalent.
+  - Claude 5-hour quota: **`42.0%` used / 95% ceiling** (~225 min left; 7-day: `55.0%`).
+- **Next Hypotheses (Wave 9):**
+  1. Re-run `qalam benchmark --project rezero-arc7 --chapter arc7-ch03 --judge --judge-model gemini:gemini-3.5-flash-lite` to collect real blind-critic Arabic rewrites.
+  2. Fix the 1 subtle calque surfaced by v3 in `arc7-ch03` (`Craft 87.6`) and improve cohesion where low (`0.37`).
+  3. Translate **`arc7-ch06`** and **`arc7-ch07`** live while Claude 5-hour quota remains under 95%.

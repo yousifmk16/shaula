@@ -5,7 +5,7 @@
 metadata:
   source_book: "العرنجية: بلسان عربي هجين"
   author: "أحمد الغامدي"
-  version: "2.0"
+  version: "3.0"
   description: "قواعد تنقية الترجمة العربية الروائية من القوالب الأعجمية والترجمة الحرفية وتنضيدها طباعياً."
 
 categories:
@@ -400,6 +400,135 @@ rules:
     pattern: "أول(?:اً|ا|ًا)\\s+وقبل\\s+كل\\s+شيء"
     message: "«أولاً وقبل كل شيء» ترجمة حرفية لـ (first and foremost)."
     suggestion: "اكتفِ بـ «قبل كل شيء» أو «أوّلَ الأمر»."
+
+  # --- قوالب عرنجية دقيقة ومموّهة (الإصدار 3.0) ---
+  - id: gram_double_kullama
+    category: grammar_prepositions
+    severity: high
+    penalty: 6
+    pattern: "كلما[^.!؟\\n]{3,90}كلما"
+    message: "تكرار «كلما» في جواب الشرط من أشهر أخطاء العرنجية (the more ... the more)."
+    suggestion: "احذف «كلما» الثانية (مثال: «كلما اشتدّ الخطبُ ازداد ثباتاً»)."
+
+  - id: gram_kana_hunaka
+    category: grammar_prepositions
+    severity: medium
+    penalty: 4
+    pattern: "(?:كان|كانت|يكون|تكون)\\s+هناك"
+    message: "تركيب «كان هناك» يحاكي البنية الوجودية الإنجليزية (there was/were)."
+    suggestion: "قدّم شبه الجملة أو استخدم «ثَمَّ» أو الفعل مباشرةً (مثال: «كان في الغابة سكون»)."
+
+  - id: gram_haqiqat_an
+    category: grammar_prepositions
+    severity: medium
+    penalty: 4
+    pattern: "حقيقة\\s+أن(?:ّ)?"
+    message: "«حقيقة أنّ» ترجمة حرفية لـ (the fact that)."
+    suggestion: "استغنِ عن «حقيقة» واكتفِ بـ «أنّ» أو «كونِه»."
+
+  - id: gram_al_amr_alladhi
+    category: grammar_prepositions
+    severity: medium
+    penalty: 4
+    pattern: "(?:الأمر|الشيء)\\s+الذي"
+    message: "«الأمر/الشيء الذي» ترجمة حرفية للضمير الموصول الجُملي الإنجليزي (which)."
+    suggestion: "استخدم «ما»، أو اربط بالفاء السببية، أو «وهو ما» عند اللزوم."
+
+  - id: gram_min_ajl_an
+    category: grammar_prepositions
+    severity: low
+    penalty: 2
+    pattern: "من\\s+أجل\\s+أن"
+    message: "تطويل «من أجل أن» ترجمةً لـ (in order to)."
+    suggestion: "اكتفِ بـ «كي»، أو «لكي»، أو لام التعليل."
+
+  - id: gram_bi_sabab_haqiqat
+    category: grammar_prepositions
+    severity: high
+    penalty: 5
+    pattern: "بسبب\\s+حقيقة"
+    message: "«بسبب حقيقة» ترجمة حرفية ثقيلة لـ (due to the fact that)."
+    suggestion: "اكتفِ بـ «لأنّ» أو «إذ» أو «بسبب» مباشرةً."
+
+  - id: gram_ka_natija
+    category: grammar_prepositions
+    severity: medium
+    penalty: 4
+    pattern: "كنتيجة\\s+ل"
+    message: "«كنتيجة لـ» ترجمة حرفية لـ (as a result of)."
+    suggestion: "استعمل «جرّاء»، «بسبب»، «إثر»، أو الفاء السببية."
+
+  - id: morph_lam_yastati_man
+    category: morphology_verbs
+    severity: high
+    penalty: 5
+    pattern: "(?:لم|لا)\\s+(?:يستطع|تستطع|أستطع|يستطيع|تستطيع)\\s+(?:منع|إيقاف)\\s+نفس"
+    message: "«لم يستطع منع نفسه من» ترجمة حرفية لـ (couldn't stop himself from)."
+    suggestion: "استعمل «لم يملك نفسه»، أو «غلبه ...»، أو «اندفع دون إرادته»."
+
+  - id: morph_shaara_bi_emotion
+    category: morphology_verbs
+    severity: medium
+    penalty: 3
+    pattern: "(?:شعر|شعرت|يشعر|تشعر)\\s+ب(?:الخوف|الغضب|الحزن|الألم|التوتر|القلق|الصدمة|الدهشة|الندم|الذنب|الارتياح|الإحباط|اليأس)"
+    message: "إسناد الانفعال إلى «شعر بـ» أسلوب مترجم عن (felt fear/anger/sadness)."
+    suggestion: "استعمل الفعل الانفعالي المباشر: «خاف»، «غضب»، «حزن»، «ذُهل»، «اعتراه القلق»."
+
+  - id: morph_yajid_nafsahu
+    category: morphology_verbs
+    severity: medium
+    penalty: 4
+    pattern: "(?:وجد|وجدت|يجد|تجد)\\s+نفس(?:ه|ها)\\s+(?:في|أمام|مضطر|عاجز|مجبر)"
+    message: "«وجد نفسه مضطراً/في» ترجمة حرفية لـ (found himself forced/in)."
+    suggestion: "استعمل «ألفى نفسه»، أو «اضطُرّ»، أو ادخل إلى الحالة مباشرةً."
+
+  - id: morph_ittakhadha_qarar
+    category: morphology_verbs
+    severity: medium
+    penalty: 4
+    pattern: "(?:اتخذ|اتخذت|يتخذ|تتخذ)\\s+(?:قرار|خطوة|إجراء)"
+    message: "فعل خفيف مترجم (made a decision / took a step)."
+    suggestion: "استعمل الفعل المباشر: «قرّر»، «أقدم على»، «بادر إلى»."
+
+  - id: morph_qaddama_light
+    category: morphology_verbs
+    severity: medium
+    penalty: 4
+    pattern: "(?:قدّم|قدم|قدّمت|قدمت|يقدم)\\s+(?:مساعدة|اعتذار|شكر|تفسيراً|تفسير)"
+    message: "فعل خفيف مترجم (offered help/apology/explanation)."
+    suggestion: "استعمل الفعل المباشر: «أعان»، «اعتذر»، «شكر»، «فسّر»."
+
+  - id: lex_naw_min
+    category: lexicon_cliches
+    severity: low
+    penalty: 3
+    pattern: "نوع(?:اً|ا|ًا)?\\s+(?:من|ما)"
+    message: "تعبير «نوع من / نوعاً ما» تحوّط مترجم عن (a kind of / sort of)."
+    suggestion: "احذفه إن كان حشواً أو استعمل «ضرب من» أو «بعض الشيء»."
+
+  - id: lex_ila_hadd_ma
+    category: lexicon_cliches
+    severity: low
+    penalty: 3
+    pattern: "إلى\\s+حد(?:ّ)?\\s+ما"
+    message: "«إلى حدٍّ ما» تحوّط مترجم عن (to some extent)."
+    suggestion: "استعمل «بعض الشيء» أو «قليلاً» أو «شبه»."
+
+  - id: lex_bi_tariqa_aw_ukhra
+    category: lexicon_cliches
+    severity: medium
+    penalty: 4
+    pattern: "بطريقة\\s+أو\\s+بأخرى"
+    message: "«بطريقة أو بأخرى» ترجمة حرفية لـ (one way or another)."
+    suggestion: "استعمل «على أيّ حال» أو «بوجهٍ ما»."
+
+  - id: lex_bi_mana_akhar
+    category: lexicon_cliches
+    severity: low
+    penalty: 2
+    pattern: "بمعنى\\s+آخر"
+    message: "«بمعنى آخر» قالب تفسيري مترجم عن (in other words)."
+    suggestion: "استعمل «أي» أو «بعبارةٍ أوضح» أو «خلاصةُ القول»."
 
   # --- الترقيم والتنضيد العربي ---
   - id: typo_latin_comma

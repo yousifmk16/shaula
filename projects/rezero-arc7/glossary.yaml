@@ -2,132 +2,154 @@ entries:
 - en: Return by Death
   jp: 死に戻り
   ar: العودة بالموت
+  aliases: []
   category: magic
   notes: قدرة سوبارو المحظور ذكرها؛ تثير عبق الساحرة عند محاولة البوح بها.
   status: approved
 - en: Witch Cult
   jp: 魔女教
   ar: طائفة الساحرة
+  aliases: []
   category: faction
   notes: ''
   status: approved
 - en: Sin Archbishop
   jp: 大罪司教
   ar: رئيس أساقفة الخطيئة
+  aliases: []
   category: title
   notes: ''
   status: approved
 - en: Witch of Envy
   jp: 嫉妬の魔女
   ar: ساحرة الحسد
+  aliases: []
   category: title
   notes: ''
   status: approved
 - en: Witch's Miasma
   jp: 魔女の残り香
   ar: عبق الساحرة
+  aliases: []
   category: magic
   notes: الرائحة الملعونة العالقة بسوبارو التي تنفّر ريم وتثير ريبتها.
   status: approved
 - en: Authority
   jp: 権能
   ar: السلطة
+  aliases: []
   category: magic
   notes: ''
   status: approved
 - en: Divine Protection
   jp: 加護
   ar: الحماية الإلهية
+  aliases: []
   category: magic
   notes: ''
   status: approved
 - en: Vollachian Empire
   jp: ヴォラキア帝国
   ar: إمبراطورية فولاكيا
+  aliases: []
   category: location
   notes: الإمبراطورية الجنوبية المجاورة القائمة على مبدأ القوة والبقاء للأقوى.
   status: approved
 - en: Kingdom of Lugunica
   jp: ルグニカ王国
   ar: مملكة لوغونيكا
+  aliases: []
   category: location
   notes: ''
   status: approved
 - en: Nine Divine Generals
   jp: 九神将
   ar: القادة الإلهيون التسعة
+  aliases: []
   category: faction
   notes: نخبة قادة إمبراطورية فولاكيا.
   status: approved
 - en: Pleiades Watchtower
   jp: プレアデス監視塔
   ar: برج مراقبة الثريا
+  aliases: []
   category: location
   notes: الموقع الذي انتهت فيه أحداث القوس السادس.
   status: approved
 - en: Augria Sand Dunes
   jp: アウグリア砂丘
   ar: كثبان أوغريا الرملية
+  aliases: []
   category: location
   notes: ''
   status: approved
 - en: Gate
   jp: ゲート
   ar: البوابة
+  aliases: []
   category: magic
   notes: عضو تصريف المانا؛ بوابة سوبارو معطوبة ويحتاج لتفريغها.
   status: approved
 - en: Mana
   jp: マナ
   ar: المانا
+  aliases: []
   category: magic
   notes: ''
   status: approved
 - en: Mana Poisoning
   jp: マナ酔い
   ar: التسمّم بالمانا
+  aliases: []
   category: magic
   notes: ''
   status: approved
 - en: Shudrak
   jp: シュドラク
   ar: قبيلة شودراك
+  aliases: []
   category: faction
   notes: قبيلة المحاربات في غابة بادهايم.
   status: approved
 - en: Buddheim Jungle
   jp: バドハイム密林
   ar: غابة بادهايم
+  aliases: []
   category: location
   notes: ''
   status: approved
 - en: Guaral
   jp: グァラル
   ar: غوارال
+  aliases: []
   category: location
   notes: المدينة المحصّنة في فولاكيا.
   status: approved
 - en: Chaosflame
   jp: カオスフレーム
   ar: كاوس فليم
+  aliases: []
   category: location
   notes: مدينة الشياطين المحصّنة في فولاكيا.
   status: approved
 - en: Yang Sword
   jp: 陽剣
   ar: سيف اليانغ
+  aliases: []
   category: item
   notes: ''
   status: approved
 - en: Divine Dragon
   jp: 神龍
   ar: التنين الإلهي
+  aliases: []
   category: title
   notes: لقب التنين الحارس فولكانيكا (مميز عن تنين الأرض 地竜).
   status: approved
 - en: Green Room
   jp: 緑部屋
   ar: الحجرة الخضراء
+  aliases: []
   category: location
   notes: الغرفة المكسوة بالنباتات في برج مراقبة الثريا التي كانت تشفي الجراح بفضل
     روحها اللطيفة.
@@ -135,6 +157,7 @@ entries:
 - en: Earth Dragon
   jp: 地竜
   ar: تنين الأرض
+  aliases: []
   category: general
   notes: المخلوقات الشبيهة بالزواحف الضخمة المستخدمة للركوب والجر في عالم ري زيرو،
     وباتراش إحداها.
@@ -142,24 +165,28 @@ entries:
 - en: Sand-sea
   jp: 砂海
   ar: بحر الرمال
+  aliases: []
   category: location
   notes: الصحراء الرملية الشاسعة المحيطة ببرج مراقبة الثريا في أوغريا.
   status: approved
 - en: Shamak
   jp: シャマク
   ar: شاماك
+  aliases: []
   category: magic
   notes: سحر الظل والين الأساسي، وتقوم خاصيته الجوهرية على الفصل المكاني أو الحسي.
   status: approved
 - en: Door Crossing
   jp: 扉渡り
   ar: عبور الأبواب
+  aliases: []
   category: magic
   notes: التعويذة المكانية الخاصة ببياتريس للربط بين الأبواب والغرف الشاغرة.
   status: approved
 - en: Synesthesia
   jp: 共感覚
   ar: التراسل الحسي
+  aliases: []
   category: magic
   notes: الرابط الغريزي التخاطري بين الأختين التوأم رام وريم الذي ينقل المشاعر والأعباء
     ومؤشرات الحياة.
@@ -167,6 +194,7 @@ entries:
 - en: Sanpakugan
   jp: 三白眼
   ar: العينان ثلاثيتا البياض
+  aliases: []
   category: general
   notes: صفة خلقية في عيني سوبارو حيث يظهر بياض العين من ثلاثة أطراف فتبدو نظراته
     شرسة ومريبة.
@@ -174,6 +202,7 @@ entries:
 - en: Hall of Memories
   jp: 記憶の回廊
   ar: دهليز الذكريات
+  aliases: []
   category: location
   notes: البعد الروحي المتسامي الذي واجه فيه سوبارو رئيسة أساقفة النهم لويس أرنيب
     في القوس السادس.
@@ -181,36 +210,42 @@ entries:
 - en: Gluttony
   jp: 暴食
   ar: النهم
+  aliases: []
   category: title
   notes: إحدى الخطايا السبع ولقب رؤساء أساقفة النهم.
   status: approved
 - en: Royal Selection
   jp: 王選
   ar: الاختيار الملكي
+  aliases: []
   category: faction
   notes: التنافس على عرش مملكة لوغونيكا.
   status: approved
 - en: Picoutatte
   jp: ピックタット
   ar: بيكوتات
+  aliases: []
   category: location
   notes: مدينة في مملكة لوغونيكا.
   status: approved
 - en: Crimson Scorpion
   jp: 小紅蠍
   ar: العقرب القرمزي الصغير
+  aliases: []
   category: magic
   notes: لقب شاولا في برج مراقبة الثريا.
   status: approved
 - en: Oni
   jp: 鬼
   ar: الأوني
+  aliases: []
   category: faction
   notes: قبيلة رام وريم.
   status: approved
 - en: Concealment
   jp: 姿隠し
   ar: حجب المرأى
+  aliases: []
   category: item
   notes: خاصية أو أداة سحرية بحوزة فينسنت تحجب الرؤية البصرية لكنها لا تخفي الوجود
     ولا الحس الفيزيائي.
@@ -218,24 +253,28 @@ entries:
 - en: Guiltywhip
   jp: ギルティウィップ
   ar: سوط الذنب
+  aliases: []
   category: item
   notes: سوط سوبارو الجلدي المفضل المصنوع من مواد وحش الغيلتيلو (Guiltilaw).
   status: approved
 - en: Line of wolves
   jp: 狼の列
   ar: صفوف الذئاب
+  aliases: []
   category: general
   notes: تعبير مجازي فولاكي شائع يقيس به القوي والضعيف نسبة لأرض الذئاب.
   status: approved
 - en: Snare trap
   jp: 蔦の輪っかの罠
   ar: مصيدة العروة الخانقة
+  aliases: []
   category: item
   notes: الفخ المصنوع من حبال اللبلاب الذي يطبق على الكاحل ويعلق الضحية في الهواء.
   status: approved
 - en: Teketeke
   jp: テケテケ
   ar: شبح التيكي تيكي الزاحف
+  aliases: []
   category: general
   notes: أسطورة مدنية يابانية لكائن يزحف على أطرافه العلوية بسرعة خاطفة، استخدمه سوبارو
     كتشبيه مجازي لحركة ريم المقعدة بساقيها.
@@ -243,6 +282,7 @@ entries:
 - en: Spartan (training)
   jp: スパルタ
   ar: تدريب إسبرطي قارس
+  aliases: []
   category: general
   notes: وصف سوبارو لقسوة التدريب وصعوبته البالغة على يد كليند.
   status: approved
@@ -262,4 +302,27 @@ entries:
   - قوس جبارة
   category: item
   notes: السلاح الجبار ذو القوة التدميرية الاستثنائية الذي تستخدمه تاريتا.
+  status: approved
+- en: Taiga drama
+  jp: 大河ドラマ
+  ar: دراما الملاحم التأريخية (التايغا)
+  aliases: []
+  category: general
+  notes: المسلسلات الدرامية التاريخية اليابانية الضخمة التي تجسد الحروب الإقطاعية
+    وحشود الجيوش؛ استدعاها سوبارو لوصف هيبة المعسكر.
+  status: approved
+- en: Antlion pit
+  jp: 蟻地獄
+  ar: وهدة أُسْدِ النمل
+  aliases: []
+  category: general
+  notes: المصيدة الرملية القمعية المخروطية التي تقع فيها الحشرات فتنزلق حتماً؛ استخدمها
+    سوبارو مجازاً للغرق في غيبوبة اللاوعي.
+  status: approved
+- en: Cardiopulmonary Resuscitation (CPR)
+  jp: 心肺蘇生
+  ar: الإنعاش القلبي الرئوي
+  aliases: []
+  category: general
+  notes: الإسعاف الأولي الدنيوي الذي يمارسه سوبارو لضغط صدر ريم وإخراج الماء من جوفها.
   status: approved

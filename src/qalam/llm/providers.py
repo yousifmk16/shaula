@@ -55,7 +55,7 @@ def _split_system_and_chat(messages: list[LLMMessage]) -> tuple[str, list[LLMMes
     return "\n\n".join(system_parts), chat_messages
 
 
-DEFAULT_GEMINI_FALLBACK_MODELS: tuple[str, ...] = ("gemini-2.5-flash", "gemini-flash-latest")
+DEFAULT_GEMINI_FALLBACK_MODELS: tuple[str, ...] = ("gemini-3.5-flash-lite", "gemini-flash-latest")
 
 
 class GeminiProvider(LLMProvider):

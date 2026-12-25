@@ -181,11 +181,15 @@ def lint_arabic_text(
                 )
             )
 
-    # Normalize penalty relative to passage length (~50 words = 1.0x unit) so
-    # error-dense passages drop sharply while long clean chapters stay ~95-100.
-    length_factor = max(total_words / 50.0, 0.22)
+    # Sublinear length scaling past 200 words so findings in 4k-8k word chapters
+    # visibly deduct points instead of silently rounding back to 100.
+    if total_words <= 200:
+        length_factor = max(total_words / 50.0, 0.22)
+    else:
+        length_factor = 4.0 + ((total_words - 200) / 250.0) ** 0.75
     normalized_penalty = total_penalty / length_factor
-    score = max(0, min(100, round(100 - normalized_penalty)))
+    raw_score = 100.0 - normalized_penalty
+    score = max(0, min(99 if findings else 100, round(raw_score)))
 
     return LintReport(
         score=score,

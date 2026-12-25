@@ -249,3 +249,35 @@ characters:
   honorifics_notes: ''
   address_map: {}
   status: approved
+- name_en: Petra Leyte
+  name_jp: ペトラ・レイテ
+  name_ar: بيترا لايت
+  gender: أنثى
+  role: خادمة يافعة متدربة في قصر روزوال؛ ظهرت في شريط ذكريات سوبارو
+  relationships: ''
+  voice_notes: صوت طفولي نضر يفيض حيوية وحياءً عذباً، تجمع بين التوق للنضج والتعلق
+    الدافئ بسوبارو ومخاطبته بـ 'سيدي سوبارو'.
+  honorifics_notes: ''
+  address_map: {}
+  status: approved
+- name_en: Ryuzu Bilma
+  name_jp: リューズ・ビルマ
+  name_ar: ريوزو بيلما
+  gender: أنثى
+  role: كبيرة الملاذ السابقة وأم بديلة لغارفيل وفريدريكا؛ ظهرت في ذكريات قصر روزوال
+  relationships: ''
+  voice_notes: مظهر طفلة وردية الشعر ولكن بوقار شيخة حكيمة ولغة عتيقة رصينة تمزج الدعابة
+    بالحنان العميق.
+  honorifics_notes: ''
+  address_map: {}
+  status: approved
+- name_en: Jamal Aurélie
+  name_jp: ジャマル・オーレリー
+  name_ar: جمال أوريلي
+  gender: ذكر
+  role: جندي فولاكي فظ وقاسٍ في المعسكر الإمبراطوري (الرجل العنيف '???')
+  relationships: ''
+  voice_notes: نبرة هجومية فظة، جافة، تميل إلى الإهانة الجسدية وسحق الضعفاء دون رحمة.
+  honorifics_notes: ''
+  address_map: {}
+  status: approved
