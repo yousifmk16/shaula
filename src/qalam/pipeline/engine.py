@@ -34,6 +34,7 @@ from qalam.pipeline.prompts import (
     build_writer_messages,
 )
 from qalam.style.linter import check_glossary_adherence, lint_arabic_text
+from qalam.style.typography import normalize_arabic_typography
 
 DEFAULT_PROJECTS_DIR = Path("projects")
 StageName = Literal["analyze", "draft", "qa"]
@@ -477,6 +478,7 @@ class TranslationPipeline:
             max_tokens=cfg.max_tokens,
         )
         final_text = str(raw_json.get("revised_text") or draft_text).strip() + "\n"
+        final_text, _typo_fixes = normalize_arabic_typography(final_text)
         edits_raw = raw_json.get("edits_made") or []
         edits = [
             QAEditSummary.model_validate(item)

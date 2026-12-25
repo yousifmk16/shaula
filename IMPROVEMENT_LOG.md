@@ -120,3 +120,33 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   1. Expand Anti-‘Aranjiyyah engine v2 (40+ rules, Arabic typography normalizer, golden 20-passage benchmark suite).
   2. Add TEaR/MQM-inspired structured QA critique rubric & side-by-side HTML draft-vs-final diff report.
   3. Add disk LLM response cache + cost/token ledger + batch multi-chapter runner.
+
+---
+
+## Iteration 5 — Anti-‘Aranjiyyah Engine v2, Arabic Typography Normalizer & Golden Benchmark
+- **Date:** 2026-12-25
+- **Inspiration / Source:** Ahmad Al-Ghamdi's *العرنجية: بلسان عربي هجين* (syntax, light verbs, calqued idioms, `كـ` "as a..." calque, subject-interleaved `قام [فاعل] بـ`), plus Arabic literary typography standards and benchmark-driven evaluation from MT literature.
+- **Weakness Targeted:**
+  1. Rulebook v1 only had 21 rules and missed common AI calques (`أعطى نظرة`, `أخذ نفساً عميقاً`, `بغض النظر عن`, `ليس فقط ... بل أيضاً`, `قام [فاعل] بـ`, `كفارس`, `الضوء الأخضر`, Latin punctuation in Arabic).
+  2. Scoring formula divided by `max(words/250, 1.0)`, giving heavily calqued 12-word passages an inflated `86.9/100` score (separation margin only `13.1`).
+  3. No deterministic Arabic typography normalization after Pass 3.
+  4. No repeatable golden benchmark suite to prevent false-positive regressions.
+- **Changes Made:**
+  - `src/qalam/style/aranjiyyah.yaml`: upgraded to v2.0 with **43 rules** across 5 categories (added `typography_punctuation`), 3 density checks, and subject-interleaved `lex_qam_bi`.
+  - `src/qalam/style/linter.py`: calibrated length normalization (`max(total_words / 50.0, 0.22)`).
+  - `src/qalam/style/typography.py`: new Arabic literary typography normalizer converting Latin `, ; ?` → `، ؛ ؟`, straight/curly Arabic quotes → `«...»`, and spacing cleanup while protecting URLs, inline code, and `#` headers.
+  - `src/qalam/pipeline/engine.py`: wired `normalize_arabic_typography()` into Pass 3 (`qa_chapter()`).
+  - `src/qalam/style/benchmark.py` & `src/qalam/cli.py`: added 20-passage golden benchmark suite + `qalam benchmark` CLI command.
+  - `tests/test_aranjiyyah_benchmark.py`: added precision, separation, rule-count, and typography preservation tests.
+- **Before → After Metrics:**
+  - Rules loaded: 21 → **43** (+105%)
+  - Golden benchmark clean avg: **100.0/100** (**0 false positives**)
+  - Golden benchmark dirty avg: 86.9/100 → **51.6/100** (**100.0% detection rate**)
+  - Separation margin: 13.1 → **48.4** (+35.3 pts!)
+  - `pytest`: 23/23 → **26/26 passed** (0.69s)
+  - `ruff`: 0 errors
+- **Next Hypotheses:**
+  1. TEaR/MQM-inspired structured QA critique rubric & side-by-side HTML draft-vs-final diff report (showing exact Anti-‘Aranjiyyah rewrites).
+  2. Character Address & Honorifics Matrix (`who calls whom what`) injected into Analyzer + Writer prompts to stop pronoun/register flips.
+  3. Disk LLM response cache + token/cost ledger + batch multi-chapter runner.
+  4. Live hybrid `gemini-3.8-flash` + `claude-cli:sonnet` benchmark on Scene 1 of real Re:Zero Arc 7 Chapter 1!

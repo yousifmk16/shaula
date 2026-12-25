@@ -32,7 +32,8 @@ from qalam.models import (
     ToneName,
 )
 from qalam.pipeline.engine import DEFAULT_PROJECTS_DIR, StageName, TranslationPipeline
-from qalam.style.linter import lint_arabic_text
+from qalam.style.benchmark import run_aranjiyyah_benchmark
+from qalam.style.linter import lint_arabic_text, load_aranjiyyah_rules
 
 # Ensure UTF-8 stdout/stderr on Windows consoles so Arabic renders cleanly
 if hasattr(sys.stdout, "reconfigure"):
@@ -461,6 +462,34 @@ def lint(
         for f in report.findings:
             table.add_row(str(f.line), f.severity, f.matched_text, f.suggestion)
         console.print(table)
+
+
+@app.command()
+def benchmark() -> None:
+    """Run the 20-passage golden Anti-‘Aranjiyyah benchmark suite."""
+    res = run_aranjiyyah_benchmark()
+    rule_count = len(load_aranjiyyah_rules().get("rules", []))
+    console.print(
+        Panel(
+            f"Rules loaded: [bold]{rule_count}[/bold]\n"
+            f"Clean prose avg: [bold green]{res['clean_avg']}/100[/bold green] "
+            f"(false positives: {res['false_positives_on_clean']})\n"
+            f"Dirty prose avg: [bold red]{res['dirty_avg']}/100[/bold red] "
+            f"(detection rate: {res['detection_rate_on_dirty'] * 100:.1f}%)\n"
+            f"Separation margin: [bold cyan]{res['separation_margin']}[/bold cyan]",
+            title="Anti-‘Aranjiyyah Golden Benchmark",
+        )
+    )
+    table = Table(title="Per-Passage Results")
+    table.add_column("Passage")
+    table.add_column("Group")
+    table.add_column("Score", justify="right")
+    table.add_column("Findings", justify="right")
+    for item in res["clean_results"]:
+        table.add_row(item["id"], "[green]clean[/green]", str(item["score"]), str(item["findings"]))
+    for item in res["dirty_results"]:
+        table.add_row(item["id"], "[red]dirty[/red]", str(item["score"]), str(item["findings"]))
+    console.print(table)
 
 
 @app.command()

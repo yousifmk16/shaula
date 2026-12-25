@@ -1,11 +1,12 @@
-# Anti-‘Aranjiyyah (مكافحة العرنجية) Rulebook
+# Anti-‘Aranjiyyah (مكافحة العرنجية) Rulebook — v2
 # Derived from Ahmad Al-Ghamdi's «العرنجية: بلسان عربي هجين»
 # Used both for LLM prompt guidance and for the deterministic Arabic linter.
 
 metadata:
   source_book: "العرنجية: بلسان عربي هجين"
   author: "أحمد الغامدي"
-  description: "قواعد تنقية الترجمة العربية الروائية من القوالب الأعجمية والترجمة الحرفية."
+  version: "2.0"
+  description: "قواعد تنقية الترجمة العربية الروائية من القوالب الأعجمية والترجمة الحرفية وتنضيدها طباعياً."
 
 categories:
   - id: grammar_prepositions
@@ -15,6 +16,7 @@ categories:
       - "استبدال الحروف والوسائط المترجمة حرفياً بحروف المعاني العربية الأصيلة (الباء، على، مع، حتى، في)."
       - "تجنّب الإفراط في «سوف» للاستقبال، والاكتفاء بالمضارع أو السين عند الحاجة."
       - "تجنّب تكرار «فقط» للحصر، وإحلال أساليب الحصر العربية الأصيلة مكانها (إنما، ما ... إلا، ليس ... سوى)."
+      - "تجنّب الكاف الأعجمية في مقام الحال/الوصف المترجمة عن (as a...)."
 
   - id: morphology_verbs
     name_ar: "الصرف والأفعال"
@@ -22,12 +24,13 @@ categories:
       - "إيثار الفعل التام الموجز على التراكيب الاسمية المنسوخة بأفعال الكينونة (قسا قلبه بدل «أصبح قلبه قاسياً»)."
       - "استعمال صيغ التعدية العربية الأصيلة (أبكاه، نوّمه، أخافه، أسكته) بدل التطويل بـ «جعله يبكي / ينام»."
       - "استعمال اسم التفضيل المباشر (أجمل، أعلم، أشدّ، أكبر) بدل «الأكثر جمالاً / علماً / شدة»."
+      - "تجنّب الأفعال الخفيفة المترجمة مثل «أعطى نظرة / أخذ نفساً عميقاً» واستبدالها بأفعال عربية حيّة (رمقه، تنهّد)."
 
   - id: lexicon_cliches
     name_ar: "متن اللغة والألفاظ المعلّبة"
     principles:
       - "حذف الأفعال المساعدة المترجمة (قام بـ، تمّ عمل، لعب دوراً، أجرى حديثاً) واستبدالها بالفعل المباشر."
-      - "تجنّب الكليشيهات الصحفية والتراكيب المعلّبة (وبالتالي، وفقاً لـ، الجدير بالذكر، نقطة تحول، الانطباع الأول، في نهاية المطاف، بشكل كبير، السلام الداخلي)."
+      - "تجنّب الكليشيهات الصحفية والتراكيب المعلّبة (وبالتالي، وفقاً لـ، الجدير بالذكر، نقطة تحول، الانطباع الأول، في نهاية المطاف، بشكل كبير، السلام الداخلي، الضوء الأخضر)."
       - "إجاعة اللفظ وإشباع المعنى: الاكتفاء باللفظ الدالّ الواحد بدل الحشو والترادف العقيم."
 
   - id: narrative_syntax
@@ -37,6 +40,12 @@ categories:
       - "تجنّب المبني للمجهول المتأثر بالإنجليزية (تم قتله / من قِبَلِه) والعدول إلى البناء للمعلوم متى عُرف الفاعل."
       - "الربط بين الجمل بأدوات العطف والحال العربية السلسة (الواو، الفاء، ثم، إذ، بينما، وقد) لتدفق سردي طبيعي."
       - "تفريق أصوات الشخصيات في الحوار بالمعجم والإيقاع والتركيب، لا بتسطيحها في نبرة إخبارية واحدة."
+
+  - id: typography_punctuation
+    name_ar: "الترقيم والتنضيد العربي"
+    principles:
+      - "استعمال علامات الترقيم العربية الأصيلة (، ؛ ؟) لا نظائرها اللاتينية (, ; ?)."
+      - "استعمال علامتي التنصيص العربيتين («...») للحوار بدل علامات التنصيص المستقيمة."
 
 examples:
   - before: "سوف أقوم بفعل ذلك غداً."
@@ -53,6 +62,10 @@ examples:
     after: "ما كان في الغرفة إلا سوبارو."
   - before: "تم إنقاذه من قِبل ريم، وبالتالي نجا من الموت."
     after: "أنقذته ريم، فنجا من الموت."
+  - before: "أخذ نفساً عميقاً وأعطاها نظرة حادة."
+    after: "استجمع أنفاسه ورمقها بنظرةٍ حادة."
+  - before: "بغض النظر عن خطورته، قرر المضي كفارس."
+    after: "مهما تكن خطورته، عزم على المضيّ بوصفه فارساً."
   - before: "انتظرت لمدة يومين في تلك الغابة."
     after: "انتظرت يومين في تلك الغابة."
 
@@ -106,14 +119,78 @@ rules:
     message: "استخدام «تجاه» للدلالة المعنوية (towards) يكثر في الفصحى الهجينة."
     suggestion: "استخدم «إلى» أو «على» أو «في حقّ» أو «نحو» بحسب السياق."
 
+  - id: prep_bighadd_nazar
+    category: grammar_prepositions
+    severity: high
+    penalty: 5
+    pattern: "بغض\\s+النظر\\s+عن"
+    message: "تركيب «بغض النظر عن» ترجمة حرفية لـ (regardless of)."
+    suggestion: "استبدله بـ «مهما يكن» أو «على اختلاف» أو «دون التفاتٍ إلى»."
+
+  - id: prep_fi_nafs_waqt
+    category: grammar_prepositions
+    severity: medium
+    penalty: 4
+    pattern: "في\\s+نفس\\s+الوقت"
+    message: "تركيب «في نفس الوقت» متأثر بـ (at the same time)."
+    suggestion: "استعمل «في الوقت نفسه» أو «آنذاك» أو «معاً»."
+
+  - id: prep_laysa_faqat_bal
+    category: grammar_prepositions
+    severity: medium
+    penalty: 4
+    pattern: "ليس\\s+فقط[^.!؟\\n]{1,60}بل\\s+أيض(?:اً|ا)"
+    message: "قالب «ليس فقط ... بل أيضاً» ترجمة حرفية لـ (not only ... but also)."
+    suggestion: "أعد صياغته بـ «لم يقتصر على ... بل» أو «لا ... فحسب، بل»."
+
+  - id: prep_min_nahiya_ukhra
+    category: grammar_prepositions
+    severity: medium
+    penalty: 3
+    pattern: "من\\s+(?:ناحية|جهة)\\s+أخرى"
+    message: "«من ناحية/جهة أخرى» قالب مقاليّ مترجم عن (on the other hand)."
+    suggestion: "استعمل «على حين»، أو «بيد أنّ»، أو «وفي المقابل»."
+
+  - id: prep_fi_hadhihi_athna
+    category: grammar_prepositions
+    severity: low
+    penalty: 2
+    pattern: "في\\s+هذه\\s+الأثناء"
+    message: "الإفراط في «في هذه الأثناء» يحاكي (meanwhile)."
+    suggestion: "نوّع بين «حينئذٍ»، «إذ ذاك»، «وفي تلك اللحظة»، أو «بينما»."
+
+  - id: prep_ka_as_a
+    category: grammar_prepositions
+    severity: medium
+    penalty: 4
+    pattern: "(?<![\\u0621-\\u064A])ك(?:فارس|صديق|إنسان|قائد|جندي|محارب|ساحر|ملك|إمبراطور|شخص|طبيب|معلم|طالب)(?![\\u0621-\\u064A])"
+    message: "إقحام الكاف الوصفية ترجمةً لـ (as a ...)."
+    suggestion: "استبدلها بـ «بوصفه» أو الحال المباشرة (مثال: «مضى فارساً» أو «بوصفه فارساً»)."
+
+  - id: prep_taht_saytara
+    category: grammar_prepositions
+    severity: medium
+    penalty: 3
+    pattern: "تحت\\s+السيطرة"
+    message: "«تحت السيطرة» ترجمة حرفية لـ (under control)."
+    suggestion: "استخدم «في قبضة اليد» أو «ممسكٌ بزمامه» أو «قد أُحكم أمره»."
+
   # --- الصرف والأفعال ---
   - id: morph_asbaha_adj
     category: morphology_verbs
     severity: medium
     penalty: 4
     pattern: "(?:أصبح|صار)\\s+(?:قلبه|وجهه|صوته|جسده|الوضع|الأمر|المكان|الجو)\\s+[\\u0621-\\u064A]+(?:ًا|اً)"
-    message: "عدلْتَ عن الفعل التام الموجز إلى «أصبح/صار + اسم» تقليداً للإنجليزية (became + adj)."
+    message: "عدلتَ عن الفعل التام الموجز إلى «أصبح/صار + اسم» تقليداً للإنجليزية (became + adj)."
     suggestion: "استعمل الفعل المباشر (مثلاً: «قسا قلبه»، «امتقع وجهه»، «خفت صوته»)."
+
+  - id: morph_asbaha_direct_adj
+    category: morphology_verbs
+    severity: medium
+    penalty: 4
+    pattern: "(?:أصبح|صار)\\s+(?:قاسي|واضح|غاضب|بارد|صامت|خائف|سعيد|حزين|قوي|ضعيف|خطير|مظلم)(?:ًا|اً)"
+    message: "تركيب «أصبح/صار + صفة» ترجمة حرفية لـ (became + adjective)."
+    suggestion: "آثِر الفعل التام المباشر (قسا، اتضح، غضب، برد، صمت، خاف، اشتدّ)."
 
   - id: morph_jaalahu_verb
     category: morphology_verbs
@@ -131,12 +208,44 @@ rules:
     message: "صيغة «الأكثر + تمييز» تحاكي (the most + adj) مع إمكان صياغة التفضيل مباشرةً."
     suggestion: "استعمل أفعل التفضيل المباشر (أجمل، أعلم، أشدّ، أقوى، أخطر)."
 
+  - id: morph_ata_light_verb
+    category: morphology_verbs
+    severity: high
+    penalty: 5
+    pattern: "(?:أعطى|أعطاه|أعطاها|أعطت|أعطته|يعطي)\\s+(?:نظرة|ابتسامة|إجابة|إشارة|فرصة|دفع)"
+    message: "فعل خفيف مترجم حرفياً (gave a look/smile/answer)."
+    suggestion: "استعمل الفعل الأصيل مباشرةً (رمقه، ابتسم له، أجابه، أشار إليه، أمهله)."
+
+  - id: morph_akhadha_nafas
+    category: morphology_verbs
+    severity: medium
+    penalty: 3
+    pattern: "(?:أخذ|أخذت|يأخذ)\\s+نفس(?:اً|ا|ًا)\\s+عميق(?:اً|ا|ًا)"
+    message: "«أخذ نفساً عميقاً» ترجمة حرفية لـ (took a deep breath)."
+    suggestion: "استعمل «استجمع أنفاسه»، «تنفّس بعمق»، أو «شهق شهقةً عميقة»."
+
+  - id: morph_hazz_ras_muwafaqa
+    category: morphology_verbs
+    severity: low
+    penalty: 2
+    pattern: "(?:هزّ|هز|هزّت|هزت)\\s+رأس(?:ه|ها)\\s+(?:بالموافقة|موافق(?:اً|ا|ة))"
+    message: "«هزّ رأسه بالموافقة» تطويل مترجم لـ (nodded in agreement)."
+    suggestion: "اكتفِ بـ «أومأ برأسه» أو «أومأ موافقاً»."
+
+  - id: morph_ibtesama_wajh
+    category: morphology_verbs
+    severity: low
+    penalty: 2
+    pattern: "مع\\s+ابتسامة\\s+على\\s+وجه(?:ه|ها)"
+    message: "«مع ابتسامة على وجهه» ترجمة حرفية لـ (with a smile on his/her face)."
+    suggestion: "استعمل «مبتسماً»، «باسم الثغر»، أو «وقد ارتسمت على ثغره ابتسامة»."
+
   # --- متن اللغة والألفاظ المعلّبة ---
   - id: lex_qam_bi
     category: lexicon_cliches
     severity: high
     penalty: 6
-    pattern: "(?:قام|قامت|قاموا|أقوم|يقوم|تقوم|نقوم)\\s+ب[\\u0621-\\u064A]{2,}"
+    pattern: "(?:قام|قامت|قاموا|أقوم|يقوم|تقوم|نقوم)\\s+(?:[\\u0621-\\u064A]{1,20}\\s+)?ب[\\u0621-\\u064A]{2,}"
     message: "حشو «قام بـ + مصدر» من أبرز علامات العرنجية (to perform / do)."
     suggestion: "احذف «قام بـ» واستخدم الفعل الأصلي مباشرةً (مثلاً: «فكّر» بدل «قام بالتفكير»)."
 
@@ -144,7 +253,7 @@ rules:
     category: lexicon_cliches
     severity: high
     penalty: 5
-    pattern: "تم(?:ّ|ت)?\\s+(?:عمل|إجراء|تدمير|إنقاذ|نقل|قتل|فتح|إغلاق|استدعاء|استخدام|إخبار|مهاجمة|تحويل)"
+    pattern: "تم(?:ّ|ت)?\\s+(?:عمل|إجراء|تدمير|إنقاذ|نقل|قتل|فتح|إغلاق|استدعاء|استخدام|إخبار|مهاجمة|تحويل|اكتشاف|تحديد)"
     message: "استخدام «تمّ + مصدر» لبناء المجهول من قوالب الترجمة الصحفية."
     suggestion: "استخدم الفعل المبني للمعلوم أو صيغة المبني للمجهول الأصيلة (أُنقِذ، نُقِل، دُمِّر)."
 
@@ -168,7 +277,7 @@ rules:
     category: lexicon_cliches
     severity: medium
     penalty: 4
-    pattern: "وفق(?:اً|ا)\\s+ل"
+    pattern: "وفق(?:اً|ا|ًا)\\s+ل"
     message: "«وفقاً لـ» قالب صحفي مترجم عن (according to)."
     suggestion: "استبدله بـ «بحسب»، أو «على ما ذكر»، أو «فيما قال»."
 
@@ -194,21 +303,21 @@ rules:
     penalty: 3
     pattern: "الانطباع\\s+الأول"
     message: "«الانطباع الأول» تعبير عرنجيّ (first impression)."
-    suggestion: "استخدم «أولَ ما وقع في نفسه»، أو «بداهةَ الأمر»، أو «ما لاح له للوهلة الأولى»."
+    suggestion: "استخدم «أولَ ما وقع في نفسه»، أو «ما لاح له للوهلة الأولى»."
 
   - id: lex_nihayat_mataf
     category: lexicon_cliches
     severity: medium
     penalty: 4
-    pattern: "في\\s+نهاية\\s+المطاف"
-    message: "«في نهاية المطاف» ترجمة حرفية لـ (at the end of the day / eventually)."
+    pattern: "في\\s+نهاية\\s+(?:المطاف|اليوم)"
+    message: "«في نهاية المطاف / اليوم» ترجمة حرفية لـ (at the end of the day / eventually)."
     suggestion: "استبدله بـ «آخرَ الأمر»، أو «في ختام ذلك»، أو «أخيراً»."
 
   - id: lex_yalab_dawran
     category: lexicon_cliches
     severity: medium
     penalty: 4
-    pattern: "(?:يلعب|تلعب|لعب|لعبت)\\s+دور(?:اً|ا)"
+    pattern: "(?:يلعب|تلعب|لعب|لعبت)\\s+دور(?:اً|ا|ًا)"
     message: "«يلعب دوراً» ترجمة حرفية لـ (plays a role)."
     suggestion: "استخدم «أثّر»، أو «أسهم»، أو «كان له شأنٌ في»."
 
@@ -232,7 +341,7 @@ rules:
     category: lexicon_cliches
     severity: low
     penalty: 2
-    pattern: "استثنائي(?:ة|اً|ا)?"
+    pattern: "استثنائي(?:ة|اً|ا|ًا)?"
     message: "«استثنائي» مستهلك ترجمةً لـ (exceptional)."
     suggestion: "استخدم «فريداً»، «نادرَ المثال»، أو «لا نظير له»."
 
@@ -243,6 +352,71 @@ rules:
     pattern: "على\\s+مستوى"
     message: "«على مستوى» تعبير مترجم عن (on the level of)."
     suggestion: "أعد صياغة الجملة بأبسط مما ذُكر دون لفظة «مستوى»."
+
+  - id: lex_daw_akhdar
+    category: lexicon_cliches
+    severity: high
+    penalty: 5
+    pattern: "الضوء\\s+الأخضر"
+    message: "«الضوء الأخضر» مثلٌ إنجليزيّ مترجم حرفياً (green light)."
+    suggestion: "استبدله بـ «أذِن له»، أو «أجاز الأمر»، أو «فتح له السبيل»."
+
+  - id: lex_bi_tariqa_ma
+    category: lexicon_cliches
+    severity: low
+    penalty: 2
+    pattern: "(?:بطريقة|بشكل)\\s+ما"
+    message: "«بطريقة ما / بشكل ما» ترجمة لـ (somehow / in some way)."
+    suggestion: "استعمل «على نحوٍ ما»، أو «لسببٍ خفي»، أو «بوجهٍ ما»."
+
+  - id: lex_li_hadha_sabab
+    category: lexicon_cliches
+    severity: low
+    penalty: 2
+    pattern: "ل(?:هذا|ذلك)\\s+السبب"
+    message: "«لهذا/لذلك السبب» تطويل مترجم عن (for that reason)."
+    suggestion: "اكتفِ بـ «لذلك»، «ولأجله»، أو الفاء السببية."
+
+  - id: lex_duna_adna_shakk
+    category: lexicon_cliches
+    severity: low
+    penalty: 2
+    pattern: "دون\\s+أدنى\\s+شك"
+    message: "«دون أدنى شك» قالب مستهلك عن (without a shadow of a doubt)."
+    suggestion: "استعمل «لا ريب»، «يقيناً»، أو «بلا شك»."
+
+  # --- الترقيم والتنضيد العربي ---
+  - id: typo_latin_comma
+    category: typography_punctuation
+    severity: low
+    penalty: 2
+    pattern: "[\\u0621-\\u064A],\\s*"
+    message: "فاصلة لاتينية (,) وسط نص عربي."
+    suggestion: "استبدلها بالفاصلة العربية (،)."
+
+  - id: typo_latin_qmark
+    category: typography_punctuation
+    severity: low
+    penalty: 2
+    pattern: "[\\u0621-\\u064A]\\?"
+    message: "علامة استفهام لاتينية (?) وسط نص عربي."
+    suggestion: "استبدلها بعلامة الاستفهام العربية (؟)."
+
+  - id: typo_latin_semicolon
+    category: typography_punctuation
+    severity: low
+    penalty: 2
+    pattern: "[\\u0621-\\u064A];"
+    message: "فاصلة منقوطة لاتينية (;) وسط نص عربي."
+    suggestion: "استبدلها بالفاصلة المنقوطة العربية (؛)."
+
+  - id: typo_straight_quotes
+    category: typography_punctuation
+    severity: low
+    penalty: 2
+    pattern: "\"[^\"]*?[\\u0621-\\u064A][^\"]*?\""
+    message: "علامات تنصيص مستقيمة حول حوار عربي."
+    suggestion: "استبدلها بعلامتي التنصيص العربيتين («...»)."
 
 density_checks:
   - id: density_faqat
@@ -260,3 +434,11 @@ density_checks:
     penalty_per_extra: 3
     message: "إفراط في استعمال «سوف» للاستقبال تقليداً لـ (will)."
     suggestion: "استبدل أكثرها بالمضارع المجرد أو بالسين (سأفعل، سيمضي)."
+
+  - id: density_fil_waqi
+    category: lexicon_cliches
+    token: "في الواقع"
+    max_per_200_words: 1
+    penalty_per_extra: 3
+    message: "إفراط في «في الواقع» حشواً (actually / in fact)."
+    suggestion: "احذف أكثرها أو استبدلها بـ «بل»، «إنما»، أو «والحقّ أنّ»."
