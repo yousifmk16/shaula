@@ -685,15 +685,37 @@ class GeminiCLIProvider(LLMProvider):
 
 
 AGY_MODEL_ALIASES: dict[str, str] = {
-    "neon": "gemini-4-neon",
-    "neon-low": "gemini-4-neon",
-    "neon-medium": "gemini-4-neon",
-    "neon-high": "gemini-4-neon",
+    "neon": "gemini-4-neon-high",
+    "gemini-4-neon": "gemini-4-neon-high",
+    "neon-low": "gemini-4-neon-low",
+    "neon-medium": "gemini-4-neon-medium",
+    "neon-high": "gemini-4-neon-high",
     "neon-xhigh": "gemini-4-neon-xhigh",
-    "carbon": "gemini-4-carbon",
-    "hydrogen": "gemini-4-hydrogen",
-    "helium": "gemini-helium",
+    "carbon": "gemini-4-carbon-high",
+    "gemini-4-carbon": "gemini-4-carbon-high",
+    "hydrogen": "gemini-4-hydrogen-high",
+    "gemini-4-hydrogen": "gemini-4-hydrogen-high",
+    "helium": "gemini-helium-high",
+    "gemini-helium": "gemini-helium-high",
+    "claude-opus": "claude-opus-5-5-high",
+    "claude-sonnet": "claude-sonnet-5-5-high",
 }
+
+
+def find_agy_binary() -> str | None:
+    """Locate the Antigravity CLI (`agy`) binary in PATH or default install directories."""
+    found = shutil.which("agy")
+    if found:
+        return found
+    local_app = os.getenv("LOCALAPPDATA")
+    candidates: list[Path] = []
+    if local_app:
+        candidates.append(Path(local_app) / "agy" / "bin" / "agy.exe")
+    candidates.append(Path.home() / ".local" / "bin" / "agy")
+    for cand in candidates:
+        if cand.exists():
+            return str(cand)
+    return None
 
 
 class AgyCLIProvider(LLMProvider):
@@ -703,7 +725,7 @@ class AgyCLIProvider(LLMProvider):
 
     def __init__(
         self,
-        model: str = "gemini-4-neon",
+        model: str = "gemini-4-neon-high",
         api_key: str | None = None,
         base_url: str | None = None,
         timeout: float = 300.0,
@@ -712,10 +734,7 @@ class AgyCLIProvider(LLMProvider):
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         raw_key = model.strip().lower()
-        resolved = AGY_MODEL_ALIASES.get(raw_key, model.strip() or "gemini-4-neon")
-        inferred_effort = effort
-        if inferred_effort is None and raw_key in ("neon-low", "neon-medium", "neon-high"):
-            inferred_effort = raw_key.split("-", 1)[1]
+        resolved = AGY_MODEL_ALIASES.get(raw_key, model.strip() or "gemini-4-neon-high")
         super().__init__(
             model=resolved,
             api_key=api_key or "agy-cli",
@@ -724,7 +743,7 @@ class AgyCLIProvider(LLMProvider):
             max_retries=max_retries,
             transport=transport,
         )
-        self.effort = inferred_effort
+        self.effort = effort
 
     def complete(
         self,
@@ -735,7 +754,7 @@ class AgyCLIProvider(LLMProvider):
         json_mode: bool = False,
     ) -> LLMResponse:
         del temperature, max_tokens
-        agy_bin = shutil.which("agy")
+        agy_bin = find_agy_binary()
         if not agy_bin:
             raise LLMError(
                 "Antigravity CLI ('agy') not found in PATH. Install on Windows PowerShell with: "

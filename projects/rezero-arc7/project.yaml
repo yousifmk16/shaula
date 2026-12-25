@@ -19,7 +19,7 @@ stages:
   # You can switch any stage to: agy-cli, gemini, gemini-cli, anthropic, claude-cli, openrouter, openai, ollama, or mock
   analyzer:
     provider: agy-cli
-    model: gemini-4-neon
+    model: gemini-4-neon-high
     temperature: 0.1
     max_tokens: 8192
   writer:

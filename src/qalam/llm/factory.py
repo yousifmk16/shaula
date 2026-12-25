@@ -22,6 +22,7 @@ from qalam.llm.providers import (
     OllamaProvider,
     OpenAICompatibleProvider,
     OpenRouterProvider,
+    find_agy_binary,
     load_claude_quota,
 )
 
@@ -76,7 +77,7 @@ def _claude_cli_logged_in() -> bool:
 
 
 def _agy_cli_logged_in() -> bool:
-    agy_bin = shutil.which("agy")
+    agy_bin = find_agy_binary()
     if not agy_bin:
         return False
     try:
@@ -118,7 +119,7 @@ def check_provider_statuses() -> list[dict[str, Any]]:
             "provider": "agy-cli",
             "env_var": "Antigravity login (`agy login`)",
             "configured": _agy_cli_logged_in(),
-            "default_model": "gemini-4-neon",
+            "default_model": "gemini-4-neon-high",
             "role": "Gemini 4 Neon Analyzer, Critic & Orchestrator",
         },
         {

@@ -495,7 +495,7 @@ def translate(
     editor: str | None = typer.Option(None, "--editor", help="Override editor as provider:model."),
     critic_loop: bool = typer.Option(False, "--critic-loop", help="Run Pass 4 blind-critic surgical polish."),
     critic_target: int = typer.Option(88, "--critic-target", help="Target literary score for Pass 4."),
-    critic_model: str = typer.Option("agy-cli:gemini-4-neon", "--critic-model", help="Critic model spec as provider:model."),
+    critic_model: str = typer.Option("agy-cli:gemini-4-neon-high", "--critic-model", help="Critic model spec as provider:model."),
     no_cache: bool = typer.Option(False, "--no-cache", help="Bypass the disk LLM cache."),
     projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
@@ -538,7 +538,7 @@ def polish(
     slug: str = typer.Argument(..., help="Project slug."),
     chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID."),
     target_score: int = typer.Option(88, "--target-score", help="Target blind-critic literary score."),
-    critic_model: str = typer.Option("agy-cli:gemini-4-neon", "--critic-model", help="Critic model spec as provider:model."),
+    critic_model: str = typer.Option("agy-cli:gemini-4-neon-high", "--critic-model", help="Critic model spec as provider:model."),
     editor: str | None = typer.Option(None, "--editor", help="Override editor as provider:model."),
     provider_override: str | None = typer.Option(None, "--provider-override", help="Override critic/editor provider (e.g., mock)."),
     projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),

@@ -859,7 +859,7 @@ class TranslationPipeline:
         chapter_id: str,
         *,
         target_score: int = 88,
-        critic_spec: str = "agy-cli:gemini-4-neon",
+        critic_spec: str = "agy-cli:gemini-4-neon-high",
         editor_spec: str | None = None,
         provider_override: str | None = None,
     ) -> dict[str, Any]:
@@ -952,7 +952,7 @@ class TranslationPipeline:
         tone_override: ToneName | None = None,
         critic_loop: bool = False,
         critic_target: int = 88,
-        critic_spec: str = "agy-cli:gemini-4-neon",
+        critic_spec: str = "agy-cli:gemini-4-neon-high",
         on_stage: Callable[[str], None] | None = None,
     ) -> tuple[str, QAReport]:
         """Run the full 3-pass (or 4-pass with critic_loop) hybrid pipeline."""

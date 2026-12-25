@@ -368,18 +368,18 @@ def test_agy_cli_provider_parses_stream_json_and_neon_alias() -> None:
     )
     fake_proc = SimpleNamespace(returncode=0, stdout=ndjson, stderr="")
     with (
-        patch("qalam.llm.providers.shutil.which", return_value="agy"),
+        patch("qalam.llm.providers.find_agy_binary", return_value="agy"),
         patch("qalam.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
     ):
         resp = AgyCLIProvider(model="neon").complete(MSGS, json_mode=True)
     assert resp.provider == "agy-cli"
-    assert resp.model == "gemini-4-neon"
+    assert resp.model == "gemini-4-neon-high"
     assert resp.content == '{"literary_score": 88}'
     assert resp.input_tokens == 120
     assert resp.output_tokens == 45
     cmd = mock_run.call_args.args[0]
     assert "--input-format" in cmd and "stream-json" in cmd
-    assert "--model" in cmd and "gemini-4-neon" in cmd
+    assert "--model" in cmd and "gemini-4-neon-high" in cmd
     assert "--disable-slash-commands" in cmd
     stdin_obj = json.loads(mock_run.call_args.kwargs["input"].strip())
     assert stdin_obj["event"] == "user"
@@ -393,16 +393,16 @@ def test_agy_cli_provider_effort_flag_and_missing_binary() -> None:
         stderr="",
     )
     with (
-        patch("qalam.llm.providers.shutil.which", return_value="agy"),
+        patch("qalam.llm.providers.find_agy_binary", return_value="agy"),
         patch("qalam.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
     ):
-        resp = AgyCLIProvider(model="neon-high").complete(MSGS)
-    assert resp.model == "gemini-4-neon"
+        resp = AgyCLIProvider(model="neon-xhigh", effort="xhigh").complete(MSGS)
+    assert resp.model == "gemini-4-neon-xhigh"
     cmd = mock_run.call_args.args[0]
-    assert "--effort" in cmd and "high" in cmd
+    assert "--effort" in cmd and "xhigh" in cmd
 
     with (
-        patch("qalam.llm.providers.shutil.which", return_value=None),
+        patch("qalam.llm.providers.find_agy_binary", return_value=None),
         pytest.raises(LLMError, match="install.ps1"),
     ):
         AgyCLIProvider(model="neon").complete(MSGS)
