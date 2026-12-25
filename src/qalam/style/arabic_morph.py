@@ -37,6 +37,40 @@ _LIGHT10_SUFFIXES = (
 # Stopwords ignored when checking multi-word glossary phrases
 _AR_STOPWORDS = frozenset({"في", "من", "الي", "عن", "علي", "و", "او", "ال"})
 
+# Common Arabic broken-plural stems mapped to canonical singular stems
+_IRREGULAR_STEM_MAP: dict[str, str] = {
+    "رؤساء": "رئيس",
+    "اساقف": "اسقف",
+    "سحر": "ساحر",
+    "سحره": "ساحر",
+    "قاده": "قائد",
+    "قاد": "قائد",
+    "تنانين": "تنين",
+    "فرسان": "فارس",
+    "ملوك": "ملك",
+    "ذئاب": "ذئب",
+    "جنود": "جند",
+    "اجناد": "جند",
+    "شياطين": "شيطان",
+    "ارواح": "روح",
+    "وحوش": "وحش",
+    "عيون": "عين",
+    "اعين": "عين",
+    "سيوف": "سيف",
+    "اسياف": "سيف",
+    "خطايا": "خطيئ",
+    "اباطر": "امبراطور",
+    "اطفال": "طفل",
+    "رجال": "رجل",
+    "نجوم": "نجم",
+    "اشباح": "شبح",
+    "شيوخ": "شيخ",
+    "ابناء": "ابن",
+    "اخوه": "اخ",
+    "اخوان": "اخ",
+    "اصوات": "صوت",
+}
+
 
 def normalize_arabic(text: str) -> str:
     """Strip diacritics/tatweel and unify alef, ta-marbuta, and alef-maqsura forms."""
@@ -57,6 +91,9 @@ def light10_stem(word: str) -> str:
             stem = stem[len(pref) :]
             break
 
+    if stem in _IRREGULAR_STEM_MAP:
+        return _IRREGULAR_STEM_MAP[stem]
+
     for suff in _LIGHT10_SUFFIXES:
         if stem.endswith(suff) and len(stem) - len(suff) >= 3:
             stem = stem[: -len(suff)]
@@ -67,7 +104,7 @@ def light10_stem(word: str) -> str:
         stem = stem[:-1]
     if stem.endswith("ي") and len(stem) >= 4:
         stem = stem[:-1]
-    return stem
+    return _IRREGULAR_STEM_MAP.get(stem, stem)
 
 
 def phrase_matches_morphologically(term_ar: str, ar_text: str, *, window: int = 6) -> bool:

@@ -15,6 +15,74 @@ from qalam.style.arabic_morph import phrase_matches_morphologically
 RULES_PATH = Path(__file__).parent / "aranjiyyah.yaml"
 _ARABIC_WORD_RE = re.compile(r"[\u0621-\u064A]+")
 
+_GENERIC_EN_NAME_WORDS: frozenset[str] = frozenset(
+    {
+        "the",
+        "man",
+        "woman",
+        "boy",
+        "girl",
+        "child",
+        "old",
+        "young",
+        "masked",
+        "hooded",
+        "white",
+        "black",
+        "red",
+        "blue",
+        "lord",
+        "lady",
+        "sir",
+        "king",
+        "queen",
+        "emperor",
+        "empress",
+        "prince",
+        "princess",
+        "general",
+        "captain",
+        "commander",
+        "soldier",
+        "guard",
+        "hunter",
+        "witch",
+        "archbishop",
+        "sage",
+        "knight",
+        "spirit",
+        "dragon",
+        "beast",
+        "monster",
+        "stranger",
+        "voice",
+        "person",
+        "shadow",
+        "figure",
+        "chief",
+        "leader",
+        "master",
+        "mistress",
+        "great",
+        "little",
+        "big",
+        "small",
+    }
+)
+
+_GENERIC_AR_NAME_WORDS: frozenset[str] = frozenset(
+    {
+        "الرجل",
+        "رجل",
+        "المراه",
+        "امراه",
+        "الفتاه",
+        "فتاه",
+        "الفتي",
+        "فتي",
+    }
+)
+
 
 @lru_cache(maxsize=1)
 def load_aranjiyyah_rules(path: Path | None = None) -> dict[str, Any]:
@@ -170,21 +238,48 @@ def check_glossary_adherence(
                 f"مصطلح غائب أو مختلف: {entry.en} ({entry.jp}) → المتوقّع: «{entry.ar}»"
             )
 
+    en_lower = source_en.lower()
     for char in characters.characters:
         if char.status != "approved":
             continue
-        parts = [p for p in char.name_en.split() if len(p) >= 3 and not p.startswith("(")]
-        present_en = (
-            any(re.search(rf"(?<![a-z0-9]){re.escape(p.lower())}(?![a-z0-9])", source_en.lower()) for p in parts)
-            if parts
-            else False
-        )
+        en_clean = re.sub(r"\(.*?\)", "", char.name_en).strip()
+        parts = [p for p in re.findall(r"[A-Za-z][A-Za-z'-]*", en_clean) if len(p) >= 3]
+        proper_parts = [p for p in parts if p.lower() not in _GENERIC_EN_NAME_WORDS]
+        if proper_parts:
+            present_en = bool(
+                re.search(rf"(?<![a-z0-9]){re.escape(en_clean.lower())}(?![a-z0-9])", en_lower)
+                or any(
+                    re.search(rf"(?<![a-z0-9]){re.escape(p.lower())}(?![a-z0-9])", en_lower)
+                    for p in proper_parts
+                )
+            )
+        elif len(parts) >= 2:
+            present_en = bool(
+                re.search(rf"(?<![a-z0-9]){re.escape(en_clean.lower())}(?![a-z0-9])", en_lower)
+            )
+        elif len(parts) == 1:
+            present_en = bool(
+                re.search(rf"(?<![A-Za-z]){re.escape(parts[0])}(?![A-Za-z])", source_en)
+            )
+        else:
+            present_en = False
+
         jp_clean = re.sub(r"（.*?）", "", char.name_jp).strip() if char.name_jp else ""
         present_jp = bool(jp_clean and source_jp and jp_clean in source_jp)
         if present_en or present_jp:
             ar_clean = re.sub(r"\(.*?\)", "", char.name_ar).strip()
-            ar_parts = [_norm_ar_simple(p) for p in ar_clean.split() if len(p) >= 2]
-            if ar_parts and not any(p in ar_norm for p in ar_parts):
+            if ar_clean and phrase_matches_morphologically(ar_clean, ar_text):
+                continue
+            raw_ar_parts = [_norm_ar_simple(p) for p in ar_clean.split() if len(p) >= 2]
+            specific_ar_parts = [
+                p
+                for p in raw_ar_parts
+                if p.replace("ة", "ه").replace("ى", "ي") not in _GENERIC_AR_NAME_WORDS
+            ]
+            ar_parts = specific_ar_parts or raw_ar_parts
+            if ar_parts and not any(
+                p in ar_norm or phrase_matches_morphologically(p, ar_text) for p in ar_parts
+            ):
                 warnings.append(
                     f"شخصية غائبة أو مختلفة: {char.name_en} → المتوقّع: «{char.name_ar}» ({char.gender})"
                 )

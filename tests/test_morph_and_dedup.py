@@ -70,3 +70,35 @@ def test_typography_normalizes_jp_bars_and_mixed_punct() -> None:
 def test_lex_awwalan_wa_qabl_detected() -> None:
     rep = lint_arabic_text("أولاً وقبل كل شيء، من أنت؟")
     assert any(f.rule_id == "lex_awwalan_wa_qabl" for f in rep.findings)
+
+
+def test_broken_plural_matching() -> None:
+    assert phrase_matches_morphologically(
+        "رئيس أساقفة الخطيئة",
+        "لم يثُر في صدره غير الغضب على رؤساء أساقفة الخطيئة.",
+    )
+    assert phrase_matches_morphologically(
+        "رئيس أساقفة الخطيئة",
+        "نحّى يد الصغيرة—رئيسةِ أساقفة الخطيئة لويس أرنيب.",
+    )
+    assert phrase_matches_morphologically(
+        "التنين الأرضي",
+        "هاجمت القافلةَ تنانين أرضية شرسة.",
+    )
+
+
+def test_detect_chapter_duplicates_ignores_short_dialogue() -> None:
+    paras = [
+        "استيقظ سوبارو في الغابة المظلمة وهو يلتقط أنفاسه بصعوبة.",
+        "«خذ! بياتريس! على محمل! الجد! يا ترى!»",
+        "تقدّم خطوة إلى الأمام ثم نظر حوله بحثاً عن أثر.",
+        "«خذ! بياتريس! على محمل! الجد! يا ترى!»",
+    ]
+    assert detect_chapter_duplicates(paras) == []
+
+    # Long quoted dialogue (>= 70 chars) should still be flagged as duplicate
+    long_line = (
+        "«هذه جملة طويلة جداً ومتكررة بشكل غير مقصود عند حدود المقطع "
+        "ويجب أن يكتشفها المدقق فوراً دون تجاهل.»"
+    )
+    assert len(detect_chapter_duplicates([long_line, "فقرة فاصلة بين الجملتين.", long_line])) == 1

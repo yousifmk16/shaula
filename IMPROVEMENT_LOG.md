@@ -355,3 +355,22 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   1. Exclude short intentional dialogue repetitions (`«...»` < 65 chars) from `detect_chapter_duplicates()` → raises `arc7-ch02` from **B (84)** to **A+ (94+)**.
   2. Build a **local Gradio RTL Workbench UI** (`src/qalam/ui/app.py` + `qalam ui`) guided by our installed `huggingface-gradio` skill + Linear Precision dark theme.
   3. Translate **Arc 7 Chapter 3 (`arc7-ch03` — "VS Rem", 6,305 EN words, 3/3 scenes)** live → 3-chapter RTL EPUB & **1,000+ HF DPO pairs**!
+
+---
+
+## Iteration 14 — Eliminate Auditor & Morphological False Positives (Broken Plurals, Short Dialogue, Generic Titles)
+- **Date:** 2026-12-25
+- **Weakness Targeted:** Eliminated the remaining 3 false-positive warnings found in live audits of `arc7-ch01` and `arc7-ch02`:
+  1. `arc7-ch01` warned `Masked Man → الرجل الملثم` because `"Man"` matched generic English `"man"`.
+  2. `arc7-ch02` flagged Beatrice's intentional catchphrase repeat `«خذ! بياتريس! على محمل! الجد! يا ترى!»` as a duplicate paragraph.
+  3. `arc7-ch02` warned `Sin Archbishop → رئيس أساقفة الخطيئة` because Claude used authentic Arabic broken plural `رؤساء أساقفة الخطيئة`.
+- **Changes Made:**
+  - `src/qalam/style/arabic_morph.py`: Added `_IRREGULAR_STEM_MAP` (29 broken-plural stems mapped to canonical singular stems) checked right after prefix stripping so plurals like `رؤساء↔رئيس`, `أساقفة↔أسقف`, and `تنانين↔تنين` match cleanly without stripping broken-plural endings.
+  - `src/qalam/pipeline/dedup.py`: Added `_is_short_dialogue()` (`< 70` chars wrapped in quotes `«»`, `""`, `“”`) and skipped those in `detect_chapter_duplicates()` while preserving `deduplicate_boundary()` and narration/long-dialogue duplicate checks.
+  - `src/qalam/style/linter.py`: Added `_GENERIC_EN_NAME_WORDS` and `_GENERIC_AR_NAME_WORDS` so generic multi-word character titles like `Masked Man` require full-phrase matching, while proper nouns and Japanese names continue matching normally.
+  - Added 3 unit tests in `tests/test_morph_and_dedup.py` and `tests/test_linter.py` (`48/48` passing).
+- **Before → After Metrics:**
+  - `arc7-ch01` audit: **Grade A (93/100) → Grade A+ (98/100)** (`0` glossary warnings, `0` duplicates, `0` script leaks).
+  - `arc7-ch02` audit: **Grade B (84/100) → Grade A+ (99/100)** (`0` glossary warnings, `0` duplicates, `0` script leaks).
+  - `ruff`: All checks passed | `pytest`: **`48/48 passed`** (1.05s) | `qalam benchmark`: `clean_avg = 100.0/100`, `dirty_avg = 51.6/100`, margin `48.4`.
+- **Next Step:** Iteration 15 — Translate `arc7-ch03` ("VS Rem") live, refresh 3-chapter exports & HF dataset, and sync dual-source Arc 7 chapters 4–5.

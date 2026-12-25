@@ -10,6 +10,18 @@ from qalam.style.arabic_morph import light10_stem, normalize_arabic
 
 _TOKEN_RE = re.compile(r"[\u0621-\u064A0-9A-Za-z]+")
 _PUNCT_ONLY_RE = re.compile(r"^[«»\"'…\.\!\؟\?\s\-—―△▼▲▽★☆◆◇•*]+$")
+_OPEN_QUOTES = ("«", '"', "“")
+_CLOSE_QUOTES = ("»", '"', "”")
+
+
+def _is_short_dialogue(text: str, max_len: int = 70) -> bool:
+    """Return True if ``text`` is a short quoted dialogue line (likely intentional catchphrase/repeat)."""
+    stripped = text.strip()
+    return (
+        len(stripped) < max_len
+        and stripped.startswith(_OPEN_QUOTES)
+        and stripped.endswith(_CLOSE_QUOTES)
+    )
 
 
 def _stem_set(text: str) -> set[str]:
@@ -85,12 +97,12 @@ def detect_chapter_duplicates(
     duplicates: list[dict[str, Any]] = []
     for i, para in enumerate(paragraphs):
         p = para.strip()
-        if len(p) < 28 or _PUNCT_ONLY_RE.fullmatch(p):
+        if len(p) < 28 or _PUNCT_ONLY_RE.fullmatch(p) or _is_short_dialogue(p):
             continue
         start = max(0, i - lookback)
         for j in range(start, i):
             prev = paragraphs[j].strip()
-            if len(prev) < 28 or _PUNCT_ONLY_RE.fullmatch(prev):
+            if len(prev) < 28 or _PUNCT_ONLY_RE.fullmatch(prev) or _is_short_dialogue(prev):
                 continue
             sim = paragraph_similarity(prev, p)
             if sim >= threshold:

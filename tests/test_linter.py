@@ -69,3 +69,37 @@ def test_glossary_adherence_warns_on_missing_term() -> None:
     assert len(warnings) == 2
     assert any("برج مراقبة الثريا" in w for w in warnings)
     assert any("ناتسوكي سوبارو" in w for w in warnings)
+
+
+def test_generic_character_title_requires_full_phrase() -> None:
+    characters = CharacterStore(
+        characters=[
+            CharacterProfile(
+                name_en="Masked Man",
+                name_jp="仮面の男",
+                name_ar="الرجل الملثم",
+                gender="ذكر",
+                status="approved",
+            )
+        ]
+    )
+    # Generic English word "man" must NOT falsely trigger "Masked Man"
+    no_warn = check_glossary_adherence(
+        ar_text="كان يقاتل وحده في الغابة.",
+        source_en="He was a dangerous man standing in the forest.",
+        source_jp="",
+        glossary=GlossaryStore(),
+        characters=characters,
+    )
+    assert no_warn == []
+
+    # Actual "Masked Man" phrase MUST still warn if translation omits him
+    warn = check_glossary_adherence(
+        ar_text="كان يقاتل وحده في الغابة.",
+        source_en="The Masked Man lowered his sword silently.",
+        source_jp="",
+        glossary=GlossaryStore(),
+        characters=characters,
+    )
+    assert len(warn) == 1
+    assert "الرجل الملثم" in warn[0]
