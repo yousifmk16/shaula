@@ -13,6 +13,7 @@ import httpx
 
 from qalam.llm.base import LLMProvider
 from qalam.llm.providers import (
+    AgyCLIProvider,
     AnthropicProvider,
     ClaudeCLIProvider,
     GeminiCLIProvider,
@@ -25,6 +26,7 @@ from qalam.llm.providers import (
 )
 
 PROVIDER_MAP: dict[str, type[LLMProvider]] = {
+    "agy-cli": AgyCLIProvider,
     "gemini": GeminiProvider,
     "gemini-cli": GeminiCLIProvider,
     "anthropic": AnthropicProvider,
@@ -73,6 +75,25 @@ def _claude_cli_logged_in() -> bool:
         return False
 
 
+def _agy_cli_logged_in() -> bool:
+    agy_bin = shutil.which("agy")
+    if not agy_bin:
+        return False
+    try:
+        proc = subprocess.run(
+            [agy_bin, "login", "--status"],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=5,
+            check=False,
+        )
+        return proc.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def _gemini_cli_ready() -> bool:
     if not shutil.which("gemini"):
         return False
@@ -93,6 +114,13 @@ def check_provider_statuses() -> list[dict[str, Any]]:
     """Report configuration status for all supported providers."""
     ollama_url = os.getenv("OLLAMA_BASE_URL") or "http://localhost:11434"
     return [
+        {
+            "provider": "agy-cli",
+            "env_var": "Antigravity login (`agy login`)",
+            "configured": _agy_cli_logged_in(),
+            "default_model": "gemini-4-neon",
+            "role": "Gemini 4 Neon Analyzer, Critic & Orchestrator",
+        },
         {
             "provider": "gemini-cli",
             "env_var": "Google login",

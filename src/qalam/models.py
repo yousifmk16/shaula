@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 ProviderName = Literal[
+    "agy-cli",
     "gemini",
     "gemini-cli",
     "anthropic",

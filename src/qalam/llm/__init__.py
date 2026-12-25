@@ -3,6 +3,7 @@
 from qalam.llm.base import ClaudeQuotaLimitError, LLMProvider, extract_json_object
 from qalam.llm.factory import check_provider_statuses, create_provider
 from qalam.llm.providers import (
+    AgyCLIProvider,
     AnthropicProvider,
     ClaudeCLIProvider,
     GeminiCLIProvider,
@@ -15,6 +16,7 @@ from qalam.llm.providers import (
 )
 
 __all__ = [
+    "AgyCLIProvider",
     "AnthropicProvider",
     "ClaudeCLIProvider",
     "ClaudeQuotaLimitError",

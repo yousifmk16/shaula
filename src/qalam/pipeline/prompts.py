@@ -177,6 +177,8 @@ def build_writer_messages(
         f"{style_block}\n\n"
         f"{aranjiyyah_block}\n\n"
         "قواعد الإخراج:\n"
+        "- تجنّب التعابير التقنية الباردة (مثل «مجال رؤيته المستعاد» أو «براعته في اليدين») والإفراط في «كان قد»؛ آثر الأفعال العربية الحيّة والمفعول المطلق حيث يصحّ.\n"
+        "- حافظ على تماسك السرد بأدوات الربط العربية الأصيلة (الواو، الفاء، ثم، إذ، غير أن، فلمّا) بدل تقطيع الجمل بأسلوبٍ إنجليزيّ متقطّع.\n"
         "- أخرج النص العربي المترجم وحده دون مقدّمات أو تعليقات أو ترقيم فقرات مثل [P1].\n"
         "- حافظ على تقسيم الفقرات الطبيعي وعلى علامات الحوار العربية («...»)."
     )
@@ -250,6 +252,7 @@ def build_editor_messages(
     glossary: GlossaryStore,
     characters: CharacterStore,
     lint_before: LintReport,
+    voice_diagnostics: list[str] | None = None,
 ) -> list[LLMMessage]:
     """Pass 3: Anti-‘Aranjiyyah & Fidelity QA Editor prompt."""
     aranjiyyah_block = format_aranjiyyah_prompt_block(max_examples=8)
@@ -309,14 +312,70 @@ def build_editor_messages(
     else:
         orig_section = f"### النص الإنجليزي الأصلي:\n{source_en}"
 
+    voice_block = (
+        "\n".join(f"- {d}" for d in voice_diagnostics)
+        if voice_diagnostics
+        else "(لا توجد مشكلات صوت أو تذكير/تأنيث أو أسلوب مرصودة آلياً.)"
+    )
     user_prompt = (
         f"### ملاحظات فاحص العرنجية الآلي (الدرجة قبل المراجعة: {lint_before.score}/100):\n{findings_block}\n\n"
+        f"### تشخيص الصوت والأسلوب والتدقيق:\n{voice_block}\n\n"
         f"### تحذيرات القاموس والشخصيات:\n{warnings_block}\n\n"
         f"### القاموس المعتمد:\n{_format_glossary_block(glossary)}\n\n"
         f"### دليل الشخصيات:\n{_format_characters_block(characters)}\n\n"
         f"### موجز الفصل:\n{analysis.summary}\n\n"
         f"<arabic_draft>\n{arabic_draft}\n</arabic_draft>\n\n"
         f"{orig_section}"
+    )
+    return [
+        LLMMessage(role="system", content=system_prompt),
+        LLMMessage(role="user", content=user_prompt),
+    ]
+
+
+def build_critic_polish_messages(
+    project: ProjectConfig,
+    chapter_id: str,
+    arabic_text: str,
+    critic_report: dict,
+    glossary: GlossaryStore,
+    characters: CharacterStore,
+) -> list[LLMMessage]:
+    """Pass 4: Surgical cross-model polish driven by an independent blind literary critic."""
+    aranjiyyah_block = format_aranjiyyah_prompt_block(max_examples=6)
+    style_block = build_style_guide(
+        tone=project.tone,
+        honorifics_policy=project.honorifics_policy,
+        custom_instructions=project.custom_instructions,
+    )
+    system_prompt = (
+        "أنت محرّرٌ أدبيّ عربيّ رفيعُ المستوى. مهمّتك تنفيذ **تنقيحٍ جراحيّ محصور** "
+        "للمواضع التي رصدها الناقد الأدبي المستقلّ فقط، دون إعادة كتابة الجمل السليمة البليغة.\n\n"
+        f"{style_block}\n\n"
+        f"{aranjiyyah_block}\n\n"
+        "قواعد التنقيح الجراحي:\n"
+        "1. عالج كل نقدٍ واردٍ في قائمة الناقد بتحسين الجملة المقصودة إلى فصحى أدبية رصينة.\n"
+        "2. حافظ على عدد الفقرات وترتيبها وأحداثها ومصطلحات القاموس وأصوات الشخصيات دون حذفٍ أو تلخيص.\n"
+        "3. أخرج JSON صارماً فقط بهذا الشكل:\n"
+        '{"revised_text": "النص العربي الكامل بعد التنقيح الجراحي", '
+        '"applied_fixes": [{"original": "...", "revised": "...", "reason": "..."}]}'
+    )
+    crit_lines: list[str] = []
+    for idx, c in enumerate(critic_report.get("critiques") or [], start=1):
+        crit_lines.append(
+            f"{idx}. الاقتباس: «{c.get('quote', '')}»\n"
+            f"   العيب: {c.get('issue', '')}\n"
+            f"   المقترح: {c.get('better_ar', '')}"
+        )
+    crit_block = "\n".join(crit_lines) or "(لا توجد اقتباسات نقدية محددة.)"
+    user_prompt = (
+        f"### تقرير الناقد الأدبي للفصل {chapter_id} "
+        f"(الدرجة الحالية: {critic_report.get('literary_score', 0)}/100):\n"
+        f"{critic_report.get('verdict', '')}\n\n"
+        f"### المواضع الواجب صقلها جراحياً:\n{crit_block}\n\n"
+        f"### القاموس المعتمد:\n{_format_glossary_block(glossary)}\n\n"
+        f"### دليل الشخصيات:\n{_format_characters_block(characters)}\n\n"
+        f"<arabic_text>\n{arabic_text}\n</arabic_text>"
     )
     return [
         LLMMessage(role="system", content=system_prompt),

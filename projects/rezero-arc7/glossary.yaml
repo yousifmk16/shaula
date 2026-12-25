@@ -326,3 +326,17 @@ entries:
   category: general
   notes: الإسعاف الأولي الدنيوي الذي يمارسه سوبارو لضغط صدر ريم وإخراج الماء من جوفها.
   status: approved
+- en: Sword Wolf
+  jp: 剣狼
+  ar: الذئب السيف
+  aliases: []
+  category: general
+  notes: الشعار الوطني لإمبراطورية فولاكيا، يمثل القوة العسكرية والسيادة.
+  status: approved
+- en: Shudraqians
+  jp: シュドラクの民
+  ar: شعب شودراك
+  aliases: []
+  category: faction
+  notes: القبيلة التي يبحث عنها الجيش الإمبراطوري في غابة بادهايم.
+  status: approved

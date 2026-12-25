@@ -15,6 +15,7 @@ Follow this disciplined, never-stopping engineering & research cycle whenever ru
 5. **Respect Anti-‘Aranjiyyah at the core.** Every translation prompt, linter rule, and Arabic output improvement must uphold authentic Arabic prose inspired by Ahmad Al-Ghamdi's *العرنجية: بلسان عربي هجين* (direct verbs, morphological causation, native elatives, authentic prepositions, concise syntax, zero journalistic calques).
 6. **Hard 95% Claude 5-hour quota ceiling.** Never bypass, raise, or disable the 95% 5-hour safety guard on `claude-cli` (`ClaudeQuotaLimitError` / `qalam quota`). Whenever Claude's 5-hour utilization reaches **95% or more**, **stop all `claude-cli` calls immediately until `resetsAt`**, and continue overnight iterations using non-Claude work (research, Anti-‘Aranjiyyah rules/benchmarks, EPUB/PDF/aligner code, tests, diffs, or Gemini if configured).
 7. **Continuous multi-wave loop.** During `/goal` or overnight autonomous sessions, never conclude early after finishing a single wave or milestone — after committing and pushing a wave, immediately diagnose the next weakness and launch the next wave until the user asks to stop or a hard blocker prevents further progress.
+8. **Pipeline-First Discipline.** Focus R&D iterations on pipeline architecture, prompts, linguistic rules, deterministic/critic evaluation harnesses, and targeted excerpt tests — do NOT translate full novel chapters unless the user explicitly asks to translate chapters.
 
 ## The 5-Step Iteration Cycle
 

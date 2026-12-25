@@ -159,7 +159,12 @@ def lint_arabic_text(
     scale = max(total_words / 200.0, 1.0)
     for check in density_checks:
         token = check["token"]
-        occurrences = len(re.findall(rf"(?<![\u0621-\u064A]){re.escape(token)}(?![\u0621-\u064A])", text))
+        occurrences = len(
+            re.findall(
+                rf"(?<![\u0621-\u064A])(?:[وف])?{re.escape(token)}(?![\u0621-\u064A])",
+                text,
+            )
+        )
         allowed = int(check.get("max_per_200_words", 2) * scale)
         if occurrences > allowed:
             extra = occurrences - allowed

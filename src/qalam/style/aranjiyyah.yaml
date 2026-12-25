@@ -530,6 +530,14 @@ rules:
     message: "«بمعنى آخر» قالب تفسيري مترجم عن (in other words)."
     suggestion: "استعمل «أي» أو «بعبارةٍ أوضح» أو «خلاصةُ القول»."
 
+  - id: lex_majal_ruya
+    category: lexicon_cliches
+    severity: medium
+    penalty: 3
+    pattern: "مجال\\s+رؤيت(?:ه|ها|هم|ك|ي)"
+    message: "«مجال رؤيته» تعبير تقني بارد مترجم عن (field of vision)."
+    suggestion: "استعمل «مرمى بصره» أو صغها بالفعل: «استردّ بصره»، «وقع بصره على»."
+
   # --- الترقيم والتنضيد العربي ---
   - id: typo_latin_comma
     category: typography_punctuation
@@ -587,3 +595,11 @@ density_checks:
     penalty_per_extra: 3
     message: "إفراط في «في الواقع» حشواً (actually / in fact)."
     suggestion: "احذف أكثرها أو استبدلها بـ «بل»، «إنما»، أو «والحقّ أنّ»."
+
+  - id: density_kana_qad
+    category: narrative_syntax
+    token: "كان قد"
+    max_per_200_words: 1
+    penalty_per_extra: 3
+    message: "إفراط في «كان قد + فعل» تقليداً للماضي التام الإنجليزي (had + V)."
+    suggestion: "اكتفِ بالفعل الماضي المباشر أو «وقد» بحسب السياق."

@@ -55,7 +55,7 @@ def _split_system_and_chat(messages: list[LLMMessage]) -> tuple[str, list[LLMMes
     return "\n\n".join(system_parts), chat_messages
 
 
-DEFAULT_GEMINI_FALLBACK_MODELS: tuple[str, ...] = ("gemini-3.5-flash-lite", "gemini-flash-latest")
+DEFAULT_GEMINI_FALLBACK_MODELS: tuple[str, ...] = ("gemini-3-flash-preview", "gemini-3.1-flash-lite")
 
 
 class GeminiProvider(LLMProvider):
@@ -136,8 +136,12 @@ class GeminiProvider(LLMProvider):
                 used_model = candidate
                 break
             except LLMError as exc:
-                is_transient_capacity = "API error 503" in str(exc) or "API error 429" in str(exc)
-                if is_transient_capacity and idx + 1 < len(candidate_models):
+                err_s = str(exc)
+                is_failover = any(
+                    marker in err_s
+                    for marker in ("API error 503", "API error 429", "API error 404", "network error")
+                )
+                if is_failover and idx + 1 < len(candidate_models):
                     continue
                 raise
 
@@ -677,6 +681,154 @@ class GeminiCLIProvider(LLMProvider):
             input_tokens=in_tok,
             output_tokens=out_tok,
             raw=raw,
+        )
+
+
+AGY_MODEL_ALIASES: dict[str, str] = {
+    "neon": "gemini-4-neon",
+    "neon-low": "gemini-4-neon",
+    "neon-medium": "gemini-4-neon",
+    "neon-high": "gemini-4-neon",
+    "neon-xhigh": "gemini-4-neon-xhigh",
+    "carbon": "gemini-4-carbon",
+    "hydrogen": "gemini-4-hydrogen",
+    "helium": "gemini-helium",
+}
+
+
+class AgyCLIProvider(LLMProvider):
+    """Subscription-backed Google Antigravity CLI (`agy`) provider (Gemini 4 Neon, Carbon, etc.)."""
+
+    provider_name = "agy-cli"
+
+    def __init__(
+        self,
+        model: str = "gemini-4-neon",
+        api_key: str | None = None,
+        base_url: str | None = None,
+        timeout: float = 300.0,
+        max_retries: int = 1,
+        effort: str | None = None,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        raw_key = model.strip().lower()
+        resolved = AGY_MODEL_ALIASES.get(raw_key, model.strip() or "gemini-4-neon")
+        inferred_effort = effort
+        if inferred_effort is None and raw_key in ("neon-low", "neon-medium", "neon-high"):
+            inferred_effort = raw_key.split("-", 1)[1]
+        super().__init__(
+            model=resolved,
+            api_key=api_key or "agy-cli",
+            base_url=base_url,
+            timeout=timeout,
+            max_retries=max_retries,
+            transport=transport,
+        )
+        self.effort = inferred_effort
+
+    def complete(
+        self,
+        messages: list[LLMMessage],
+        *,
+        temperature: float = 0.2,
+        max_tokens: int = 8192,
+        json_mode: bool = False,
+    ) -> LLMResponse:
+        del temperature, max_tokens
+        agy_bin = shutil.which("agy")
+        if not agy_bin:
+            raise LLMError(
+                "Antigravity CLI ('agy') not found in PATH. Install on Windows PowerShell with: "
+                "irm https://antigravity.google/cli/install.ps1 | iex  then run 'agy login'."
+            )
+
+        system_text, chat_messages = _split_system_and_chat(messages)
+        parts: list[str] = []
+        if system_text:
+            parts.append(f"SYSTEM INSTRUCTIONS:\n{system_text}")
+        for msg in chat_messages:
+            parts.append(f"{msg.role.upper()}:\n{msg.content}")
+        if json_mode:
+            parts.append(
+                "IMPORTANT: Return ONLY a valid raw JSON object matching the requested schema. "
+                "No markdown fences, no commentary."
+            )
+        prompt = "\n\n".join(parts)
+
+        cmd = [
+            agy_bin,
+            "--input-format",
+            "stream-json",
+            "--output-format",
+            "stream-json",
+            "--model",
+            self.model,
+            "--disable-slash-commands",
+        ]
+        if self.effort:
+            cmd.extend(["--effort", self.effort])
+
+        stdin_payload = (
+            json.dumps({"event": "user", "message": {"content": prompt}}, ensure_ascii=False) + "\n"
+        )
+        try:
+            proc = subprocess.run(
+                cmd,
+                input=stdin_payload,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=self.timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise LLMError(f"Antigravity CLI ('agy') timed out after {self.timeout}s") from exc
+        except OSError as exc:
+            raise LLMError(f"Failed to execute Antigravity CLI ('agy'): {exc}") from exc
+
+        result_obj: dict[str, Any] | None = None
+        for raw_line in proc.stdout.splitlines():
+            line = raw_line.strip()
+            if not line.startswith("{"):
+                continue
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            if event.get("event") == "result" and isinstance(event.get("result"), dict):
+                result_obj = event["result"]
+            elif "response" in event and "status" in event:
+                result_obj = event
+
+        if proc.returncode != 0 and result_obj is None:
+            detail = (proc.stderr or proc.stdout).strip()[:500]
+            hint = " Run 'agy login' first." if "auth" in detail.lower() else ""
+            raise LLMError(f"agy-cli failed (exit {proc.returncode}): {detail}{hint}")
+
+        if result_obj is None:
+            detail = (proc.stderr or proc.stdout).strip()[:400]
+            raise LLMError(f"agy-cli returned no result event: {detail}")
+
+        status = str(result_obj.get("status", "SUCCESS")).upper()
+        if status not in ("SUCCESS", "OK", ""):
+            err_msg = str(result_obj.get("error") or result_obj)[:400]
+            hint = " Run 'agy login' first." if "auth" in err_msg.lower() else ""
+            raise LLMError(f"agy-cli error ({status}): {err_msg}{hint}")
+
+        content = str(result_obj.get("response", "")).strip()
+        usage = result_obj.get("usage") or {}
+        in_tok = usage.get("input_tokens") if isinstance(usage, dict) else None
+        out_tok = usage.get("output_tokens") if isinstance(usage, dict) else None
+        return LLMResponse(
+            content=content,
+            provider=self.provider_name,
+            model=self.model,
+            input_tokens=in_tok if isinstance(in_tok, int) else None,
+            output_tokens=out_tok if isinstance(out_tok, int) else None,
+            raw=result_obj,
         )
 
 

@@ -6,7 +6,7 @@ import json
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 import httpx
 import yaml
@@ -34,6 +34,7 @@ from qalam.pipeline.context_filter import filter_context_for_chunk
 from qalam.pipeline.dedup import deduplicate_boundary
 from qalam.pipeline.prompts import (
     build_analyzer_messages,
+    build_critic_polish_messages,
     build_editor_messages,
     build_writer_messages,
 )
@@ -127,6 +128,45 @@ def enforce_chunk_word_limit(
                     )
                 )
     return refined
+
+
+def _build_voice_diagnostics(
+    ar_text: str,
+    source_en: str,
+    source_jp: str,
+    characters: CharacterStore,
+) -> list[str]:
+    """Collect voice, gender-agreement, guillemet, and stylometric diagnostics for Pass 3 QA."""
+    from qalam.style.benchmark import evaluate_chapter_stylometrics
+    from qalam.style.voice_audit import audit_voice_consistency
+
+    diags: list[str] = []
+    voice = audit_voice_consistency(
+        ar_text, source_en=source_en, source_jp=source_jp, characters=characters
+    )
+    for gm in voice.gender_mismatches[:5]:
+        diags.append(
+            f"تعارض تذكير/تأنيث محتمل (سطر {gm['line']}): «{gm['verb']} {gm['character']}» "
+            f"(الجنس المعتمد: {gm['expected_gender']})"
+        )
+    if voice.unbalanced_quotes:
+        diags.append(f"أقواس تنصيص عربية غير متوازنة «» في {len(voice.unbalanced_quotes)} فقرة.")
+    for vm in voice.voice_marker_checks:
+        if vm["status"] == "missing":
+            diags.append(f"لازمة نطق الشخصية مفقودة: {vm['character']} ({vm.get('jp_cue', '')})")
+
+    stylo = evaluate_chapter_stylometrics(ar_text)
+    if stylo["ar_words"] >= 200 and stylo["syndetic_cohesion"] < 0.40:
+        diags.append(
+            f"تماسك الربط العربي منخفض ({stylo['syndetic_cohesion']:.2f})؛ "
+            "نوّع بأدوات الربط الأصيلة (و، فـ، ثم، إذ، غير أن)."
+        )
+    if stylo["ar_words"] >= 200 and stylo["mattr_100"] < 0.78:
+        diags.append(
+            f"ثراء المعجم متوسط/منخفض (MATTR={stylo['mattr_100']:.3f})؛ "
+            "تجنّب التكرار اللفظي الرتيب."
+        )
+    return diags
 
 
 class TranslationPipeline:
@@ -604,11 +644,12 @@ class TranslationPipeline:
         glossary = self.load_glossary()
         characters = self.load_characters()
 
-        # Deterministic lint BEFORE QA pass
+        # Deterministic lint & voice diagnostics BEFORE QA pass
         lint_before = lint_arabic_text(draft_text)
         lint_before.glossary_warnings = check_glossary_adherence(
             draft_text, source_en, source_jp, glossary, characters
         )
+        voice_diags = _build_voice_diagnostics(draft_text, source_en, source_jp, characters)
         primary_source = source_en if source_en.strip() else source_jp
         en_paras = split_paragraphs(source_en) if source_en.strip() else []
         jp_paras = split_paragraphs(source_jp) if source_jp.strip() else []
@@ -680,8 +721,17 @@ class TranslationPipeline:
                     c_lint.glossary_warnings = check_glossary_adherence(
                         c_draft, c_en, c_jp, c_glossary, c_chars
                     )
+                    c_diags = _build_voice_diagnostics(c_draft, c_en, c_jp, c_chars)
                     c_msgs = build_editor_messages(
-                        config, analysis, c_en, c_jp, c_draft, c_glossary, c_chars, c_lint
+                        config,
+                        analysis,
+                        c_en,
+                        c_jp,
+                        c_draft,
+                        c_glossary,
+                        c_chars,
+                        c_lint,
+                        voice_diagnostics=c_diags,
                     )
                     raw_chunk_json = self._call_json(
                         provider,
@@ -731,6 +781,7 @@ class TranslationPipeline:
                 glossary,
                 characters,
                 lint_before,
+                voice_diagnostics=voice_diags,
             )
             raw_json = self._call_json(
                 provider,
@@ -803,6 +854,91 @@ class TranslationPipeline:
         memory.chapters.append(entry)
         self.save_memory(memory)
 
+    def critic_polish_chapter(
+        self,
+        chapter_id: str,
+        *,
+        target_score: int = 88,
+        critic_spec: str = "agy-cli:gemini-4-neon",
+        editor_spec: str | None = None,
+        provider_override: str | None = None,
+    ) -> dict[str, Any]:
+        """Pass 4: Blind literary critic evaluation + surgical polish when below target_score."""
+        from qalam.style.benchmark import judge_chapter_literary_quality
+
+        config = self.load_config()
+        cdir = self.chapter_dir(chapter_id)
+        final_path = cdir / "final.md"
+        if not final_path.exists():
+            raise FileNotFoundError(f"No final.md found for {chapter_id!r}")
+
+        original = final_path.read_text(encoding="utf-8")
+        critic_before = judge_chapter_literary_quality(
+            self,
+            chapter_id,
+            judge_spec=critic_spec,
+            provider_override=provider_override,
+        )
+        score_before = int(critic_before.get("literary_score", 0))
+        critiques = list(critic_before.get("critiques") or [])
+
+        if score_before >= target_score or not critiques:
+            report_data: dict[str, Any] = {
+                "chapter_id": chapter_id,
+                "polished": False,
+                "target_score": target_score,
+                "critic_before": critic_before,
+                "applied_fixes": [],
+                "lint_after_score": lint_arabic_text(original).score,
+            }
+            (cdir / "critic_report.json").write_text(
+                json.dumps(report_data, ensure_ascii=False, indent=2),
+                encoding="utf-8",
+            )
+            return report_data
+
+        glossary = self.load_glossary()
+        characters = self.load_characters()
+        provider, cfg = self._resolve_provider(
+            config.stages.editor,
+            provider_override=provider_override,
+            stage_spec=editor_spec,
+        )
+        messages = build_critic_polish_messages(
+            config, chapter_id, original, critic_before, glossary, characters
+        )
+        raw_json = self._call_json(
+            provider,
+            messages,
+            chapter_id=chapter_id,
+            stage="polish",
+            temperature=0.25,
+            max_tokens=cfg.max_tokens,
+        )
+        candidate = str(raw_json.get("revised_text") or "").strip()
+        # Safety guard against truncated or empty polish outputs
+        if candidate and len(candidate) >= 0.75 * len(original.strip()):
+            polished_text, _fixes = normalize_arabic_typography(candidate + "\n")
+            final_path.write_text(polished_text, encoding="utf-8")
+            applied = True
+        else:
+            polished_text = original
+            applied = False
+
+        report_data = {
+            "chapter_id": chapter_id,
+            "polished": applied,
+            "target_score": target_score,
+            "critic_before": critic_before,
+            "applied_fixes": list(raw_json.get("applied_fixes") or []),
+            "lint_after_score": lint_arabic_text(polished_text).score,
+        }
+        (cdir / "critic_report.json").write_text(
+            json.dumps(report_data, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        return report_data
+
     def translate_chapter(
         self,
         chapter_id: str,
@@ -814,9 +950,12 @@ class TranslationPipeline:
         writer_spec: str | None = None,
         editor_spec: str | None = None,
         tone_override: ToneName | None = None,
+        critic_loop: bool = False,
+        critic_target: int = 88,
+        critic_spec: str = "agy-cli:gemini-4-neon",
         on_stage: Callable[[str], None] | None = None,
     ) -> tuple[str, QAReport]:
-        """Run the full 3-pass pipeline or resume from a specified stage."""
+        """Run the full 3-pass (or 4-pass with critic_loop) hybrid pipeline."""
         order: list[StageName] = ["analyze", "draft", "qa"]
         start_idx = order.index(from_stage)
 
@@ -842,9 +981,21 @@ class TranslationPipeline:
 
         if on_stage:
             on_stage("qa")
-        return self.qa_chapter(
+        final_text, report = self.qa_chapter(
             chapter_id,
             provider_override=provider_override,
             editor_spec=editor_spec,
             tone_override=tone_override,
         )
+        if critic_loop:
+            if on_stage:
+                on_stage("polish")
+            self.critic_polish_chapter(
+                chapter_id,
+                target_score=critic_target,
+                critic_spec=critic_spec,
+                editor_spec=editor_spec,
+                provider_override=provider_override,
+            )
+            final_text = (self.chapter_dir(chapter_id) / "final.md").read_text(encoding="utf-8")
+        return final_text, report

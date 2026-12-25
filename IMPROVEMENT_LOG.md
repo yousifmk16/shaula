@@ -498,3 +498,33 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   1. Re-run `qalam benchmark --project rezero-arc7 --chapter arc7-ch03 --judge --judge-model gemini:gemini-3.5-flash-lite` to collect real blind-critic Arabic rewrites.
   2. Fix the 1 subtle calque surfaced by v3 in `arc7-ch03` (`Craft 87.6`) and improve cohesion where low (`0.37`).
   3. Translate **`arc7-ch06`** and **`arc7-ch07`** live while Claude 5-hour quota remains under 95%.
+
+---
+
+## Iteration 20 — Gemini 4 Neon (`agy-cli`), Voice-Aware Pass 3 QA, Pass 4 Blind-Critic Polish Loop & Pipeline-First Discipline
+- **Date:** 2026-12-25
+- **User Directives:** Prioritize building the best translation pipeline (zero live chapter translations), add **Gemini 4 Neon (`agy-cli`)**, and stop cleanly after this iteration.
+- **Changes Made:**
+  - **Added `AgyCLIProvider` (`agy-cli`)** for **Gemini 4 Neon** (`neon` / `neon-low` / `neon-medium` / `neon-high` / `neon-xhigh`, plus `carbon`, `hydrogen`, `helium`) in `src/qalam/llm/providers.py`, `src/qalam/llm/factory.py`, `src/qalam/llm/__init__.py`, and `src/qalam/models.py`:
+    - Uses official Antigravity CLI headless `stream-json` stdin/stdout mode (bypasses Windows 32KB CLI arg limit) with `--disable-slash-commands` and optional `--effort`.
+  - **Hardened `GeminiProvider` failover:** updated fallback chain to `("gemini-3-flash-preview", "gemini-3.1-flash-lite")` and broadened failover to HTTP `503`, `429`, `404`, and `network error`.
+  - **Upgraded Anti-‘Aranjiyyah rules from real blind-critic findings** (`src/qalam/style/aranjiyyah.yaml`, `src/qalam/style/linter.py`):
+    - Added `lex_majal_ruya` (flags `مجال رؤيته` → `مرمى بصره` / `استردّ بصره`).
+    - Added `density_kana_qad` (flags overuse of English past-perfect calque `كان قد`).
+    - Allowed optional attached conjunctions (`و`/`ف`) in density checks (`وكان قد` / `وسوف` / `وفقط`), raising `dirty_avg` separation margin `48.4 → 50.0`.
+  - **Voice-Aware Pass 3 QA** (`src/qalam/pipeline/prompts.py`, `src/qalam/pipeline/engine.py`):
+    - Added `_build_voice_diagnostics()` injecting gender mismatches, unbalanced guillemets, missing character verbal tics, and low cohesion/MATTR notes directly into `build_editor_messages()`.
+    - Enhanced Pass 2 Writer system prompt with idiomatic transcreation and syndetic cohesion guidance.
+  - **Pass 4 Cross-Model Blind-Critic Surgical Polish Loop** (`src/qalam/pipeline/prompts.py`, `src/qalam/pipeline/engine.py`, `src/qalam/cli.py`):
+    - Added `build_critic_polish_messages()` and `TranslationPipeline.critic_polish_chapter()` (defaults to `agy-cli:gemini-4-neon`, includes 75% length truncation safety guard).
+    - Added `qalam polish <slug> -c <chapter>` CLI command and `--critic-loop` / `--critic-target` / `--critic-model` flags on `qalam translate`.
+  - **Pipeline-First Rule #8** added to `.agents/skills/continuous-improvement/SKILL.md`.
+  - **Cleaned partial `arc7-ch06` run files** (kept only `source_en.txt` and `source_jp.txt`).
+  - Added tests in `tests/test_providers.py` and `tests/test_critic_loop.py`.
+- **Live Blind Literary Critic Baselines (prior to stopping, 0% Claude quota):**
+  - `arc7-ch03` (`gemini-3.1-flash-lite`): **`83/100`** (`Fidelity 88` | `Anti-‘Aranjiyyah 78` | `Elegance 82` | `Voice 85` | `Cohesion 90`).
+  - `arc7-ch05` (`gemini-3.1-flash-lite`): **`78/100`** (`Fidelity 82` | `Anti-‘Aranjiyyah 70` | `Elegance 75` | `Voice 78` | `Cohesion 85`).
+- **Verification (offline only, zero live translations):**
+  - `ruff`: All checks passed | `pytest`: **`66/66 passed`** (1.42s).
+  - 40-passage 4-tier Adversarial Benchmark (**62 rules**): Clean **`100.0`** (FP: `0`), Traps **`100.0`** (FP: `0`), Subtle **`68.2`** (`100%` detect), Heavy **`50.0`** (`100%` detect), **F1 `1.000`**, Margins Dirty **`50.0`** / Subtle **`31.8`**.
+- **Status:** Stopped cleanly per user request.

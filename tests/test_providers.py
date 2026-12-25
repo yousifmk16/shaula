@@ -9,8 +9,9 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-from qalam.llm.base import ClaudeQuotaLimitError, extract_json_object
+from qalam.llm.base import ClaudeQuotaLimitError, LLMError, extract_json_object
 from qalam.llm.providers import (
+    AgyCLIProvider,
     AnthropicProvider,
     ClaudeCLIProvider,
     GeminiCLIProvider,
@@ -316,3 +317,92 @@ def test_gemini_provider_falls_back_on_503() -> None:
     assert "gemini-2.5-flash" in called_urls[1]
     assert resp.model == "gemini-2.5-flash"
     assert resp.content == '{"fallback": true}'
+
+
+def test_gemini_provider_falls_back_on_404_and_timeout() -> None:
+    called_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        called_urls.append(str(request.url))
+        if "gemini-3.8-flash" in str(request.url):
+            raise httpx.ReadTimeout("timeout", request=request)
+        if "gemini-3-flash-preview" in str(request.url):
+            return httpx.Response(404, text='{"error":{"code":404,"status":"NOT_FOUND"}}')
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [{"content": {"parts": [{"text": '{"ok": "lite"}'}]}}],
+                "usageMetadata": {"promptTokenCount": 5, "candidatesTokenCount": 3},
+            },
+        )
+
+    provider = GeminiProvider(
+        model="gemini-3.8-flash",
+        api_key="test-key",
+        max_retries=0,
+        fallback_models=["gemini-3-flash-preview", "gemini-3.1-flash-lite"],
+        transport=httpx.MockTransport(handler),
+    )
+    resp = provider.complete(MSGS, json_mode=True)
+    assert len(called_urls) == 3
+    assert resp.model == "gemini-3.1-flash-lite"
+    assert resp.content == '{"ok": "lite"}'
+
+
+def test_agy_cli_provider_parses_stream_json_and_neon_alias() -> None:
+    ndjson = "\n".join(
+        [
+            json.dumps({"event": "init", "conversation_id": "abc"}),
+            json.dumps(
+                {
+                    "event": "result",
+                    "result": {
+                        "conversation_id": "abc",
+                        "status": "SUCCESS",
+                        "response": '{"literary_score": 88}',
+                        "usage": {"input_tokens": 120, "output_tokens": 45},
+                    },
+                }
+            ),
+        ]
+    )
+    fake_proc = SimpleNamespace(returncode=0, stdout=ndjson, stderr="")
+    with (
+        patch("qalam.llm.providers.shutil.which", return_value="agy"),
+        patch("qalam.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
+    ):
+        resp = AgyCLIProvider(model="neon").complete(MSGS, json_mode=True)
+    assert resp.provider == "agy-cli"
+    assert resp.model == "gemini-4-neon"
+    assert resp.content == '{"literary_score": 88}'
+    assert resp.input_tokens == 120
+    assert resp.output_tokens == 45
+    cmd = mock_run.call_args.args[0]
+    assert "--input-format" in cmd and "stream-json" in cmd
+    assert "--model" in cmd and "gemini-4-neon" in cmd
+    assert "--disable-slash-commands" in cmd
+    stdin_obj = json.loads(mock_run.call_args.kwargs["input"].strip())
+    assert stdin_obj["event"] == "user"
+    assert "Translate: Hello" in stdin_obj["message"]["content"]
+
+
+def test_agy_cli_provider_effort_flag_and_missing_binary() -> None:
+    fake_proc = SimpleNamespace(
+        returncode=0,
+        stdout=json.dumps({"event": "result", "result": {"status": "SUCCESS", "response": "ok"}}),
+        stderr="",
+    )
+    with (
+        patch("qalam.llm.providers.shutil.which", return_value="agy"),
+        patch("qalam.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
+    ):
+        resp = AgyCLIProvider(model="neon-high").complete(MSGS)
+    assert resp.model == "gemini-4-neon"
+    cmd = mock_run.call_args.args[0]
+    assert "--effort" in cmd and "high" in cmd
+
+    with (
+        patch("qalam.llm.providers.shutil.which", return_value=None),
+        pytest.raises(LLMError, match="install.ps1"),
+    ):
+        AgyCLIProvider(model="neon").complete(MSGS)

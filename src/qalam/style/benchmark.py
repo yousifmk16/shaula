@@ -400,7 +400,7 @@ def judge_chapter_literary_quality(
     pipeline: TranslationPipeline,
     chapter_id: str,
     *,
-    judge_spec: str = "gemini:gemini-3.8-flash",
+    judge_spec: str = "gemini:gemini-3.1-flash-lite",
     provider_override: str | None = None,
 ) -> dict[str, Any]:
     """Run an unforgiving blind Arabic literary critic judge (0% Claude quota by default)."""
