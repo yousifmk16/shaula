@@ -22,6 +22,7 @@ from qalam.io.ingest import (
     list_pdf_chapters,
     load_text_source,
 )
+from qalam.llm.base import ClaudeQuotaLimitError
 from qalam.llm.factory import check_provider_statuses
 from qalam.llm.providers import DEFAULT_MAX_5H_UTILIZATION, load_claude_quota
 from qalam.models import (
@@ -33,6 +34,7 @@ from qalam.models import (
     ToneName,
 )
 from qalam.pipeline.engine import DEFAULT_PROJECTS_DIR, StageName, TranslationPipeline
+from qalam.pipeline.usage import summarize_usage
 from qalam.style.benchmark import run_aranjiyyah_benchmark
 from qalam.style.linter import lint_arabic_text, load_aranjiyyah_rules
 
@@ -72,8 +74,17 @@ def _parse_range(spec: str) -> list[int]:
     return sorted(set(indices))
 
 
-def _pipe(slug: str, projects_dir: Path | None) -> TranslationPipeline:
-    return TranslationPipeline(slug, projects_dir=projects_dir or DEFAULT_PROJECTS_DIR)
+def _pipe(
+    slug: str,
+    projects_dir: Path | None,
+    *,
+    use_cache: bool = True,
+) -> TranslationPipeline:
+    return TranslationPipeline(
+        slug,
+        projects_dir=projects_dir or DEFAULT_PROJECTS_DIR,
+        use_cache=use_cache,
+    )
 
 
 @app.command()
@@ -312,10 +323,11 @@ def analyze(
     analyzer: str | None = typer.Option(
         None, "--analyzer", help="Stage override as provider:model."
     ),
+    no_cache: bool = typer.Option(False, "--no-cache", help="Bypass the disk LLM cache."),
     projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Run Pass 1 (Gemini Analyzer / Orchestrator) on a chapter."""
-    pipe = _pipe(slug, projects_dir)
+    pipe = _pipe(slug, projects_dir, use_cache=not no_cache)
     analysis, added_t, added_c = pipe.analyze_chapter(
         chapter,
         provider_override=provider_override,
@@ -347,10 +359,11 @@ def translate(
     analyzer: str | None = typer.Option(None, "--analyzer", help="Override analyzer as provider:model."),
     writer: str | None = typer.Option(None, "--writer", help="Override writer as provider:model."),
     editor: str | None = typer.Option(None, "--editor", help="Override editor as provider:model."),
+    no_cache: bool = typer.Option(False, "--no-cache", help="Bypass the disk LLM cache."),
     projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Run or resume the full 3-pass hybrid translation pipeline."""
-    pipe = _pipe(slug, projects_dir)
+    pipe = _pipe(slug, projects_dir, use_cache=not no_cache)
 
     def _on_stage(stage: str) -> None:
         console.print(f"[cyan]→ Running stage: {stage}[/cyan]")
@@ -523,6 +536,97 @@ def diff(
     pipe = _pipe(slug, projects_dir)
     out = generate_diff_html(pipe, chapter, output_path=output)
     console.print(f"[green]Diff report generated → {out}[/green]")
+
+
+@app.command()
+def cost(
+    slug: str = typer.Argument(..., help="Project slug."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Show aggregated token usage, cache hits, and estimated cost for a project."""
+    pipe = _pipe(slug, projects_dir)
+    summary = summarize_usage(pipe.usage_log_path)
+    console.print(
+        Panel(
+            f"Total calls: [bold]{summary['total_calls']}[/bold] "
+            f"(cache hits: [green]{summary['cache_hits']}[/green])\n"
+            f"Tokens: [bold]{summary['input_tokens']}[/bold] in / "
+            f"[bold]{summary['output_tokens']}[/bold] out\n"
+            f"Estimated cost: [bold]${summary['cost_usd']:.4f}[/bold]",
+            title=f"Usage Ledger: {slug}",
+        )
+    )
+    if summary["groups"]:
+        table = Table(title="By Stage & Provider")
+        table.add_column("Stage")
+        table.add_column("Provider")
+        table.add_column("Model")
+        table.add_column("Calls", justify="right")
+        table.add_column("Cached", justify="right")
+        table.add_column("In", justify="right")
+        table.add_column("Out", justify="right")
+        table.add_column("USD", justify="right")
+        for g in summary["groups"]:
+            table.add_row(
+                g["stage"],
+                g["provider"],
+                g["model"],
+                str(g["calls"]),
+                str(g["cache_hits"]),
+                str(g["input_tokens"]),
+                str(g["output_tokens"]),
+                f"${g['cost_usd']:.4f}",
+            )
+        console.print(table)
+
+
+@app.command()
+def batch(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapters: str = typer.Option("", "--chapters", help="Comma-separated chapter IDs (e.g., arc7-ch01,arc7-ch02)."),
+    all_chapters: bool = typer.Option(False, "--all", help="Translate all imported chapters."),
+    from_stage: StageName = typer.Option("analyze", "--from-stage"),
+    auto: bool = typer.Option(False, "--auto", help="Auto-approve new terms/characters."),
+    provider_override: str | None = typer.Option(None, "--provider-override"),
+    no_cache: bool = typer.Option(False, "--no-cache"),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Translate multiple chapters sequentially, pausing cleanly at Claude's 95% 5h limit."""
+    pipe = _pipe(slug, projects_dir, use_cache=not no_cache)
+    if all_chapters:
+        targets = pipe.list_chapters()
+    elif chapters:
+        targets = [c.strip() for c in chapters.split(",") if c.strip()]
+    else:
+        console.print("[red]Specify --chapters id1,id2 or --all.[/red]")
+        raise typer.Exit(code=1)
+
+    completed: list[str] = []
+    for idx, cid in enumerate(targets):
+        console.print(f"[cyan]=== Batch [{idx + 1}/{len(targets)}]: {cid} ===[/cyan]")
+        try:
+            pipe.translate_chapter(
+                cid,
+                from_stage=from_stage,
+                auto_approve_glossary=auto,
+                provider_override=provider_override,
+            )
+            completed.append(cid)
+            console.print(f"[green]✓ Completed {cid}[/green]")
+        except ClaudeQuotaLimitError as exc:
+            remaining = targets[idx:]
+            console.print(
+                Panel(
+                    f"{exc}\n\n"
+                    f"Completed ({len(completed)}): {', '.join(completed) or 'none'}\n"
+                    f"Remaining ({len(remaining)}): {', '.join(remaining)}",
+                    title="Batch Paused — 95% Claude Quota Guard",
+                    border_style="yellow",
+                )
+            )
+            raise typer.Exit(code=2) from exc
+
+    console.print(f"[bold green]Batch complete: {len(completed)}/{len(targets)} chapters.[/bold green]")
 
 
 @glossary_app.command("list")

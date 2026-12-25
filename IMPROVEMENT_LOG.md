@@ -177,3 +177,35 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Next Hypotheses:**
   1. Disk LLM response cache + token/cost JSONL ledger + batch multi-chapter runner (gracefully pausing on `ClaudeQuotaLimitError`).
   2. Live hybrid `gemini-3.8-flash` + `claude-cli:sonnet` benchmark on real Re:Zero Arc 7 Chapter 1!
+
+---
+
+## Iteration 7 — Disk LLM Cache, Token/Cost Ledger, Batch Runner & First LIVE Hybrid Arc 7 Benchmark
+- **Date:** 2026-12-25
+- **Inspiration / Source:** Glossarion / GalTransl production reliability patterns (SHA-256 disk caching, token/cost tracking, resumable multi-chapter batching) + live end-to-end validation on real Re:Zero Arc 7 Chapter 1 (`source_en.txt` 9,865 words + `source_jp.txt` 19,960 chars).
+- **Weakness Targeted:**
+  1. Repeated runs re-billed identical LLM prompts with no disk cache or token/cost ledger.
+  2. No `qalam batch` runner that pauses cleanly when Claude hits the 95% 5h limit.
+  3. Pipeline had never yet been run end-to-end with BOTH real `gemini-3.8-flash` AND real `claude-cli:sonnet` on real Re:Zero Arc 7 text.
+- **Changes Made:**
+  - `.gitignore`: added `.qalam_cache/`.
+  - `src/qalam/llm/cache.py`: new SHA-256 `DiskLLMCache` (skips `mock`).
+  - `src/qalam/pipeline/usage.py`: new JSONL token/cost ledger (`usage_log.jsonl`) + aggregator.
+  - `src/qalam/pipeline/engine.py`, `src/qalam/cli.py`: wired cache + usage logging (`--no-cache`), added `qalam cost` and `qalam batch` (catches `ClaudeQuotaLimitError`, exits code 2 with remaining chapters).
+  - `tests/test_cache_and_batch.py`: added tests for cache roundtrip/mock-skip, ledger aggregation + `qalam cost`, and batch happy-path + quota pause.
+  - Executed **Live Test A** (`qalam analyze rezero-arc7 --chapter arc7-ch01`) with `gemini-3.8-flash` on the FULL 9,865-word EN+JP chapter!
+  - Executed **Live Test B** (`qalam translate` + `qalam diff` on `arc7-ch01-s1`) with real `gemini-3.8-flash` + `claude-cli:sonnet`!
+- **Before → After Metrics:**
+  - `pytest`: 28/28 → **31/31 passed** (1.37s)
+  - `ruff`: 0 errors
+  - **Live Test A (Full `arc7-ch01` Gemini analysis):** 4/4 scenes, 3 chunks, 5 new terms, 2 new characters; caught Rem's `私` pronoun shift, Patrasche's feminine gender, Echidna's scarf gender, Anastasia's Kansai-ben, and `torn up root and branch → اجتُثت عن بكرة أبيها`.
+  - **Live Test B (`arc7-ch01-s1` Hybrid 3-Pass):**
+    - Anti-‘Aranjiyyah score: **100/100** (1 finding `عبر` fixed to `من`, 0 remaining)
+    - MQM scores: `accuracy: 96`, `aranjiyyah: 96`, `gender_agreement: 98`, `character_voice: 95`, `glossary: 100`
+    - TEaR Pass 3 fixed real errors: `أنك بخير` → `أنكِ سالمة`, `يغطي... ويتسلق` → `يغطيان... ويتسلقان`, `ولولا أن أُمسكت` → `ولولا أن أوقفتها تلك اليد`, `عبر الثقب` → `من الثقب`.
+    - Total Claude list-cost equivalent: `$0.1829` (`5h quota: 6.0% / 95% ceiling`).
+- **Real Bugs Caught by Live Run (Next Hypotheses for Wave 3):**
+  1. `check_glossary_adherence()` falsely matched `"Dragon"` inside `"Earth Dragon"` (Patrasche) — fix with negative-lookbehind/compound awareness + add `Earth Dragon`, `Patrasche`, `Green Room`, `Meili Portroute`, `Echidna` to `rezero-arc7`.
+  2. Notice `حرفياً!` slipped into Scene 1 narration (calque of *"literally!"*) — add `lex_harfiyyan` rule to `aranjiyyah.yaml`.
+  3. Notice `qa` `review_queue` flagged `co.` (EN) vs JP (`ラムやパトラッシュ`) — keep JP as tie-breaker in fidelity notes.
+  4. Now run the **FULL 9,865-word `arc7-ch01`** through our upgraded hybrid pipeline and export a real **RTL Arabic EPUB 3** + **RTL HTML Diff Report**!

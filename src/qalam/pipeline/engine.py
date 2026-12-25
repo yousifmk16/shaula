@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
@@ -11,6 +12,7 @@ import httpx
 import yaml
 
 from qalam.llm.base import LLMProvider, extract_json_object
+from qalam.llm.cache import DiskLLMCache
 from qalam.llm.factory import create_provider
 from qalam.models import (
     ChapterAnalysis,
@@ -34,6 +36,7 @@ from qalam.pipeline.prompts import (
     build_editor_messages,
     build_writer_messages,
 )
+from qalam.pipeline.usage import append_usage_record
 from qalam.style.linter import check_glossary_adherence, lint_arabic_text
 from qalam.style.typography import normalize_arabic_typography
 
@@ -86,6 +89,8 @@ class TranslationPipeline:
         *,
         projects_dir: Path | None = None,
         transport: httpx.BaseTransport | None = None,
+        cache_dir: Path | None = None,
+        use_cache: bool = True,
     ) -> None:
         self.slug = slug
         self.projects_dir = Path(projects_dir) if projects_dir else DEFAULT_PROJECTS_DIR
@@ -94,8 +99,11 @@ class TranslationPipeline:
         self.glossary_path = self.project_dir / "glossary.yaml"
         self.characters_path = self.project_dir / "characters.yaml"
         self.memory_path = self.project_dir / "memory" / "summaries.json"
+        self.usage_log_path = self.project_dir / "usage_log.jsonl"
         self.chapters_dir = self.project_dir / "chapters"
         self._transport = transport
+        self.use_cache = use_cache
+        self.cache = DiskLLMCache(cache_dir=cache_dir)
 
     def exists(self) -> bool:
         return self.config_path.exists()
@@ -197,16 +205,78 @@ class TranslationPipeline:
         )
         return provider, cfg
 
+    def _invoke_provider(
+        self,
+        provider: LLMProvider,
+        messages,
+        *,
+        chapter_id: str,
+        stage: str,
+        temperature: float,
+        max_tokens: int,
+        json_mode: bool = False,
+    ):
+        """Invoke an LLM provider with optional disk caching and usage logging."""
+        key = self.cache.make_key(
+            provider.provider_name, provider.model, temperature, json_mode, list(messages)
+        )
+        if self.use_cache and provider.provider_name != "mock":
+            cached_resp = self.cache.get(key)
+            if cached_resp is not None:
+                append_usage_record(
+                    self.usage_log_path,
+                    chapter_id=chapter_id,
+                    stage=stage,
+                    provider=provider.provider_name,
+                    model=provider.model,
+                    input_tokens=cached_resp.input_tokens,
+                    output_tokens=cached_resp.output_tokens,
+                    cached=True,
+                    duration_ms=0,
+                    cost_usd=0.0,
+                )
+                return cached_resp
+
+        t0 = time.monotonic()
+        resp = provider.complete(
+            messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            json_mode=json_mode,
+        )
+        elapsed_ms = int((time.monotonic() - t0) * 1000)
+        if self.use_cache and provider.provider_name != "mock":
+            self.cache.put(key, resp)
+        cost_usd = resp.raw.get("total_cost_usd") if isinstance(resp.raw, dict) else None
+        append_usage_record(
+            self.usage_log_path,
+            chapter_id=chapter_id,
+            stage=stage,
+            provider=provider.provider_name,
+            model=provider.model,
+            input_tokens=resp.input_tokens,
+            output_tokens=resp.output_tokens,
+            cached=False,
+            duration_ms=elapsed_ms,
+            cost_usd=float(cost_usd) if isinstance(cost_usd, (int, float)) else None,
+        )
+        return resp
+
     def _call_json(
         self,
         provider: LLMProvider,
         messages,
         *,
+        chapter_id: str,
+        stage: str,
         temperature: float,
         max_tokens: int,
     ) -> dict:
-        resp = provider.complete(
+        resp = self._invoke_provider(
+            provider,
             messages,
+            chapter_id=chapter_id,
+            stage=stage,
             temperature=temperature,
             max_tokens=max_tokens,
             json_mode=True,
@@ -223,8 +293,11 @@ class TranslationPipeline:
                     }
                 )
             ]
-            resp2 = provider.complete(
+            resp2 = self._invoke_provider(
+                provider,
                 retry_messages,
+                chapter_id=chapter_id,
+                stage=f"{stage}-retry",
                 temperature=0.0,
                 max_tokens=max_tokens,
                 json_mode=True,
@@ -324,6 +397,8 @@ class TranslationPipeline:
         raw_json = self._call_json(
             provider,
             messages,
+            chapter_id=chapter_id,
+            stage="analyze",
             temperature=cfg.temperature,
             max_tokens=cfg.max_tokens,
         )
@@ -414,8 +489,11 @@ class TranslationPipeline:
                 relevant_scenes,
                 previous_tail_ar,
             )
-            resp = provider.complete(
+            resp = self._invoke_provider(
+                provider,
                 messages,
+                chapter_id=chapter_id,
+                stage="draft",
                 temperature=cfg.temperature,
                 max_tokens=cfg.max_tokens,
             )
@@ -478,6 +556,8 @@ class TranslationPipeline:
         raw_json = self._call_json(
             provider,
             messages,
+            chapter_id=chapter_id,
+            stage="qa",
             temperature=cfg.temperature,
             max_tokens=cfg.max_tokens,
         )

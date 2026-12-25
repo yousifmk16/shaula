@@ -8,6 +8,7 @@ build/
 *.egg-info/
 .env
 .qalam_claude_quota.json
+.qalam_cache/
 exports/
 inbox/
 .DS_Store
