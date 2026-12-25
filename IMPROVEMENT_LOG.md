@@ -548,3 +548,24 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   1. Test feminine species/title noun agreement (`تنينة` for Patrasche).
   2. Test concise Kansai-ben / dialect-register rendering guidance (voice without jarring regional slang).
   3. Test adding the 3–4 blind-critic dubbed-calque bans (`حرفياً`, `بحق السماء`, `بحد ذاته`).
+
+---
+
+## Iteration 22 — Scientific Overnight R&D Skill + Weighted Multi-Test `QalamEval` Suite (NO BLEU/chrF++)
+- **Date:** 2026-12-25
+- **User Directives:** Replace ad-hoc improvement with a strict scientific hill-climbing loop (locked champion baseline → one change → weighted multi-test eval → keep or scrap → conflict ablation). Use established MT benchmarks weighted by importance + our own custom Arabic suite. **Never use BLEU or chrF++.**
+- **Changes Made:**
+  - Rewrote `.agents/skills/continuous-improvement/SKILL.md` with strict Keep-or-Scrap promotion gates, leave-one-out conflict ablation, frozen held-out check, and hard ban on BLEU/chrF++.
+  - Built `src/qalam/eval/` (`__init__.py`, `slices.py`, `metrics.py`, `runner.py`):
+    - **5 Stratified Dev Slices:** `dev_01_opening_gender`, `dev_02_beatrice_voice`, `dev_03_action_climax`, `dev_04_psych_monologue`, `dev_05_out_of_domain` (original non-Re:Zero noir mystery scene).
+    - **2 Frozen Held-Out Slices:** `heldout_01_rem_chase`, `heldout_02_vollachia_camp`.
+    - **Weighted Composite (zero BLEU / zero chrF++):**
+      - Layer 1: **Deterministic Hard Gate** (pass/fail: `1:1` IDs, `0` leaks, `0` unbalanced quotes, `0` gender mismatches, `0` duplicates, healthy AR/EN ratio)
+      - **GEMBA-MQM Error Spans (`35%`)**: WMT24/25 severity weights (`Critical -25`, `Major -5`, `Minor -1`)
+      - **Position-Swapped Blind Pairwise (`30%`)**: `A/B` + `B/A` (must win `2-0`; `1-1` = tie/noise)
+      - **LiTransProQA Literary Diagnostics (`20%`)**: slice-specific voice/idiom/gender QA
+      - **Qalam Arabic Craft & Anti-‘Aranjiyyah v3 (`15%`)**: calques/1k + stylometrics
+    - **4-Part Promotion Gate:** Hard Gate PASS, Composite `Δ ≥ +1.5`, Pairwise Win Rate `≥ 60%`, no axis regression `> 3.0`.
+  - Wired `qalam eval-skill` CLI command in `src/qalam/cli.py`.
+  - Added 5 unit tests in `tests/test_eval_suite.py` (**`73/73` passing**, ruff clean).
+- **Next Step:** Wave B — Lock Champion Baseline `v0.1` on `QalamEval` (`dev` suite, `claude-cli:opus` writer + `agy-cli:gemini-4-neon-high` judge), then run **Experiment #2** (single-rule ablation: feminine species/title noun agreement).

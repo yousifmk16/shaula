@@ -13,6 +13,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from qalam.eval import EVAL_WEIGHTS, run_skill_eval
 from qalam.io.dataset_export import export_hf_dataset
 from qalam.io.diff_report import generate_diff_html
 from qalam.io.export import export_epub, export_html, export_markdown
@@ -1115,4 +1116,78 @@ def skill_finish(
         f"[green]Skill Finish → {res['output']}[/green] "
         f"({res['total_translated']}/{res['total_expected']} IDs, "
         f"patched: {res['patched']}, typo fixes: {res['typography_fixes']})"
+    )
+
+
+@app.command("eval-skill")
+def eval_skill_cmd(
+    slug: str = typer.Argument(..., help="Project slug."),
+    suite: Literal["dev", "heldout"] = typer.Option("dev", "--suite", help="Eval split: dev or heldout."),
+    run_name: str = typer.Option("baseline-v0.1", "--run-name", help="Output folder name under --output-root."),
+    skill_path: Path = typer.Option(
+        Path(".agents/skills/qalam-translate/SKILL.md"), "--skill-path", help="Skill file to evaluate."
+    ),
+    baseline_dir: Path | None = typer.Option(
+        None, "--baseline-dir", help="Optional locked champion baseline directory for pairwise A/B."
+    ),
+    writer: str = typer.Option("claude-cli:opus", "--writer", help="Writer model spec as provider:model."),
+    judge: str = typer.Option("agy-cli:gemini-4-neon-high", "--judge", help="Judge model spec as provider:model."),
+    slices: str = typer.Option("", "--slices", help="Optional comma-separated slice IDs."),
+    output_root: Path = typer.Option(Path("exports/evals"), "--output-root", help="Root dir for eval outputs."),
+    provider_override: str | None = typer.Option(None, "--provider-override", help="Override with mock for offline test."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Run the weighted multi-test `QalamEval` suite (GEMBA-MQM + Pairwise + LiTransProQA + Qalam Craft)."""
+    pipe = _pipe(slug, projects_dir)
+    only_ids = [s.strip() for s in slices.split(",") if s.strip()] or None
+    summary = run_skill_eval(
+        pipe,
+        run_name=run_name,
+        suite=suite,
+        skill_path=skill_path,
+        baseline_dir=baseline_dir,
+        writer_spec=writer,
+        judge_spec=judge,
+        output_root=output_root,
+        only_ids=only_ids,
+        provider_override=provider_override,
+    )
+    table = Table(title=f"QalamEval Summary: {run_name} ({suite})")
+    table.add_column("Slice")
+    table.add_column("Gate")
+    table.add_column("MQM (35%)", justify="right")
+    table.add_column("Pairwise (30%)", justify="right")
+    table.add_column("QA (20%)", justify="right")
+    table.add_column("Craft (15%)", justify="right")
+    table.add_column("Composite", justify="right")
+    for s in summary["slices"]:
+        ax = s["axes"]
+        gate_str = "[green]PASS[/green]" if s["hard_gate"]["passed"] else "[red]FAIL[/red]"
+        pw_str = f"{ax['pairwise']:.0f} ({s['pairwise']['outcome']})" if "pairwise" in ax else "—"
+        table.add_row(
+            s["slice_id"],
+            gate_str,
+            f"{ax['gemba_mqm']:.1f}",
+            pw_str,
+            f"{ax['litransproqa']:.1f}",
+            f"{ax['qalam_craft']:.1f}",
+            f"{s['weighted_composite']:.1f}",
+        )
+    console.print(table)
+    promo = summary["promotion"]
+    verdict = promo.get("verdict", "BASELINE LOCKED")
+    color = "green" if verdict in ("PROMOTE", "BASELINE LOCKED") else "red"
+    w_line = " | ".join(f"{k}={v:.2f}" for k, v in EVAL_WEIGHTS.items())
+    pw_rate_val = summary["pairwise_win_rate"]
+    pw_rate_str = f"{pw_rate_val * 100:.0f}%" if pw_rate_val is not None else "n/a"
+    console.print(
+        Panel(
+            f"Verdict: [{color}][bold]{verdict}[/bold][/{color}]\n"
+            f"Weighted Composite: [bold]{summary['weighted_composite']:.2f}[/bold] | "
+            f"Hard Gate: {'PASS' if summary['hard_gate_passed'] else 'FAIL'} | "
+            f"Pairwise Win Rate: {pw_rate_str}\n"
+            f"Weights: {w_line}\n"
+            + "\n".join(f"• {r}" for r in promo.get("reasons", [])),
+            title=f"QalamEval Verdict: {run_name}",
+        )
     )
