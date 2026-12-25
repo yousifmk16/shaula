@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
@@ -510,6 +511,7 @@ class ClaudeCLIProvider(LLMProvider):
                 errors="replace",
                 capture_output=True,
                 timeout=self.timeout,
+                cwd=tempfile.gettempdir(),
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
@@ -643,6 +645,7 @@ class GeminiCLIProvider(LLMProvider):
                 errors="replace",
                 capture_output=True,
                 timeout=self.timeout,
+                cwd=tempfile.gettempdir(),
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
@@ -762,7 +765,12 @@ class AgyCLIProvider(LLMProvider):
             )
 
         system_text, chat_messages = _split_system_and_chat(messages)
-        parts: list[str] = []
+        parts: list[str] = [
+            (
+                "IMPORTANT: Answer directly from the prompt text below. "
+                "Do NOT invoke any tools, do NOT read or write files, and do NOT run shell commands."
+            )
+        ]
         if system_text:
             parts.append(f"SYSTEM INSTRUCTIONS:\n{system_text}")
         for msg in chat_messages:
@@ -799,6 +807,7 @@ class AgyCLIProvider(LLMProvider):
                 encoding="utf-8",
                 errors="replace",
                 timeout=self.timeout,
+                cwd=tempfile.gettempdir(),
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
