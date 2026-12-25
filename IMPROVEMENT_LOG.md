@@ -69,3 +69,29 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   1. Verify `gemini-cli` flags after `npm.cmd install -g @google/gemini-cli` finishes and user completes Google login.
   2. Build smart Calibre/WCT EPUB chapter grouper for the 265-file Arc 7 EPUB.
   3. Build EN↔JP scene-break (`△▼△▼△▼△`) paragraph aligner for `arc7-ch01`.
+
+---
+
+## Iteration 3 — 95% Claude 5-Hour Quota Guard & `--safe-mode` Overhead Fix
+- **Date:** 2026-12-25
+- **Inspiration / Source:** User requirement to stop calling Claude when 5-hour utilization hits 95% until reset, plus discovery of `rate_limit_event` in `claude --output-format stream-json --verbose` and massive 320k-token MCP schema overhead when `--safe-mode` is omitted.
+- **Weakness Targeted:**
+  1. `claude-cli` had no quota ceiling or reset awareness.
+  2. Without `--safe-mode`, `claude-cli` loaded ~320k tokens of MCP/plugin definitions per call (\$1.28 list cost equivalent for a 1-word prompt!).
+  3. `gemini-cli` passed an empty `-p ""` argument which `gemini.cmd` rejected.
+- **Changes Made:**
+  - `.gitignore`: added `.qalam_claude_quota.json`.
+  - `src/qalam/llm/base.py`: added `ClaudeQuotaLimitError`.
+  - `src/qalam/llm/providers.py`: upgraded `ClaudeCLIProvider` with pre-flight 95% 5-hour check, `stream-json --verbose` `rate_limit_event` persistence, and `--safe-mode`; fixed `GeminiCLIProvider` `-p` argument.
+  - `src/qalam/llm/factory.py`, `src/qalam/llm/__init__.py`, `src/qalam/cli.py`: added `qalam quota` command and live 5h % indicator in `qalam providers`.
+  - `.agents/skills/continuous-improvement/SKILL.md`: added hard Rule #6 enforcing the 95% Claude 5-hour ceiling overnight.
+  - `tests/test_providers.py`: added `stream-json` quota capture test and 95% block + post-reset resume test.
+- **Before → After Metrics:**
+  - Per-call `claude-cli` overhead: 320,725 cache-create tokens (\$1.28) → **1,931 tokens (\$0.0078)** (**164× reduction**)
+  - Quota guard: none → **hard pre-flight stop at 95% 5h utilization until `resetsAt`**
+  - `pytest`: 19/19 → **20/20 passed**
+  - `ruff`: 0 errors
+- **Next Hypotheses:**
+  1. Build smart Calibre/WCT EPUB chapter grouper for the 265-file Arc 7 EPUB.
+  2. Build EN↔JP scene-break (`△▼△▼△▼△`) paragraph aligner for `arc7-ch01`.
+  3. Expand Anti-‘Aranjiyyah rulebook using external Arabic stylistics research and golden benchmark corpus.

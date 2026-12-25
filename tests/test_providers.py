@@ -1,12 +1,15 @@
 """Tests for all LLM providers using httpx.MockTransport."""
 
 import json
+import time
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
+import pytest
 
-from qalam.llm.base import extract_json_object
+from qalam.llm.base import ClaudeQuotaLimitError, extract_json_object
 from qalam.llm.providers import (
     AnthropicProvider,
     ClaudeCLIProvider,
@@ -16,6 +19,7 @@ from qalam.llm.providers import (
     OllamaProvider,
     OpenAICompatibleProvider,
     OpenRouterProvider,
+    load_claude_quota,
 )
 from qalam.models import LLMMessage
 
@@ -157,29 +161,104 @@ def test_ollama_provider_request_and_parse() -> None:
     assert resp.content == "ترجمة محلية"
 
 
-def test_claude_cli_provider_parses_json() -> None:
-    fake_proc = SimpleNamespace(
-        returncode=0,
-        stdout=json.dumps(
-            {
-                "result": "نهض سوبارو من فوق التراب الرطب.",
-                "usage": {"input_tokens": 15, "output_tokens": 11},
-            }
-        ),
-        stderr="",
+def test_claude_cli_provider_parses_json(tmp_path: Path) -> None:
+    quota_path = tmp_path / "quota.json"
+    future_reset = int(time.time()) + 3600
+    stream_lines = "\n".join(
+        [
+            json.dumps(
+                {
+                    "type": "rate_limit_event",
+                    "rate_limit_info": {
+                        "status": "allowed",
+                        "resetsAt": future_reset,
+                        "rateLimitType": "five_hour",
+                        "unifiedWindows": {
+                            "five_hour": {"utilization": 0.42, "resetsAt": future_reset, "status": "allowed"},
+                            "seven_day": {"utilization": 0.35, "resetsAt": future_reset + 86400, "status": "allowed"},
+                        },
+                    },
+                }
+            ),
+            json.dumps(
+                {
+                    "type": "result",
+                    "is_error": False,
+                    "result": "نهض سوبارو من فوق التراب الرطب.",
+                    "usage": {"input_tokens": 15, "output_tokens": 11},
+                }
+            ),
+        ]
     )
+    fake_proc = SimpleNamespace(returncode=0, stdout=stream_lines, stderr="")
     with (
         patch("qalam.llm.providers.shutil.which", return_value="claude"),
         patch("qalam.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
     ):
-        resp = ClaudeCLIProvider(model="sonnet").complete(MSGS)
+        resp = ClaudeCLIProvider(model="sonnet", quota_file=quota_path).complete(MSGS)
     assert resp.content == "نهض سوبارو من فوق التراب الرطب."
     assert resp.input_tokens == 15
     assert resp.output_tokens == 11
     cmd = mock_run.call_args.args[0]
     assert "-p" in cmd
-    assert "--output-format" in cmd
+    assert "stream-json" in cmd
+    assert "--safe-mode" in cmd
     assert mock_run.call_args.kwargs["encoding"] == "utf-8"
+    saved = load_claude_quota(quota_path)
+    assert saved["unifiedWindows"]["five_hour"]["utilization"] == 0.42
+    assert saved["unifiedWindows"]["five_hour"]["resetsAt"] == future_reset
+
+
+def test_claude_cli_blocks_at_95_percent_until_reset(tmp_path: Path) -> None:
+    quota_path = tmp_path / "quota.json"
+    future_reset = int(time.time()) + 3600
+    quota_path.write_text(
+        json.dumps(
+            {
+                "status": "allowed",
+                "resetsAt": future_reset,
+                "unifiedWindows": {
+                    "five_hour": {"utilization": 0.95, "resetsAt": future_reset, "status": "allowed"}
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    with (
+        patch("qalam.llm.providers.shutil.which", return_value="claude"),
+        patch("qalam.llm.providers.subprocess.run") as mock_run,
+        pytest.raises(ClaudeQuotaLimitError) as exc_info,
+    ):
+        ClaudeCLIProvider(model="sonnet", quota_file=quota_path).complete(MSGS)
+    assert exc_info.value.utilization == 0.95
+    assert mock_run.call_count == 0
+
+    # Once the 5-hour window resets (resetsAt in the past), calls resume normally
+    past_reset = int(time.time()) - 10
+    quota_path.write_text(
+        json.dumps(
+            {
+                "status": "allowed",
+                "resetsAt": past_reset,
+                "unifiedWindows": {
+                    "five_hour": {"utilization": 0.98, "resetsAt": past_reset, "status": "allowed"}
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+    fake_proc = SimpleNamespace(
+        returncode=0,
+        stdout=json.dumps({"type": "result", "is_error": False, "result": "تم الاستئناف", "usage": {}}),
+        stderr="",
+    )
+    with (
+        patch("qalam.llm.providers.shutil.which", return_value="claude"),
+        patch("qalam.llm.providers.subprocess.run", return_value=fake_proc) as mock_run2,
+    ):
+        resp = ClaudeCLIProvider(model="sonnet", quota_file=quota_path).complete(MSGS)
+    assert resp.content == "تم الاستئناف"
+    assert mock_run2.call_count == 1
 
 
 def test_gemini_cli_provider_parses_json() -> None:

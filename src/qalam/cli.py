@@ -22,6 +22,7 @@ from qalam.io.ingest import (
     load_text_source,
 )
 from qalam.llm.factory import check_provider_statuses
+from qalam.llm.providers import DEFAULT_MAX_5H_UTILIZATION, load_claude_quota
 from qalam.models import (
     CharacterProfile,
     GenderLabel,
@@ -92,6 +93,63 @@ def providers() -> None:
             item["role"],
         )
     console.print(table)
+
+
+@app.command()
+def quota() -> None:
+    """Display the latest recorded Claude Pro/Max 5-hour and 7-day usage limits."""
+    import time
+    from datetime import UTC, datetime
+
+    info = load_claude_quota()
+    if not info:
+        console.print(
+            "[yellow]No Claude usage snapshot recorded yet. "
+            "It updates automatically on every `claude-cli` call.[/yellow]"
+        )
+        return
+
+    unified = info.get("unifiedWindows") or {}
+    fh = unified.get("five_hour") or {}
+    sd = unified.get("seven_day") or {}
+    now = time.time()
+
+    fh_util = float(fh.get("utilization") or 0.0)
+    fh_reset = int(fh.get("resetsAt") or info.get("resetsAt") or 0)
+    fh_expired = bool(fh_reset and now >= fh_reset)
+    fh_rem = max(0, int((fh_reset - now) // 60)) if fh_reset else 0
+    fh_reset_str = (
+        datetime.fromtimestamp(fh_reset, tz=UTC).strftime("%Y-%m-%d %H:%M UTC")
+        if fh_reset
+        else "unknown"
+    )
+
+    sd_util = float(sd.get("utilization") or 0.0)
+    sd_reset = int(sd.get("resetsAt") or 0)
+    sd_reset_str = (
+        datetime.fromtimestamp(sd_reset, tz=UTC).strftime("%Y-%m-%d %H:%M UTC")
+        if sd_reset
+        else "unknown"
+    )
+
+    paused = (not fh_expired) and (
+        fh_util >= DEFAULT_MAX_5H_UTILIZATION or fh.get("status") not in ("allowed", None)
+    )
+    state_label = (
+        "[bold red]PAUSED until reset[/bold red]"
+        if paused
+        else "[bold green]ACTIVE[/bold green]"
+    )
+    window_note = " (window expired — ready to reset)" if fh_expired else f" (~{fh_rem} min left)"
+
+    console.print(
+        Panel(
+            f"State: {state_label} (ceiling: {DEFAULT_MAX_5H_UTILIZATION * 100:.0f}%)\n"
+            f"5-hour window: [bold]{fh_util * 100:.1f}%[/bold] used | resets {fh_reset_str}{window_note}\n"
+            f"7-day window:  [bold]{sd_util * 100:.1f}%[/bold] used | resets {sd_reset_str}",
+            title="Claude Pro/Max Quota Guard",
+        )
+    )
 
 
 @app.command()

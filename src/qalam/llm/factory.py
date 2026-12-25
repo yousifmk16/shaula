@@ -21,6 +21,7 @@ from qalam.llm.providers import (
     OllamaProvider,
     OpenAICompatibleProvider,
     OpenRouterProvider,
+    load_claude_quota,
 )
 
 PROVIDER_MAP: dict[str, type[LLMProvider]] = {
@@ -79,6 +80,15 @@ def _gemini_cli_ready() -> bool:
     return creds.exists() or bool(os.getenv("GEMINI_API_KEY"))
 
 
+def _claude_role_label() -> str:
+    info = load_claude_quota()
+    fh = (info.get("unifiedWindows") or {}).get("five_hour") or {}
+    if fh and fh.get("utilization") is not None:
+        pct = float(fh["utilization"]) * 100
+        return f"Subscription Writer & QA (5h: {pct:.0f}% / 95% cap)"
+    return "Subscription Literary Arabic Writer & QA"
+
+
 def check_provider_statuses() -> list[dict[str, Any]]:
     """Report configuration status for all supported providers."""
     ollama_url = os.getenv("OLLAMA_BASE_URL") or "http://localhost:11434"
@@ -102,7 +112,7 @@ def check_provider_statuses() -> list[dict[str, Any]]:
             "env_var": "Claude Pro/Max",
             "configured": _claude_cli_logged_in(),
             "default_model": "sonnet",
-            "role": "Subscription Literary Arabic Writer & QA",
+            "role": _claude_role_label(),
         },
         {
             "provider": "anthropic",

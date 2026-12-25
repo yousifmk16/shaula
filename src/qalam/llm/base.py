@@ -19,6 +19,37 @@ class LLMError(RuntimeError):
     """Raised when an LLM request fails after retries or lacks credentials."""
 
 
+class ClaudeQuotaLimitError(LLMError):
+    """Raised when Claude Pro/Max 5-hour utilization reaches the safety ceiling."""
+
+    def __init__(
+        self,
+        utilization: float,
+        resets_at: int,
+        limit: float = 0.95,
+        message: str | None = None,
+    ) -> None:
+        self.utilization = utilization
+        self.resets_at = resets_at
+        self.limit = limit
+        if message is None:
+            import time
+            from datetime import UTC, datetime
+
+            remaining_min = max(0, int((resets_at - time.time()) // 60)) if resets_at else 0
+            reset_str = (
+                datetime.fromtimestamp(resets_at, tz=UTC).strftime("%Y-%m-%d %H:%M UTC")
+                if resets_at
+                else "unknown"
+            )
+            message = (
+                f"Claude 5-hour limit guard triggered: {utilization * 100:.1f}% used "
+                f"(ceiling {limit * 100:.0f}%). Pausing claude-cli until {reset_str} "
+                f"(~{remaining_min} min remaining)."
+            )
+        super().__init__(message)
+
+
 def extract_json_object(text: str) -> dict[str, Any]:
     """Extract and parse the outermost JSON object from LLM output."""
     cleaned = text.strip()

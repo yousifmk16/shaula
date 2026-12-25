@@ -7,12 +7,40 @@ import os
 import re
 import shutil
 import subprocess
+import time
+from pathlib import Path
 from typing import Any
 
 import httpx
 
-from qalam.llm.base import LLMError, LLMProvider
+from qalam.llm.base import ClaudeQuotaLimitError, LLMError, LLMProvider
 from qalam.models import LLMMessage, LLMResponse
+
+DEFAULT_CLAUDE_QUOTA_PATH = Path(".qalam_claude_quota.json")
+DEFAULT_MAX_5H_UTILIZATION = 0.95
+
+
+def load_claude_quota(quota_file: Path | None = None) -> dict[str, Any]:
+    """Load the latest persisted Claude rate_limit_info snapshot."""
+    target = quota_file or DEFAULT_CLAUDE_QUOTA_PATH
+    if not target.exists():
+        return {}
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def save_claude_quota(rate_limit_info: dict[str, Any], quota_file: Path | None = None) -> None:
+    """Persist Claude's latest rate_limit_info snapshot to disk."""
+    target = quota_file or DEFAULT_CLAUDE_QUOTA_PATH
+    payload = dict(rate_limit_info)
+    payload["updated_at"] = int(time.time())
+    try:
+        target.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    except OSError:
+        pass
 
 
 def _split_system_and_chat(messages: list[LLMMessage]) -> tuple[str, list[LLMMessage]]:
@@ -343,7 +371,12 @@ class OllamaProvider(LLMProvider):
 
 
 class ClaudeCLIProvider(LLMProvider):
-    """Subscription-backed Claude provider using the locally installed `claude` CLI."""
+    """Subscription-backed Claude provider using the locally installed `claude` CLI.
+
+    Enforces a configurable 5-hour utilization ceiling (default 95%) using
+    `rate_limit_event` emitted by `--output-format stream-json --verbose`, and
+    passes `--safe-mode` to strip MCP/plugin prompt overhead (~320k tokens -> lean).
+    """
 
     provider_name = "claude-cli"
 
@@ -355,6 +388,8 @@ class ClaudeCLIProvider(LLMProvider):
         timeout: float = 300.0,
         max_retries: int = 1,
         transport: httpx.BaseTransport | None = None,
+        max_five_hour_utilization: float | None = None,
+        quota_file: Path | None = None,
     ) -> None:
         super().__init__(
             model=model,
@@ -364,6 +399,36 @@ class ClaudeCLIProvider(LLMProvider):
             max_retries=max_retries,
             transport=transport,
         )
+        if max_five_hour_utilization is None:
+            env_val = os.getenv("CLAUDE_MAX_5H_UTILIZATION")
+            max_five_hour_utilization = float(env_val) if env_val else DEFAULT_MAX_5H_UTILIZATION
+        self.max_five_hour_utilization = max_five_hour_utilization
+        self.quota_file = quota_file or DEFAULT_CLAUDE_QUOTA_PATH
+
+    def _check_quota_before_call(self) -> None:
+        info = load_claude_quota(self.quota_file)
+        if not info:
+            return
+        now = time.time()
+        unified = info.get("unifiedWindows") or {}
+        five_hour = unified.get("five_hour") or {}
+        resets_at = int(five_hour.get("resetsAt") or info.get("resetsAt") or 0)
+        # If the 5-hour window has already reset, allow the call
+        if resets_at and now >= resets_at:
+            return
+        utilization = float(five_hour.get("utilization") or 0.0)
+        fh_status = five_hour.get("status")
+        top_status = info.get("status")
+        if (
+            utilization >= self.max_five_hour_utilization
+            or (fh_status is not None and fh_status != "allowed")
+            or (top_status is not None and top_status != "allowed")
+        ):
+            raise ClaudeQuotaLimitError(
+                utilization=utilization,
+                resets_at=resets_at,
+                limit=self.max_five_hour_utilization,
+            )
 
     def complete(
         self,
@@ -373,6 +438,9 @@ class ClaudeCLIProvider(LLMProvider):
         max_tokens: int = 8192,
         json_mode: bool = False,
     ) -> LLMResponse:
+        # Fail fast before spawning Claude if 5-hour limit ceiling is reached
+        self._check_quota_before_call()
+
         claude_bin = shutil.which("claude")
         if not claude_bin:
             raise LLMError(
@@ -396,7 +464,9 @@ class ClaudeCLIProvider(LLMProvider):
             "--model",
             self.model,
             "--output-format",
-            "json",
+            "stream-json",
+            "--verbose",
+            "--safe-mode",
             "--no-session-persistence",
             "--tools",
             "",
@@ -416,28 +486,58 @@ class ClaudeCLIProvider(LLMProvider):
         except subprocess.TimeoutExpired as exc:
             raise LLMError(f"claude-cli timed out after {self.timeout}s") from exc
 
-        if proc.returncode != 0:
-            err = (proc.stderr or proc.stdout or "").strip()
-            raise LLMError(f"claude-cli exited with code {proc.returncode}: {err[:500]}")
-
         stdout = proc.stdout.strip()
+        content_parts: list[str] = []
+        result_text: str | None = None
         in_tok = None
         out_tok = None
         raw: dict[str, Any] = {}
-        try:
-            data = json.loads(stdout)
-            if isinstance(data, dict):
-                raw = data
-                content = str(data.get("result") or "")
-                usage = data.get("usage") or {}
+        is_error = False
+
+        for line in stdout.splitlines():
+            line = line.strip()
+            if not line or not line.startswith("{"):
+                continue
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            ev_type = event.get("type")
+            if ev_type == "rate_limit_event":
+                info = event.get("rate_limit_info")
+                if isinstance(info, dict):
+                    save_claude_quota(info, self.quota_file)
+            elif ev_type == "assistant":
+                msg = event.get("message") or {}
+                for block in msg.get("content") or []:
+                    if isinstance(block, dict) and block.get("type") == "text":
+                        content_parts.append(str(block.get("text") or ""))
+            elif ev_type == "result":
+                raw = event
+                is_error = bool(event.get("is_error"))
+                if "result" in event and event["result"] is not None:
+                    result_text = str(event["result"])
+                usage = event.get("usage") or {}
                 if isinstance(usage, dict):
                     in_tok = usage.get("input_tokens")
                     out_tok = usage.get("output_tokens")
-            else:
-                content = stdout
-        except json.JSONDecodeError:
-            content = stdout
 
+        if proc.returncode != 0 or is_error:
+            err = (result_text or proc.stderr or stdout or "").strip()
+            if "rate limit" in err.lower() or "usage limit" in err.lower() or "limit reached" in err.lower():
+                info = load_claude_quota(self.quota_file)
+                fh = (info.get("unifiedWindows") or {}).get("five_hour") or {}
+                raise ClaudeQuotaLimitError(
+                    utilization=float(fh.get("utilization") or 1.0),
+                    resets_at=int(fh.get("resetsAt") or info.get("resetsAt") or 0),
+                    limit=self.max_five_hour_utilization,
+                    message=f"Claude rate limit reached: {err[:400]}",
+                )
+            raise LLMError(f"claude-cli exited with code {proc.returncode}: {err[:500]}")
+
+        content = result_text if result_text is not None else ("".join(content_parts) or stdout)
         return LLMResponse(
             content=content,
             provider=self.provider_name,
@@ -503,7 +603,7 @@ class GeminiCLIProvider(LLMProvider):
             "--output-format",
             "json",
             "-p",
-            "",
+            "Follow the instructions provided on stdin.",
         ]
         try:
             proc = subprocess.run(

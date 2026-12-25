@@ -13,6 +13,7 @@ Follow this disciplined, never-stopping engineering & research cycle whenever ru
 3. **Measure before and after.** Every code, prompt, or linguistic rule change must be backed by a concrete check (`uv run pytest -v`, `uv run ruff check src tests`, linter score benchmark, or real-chapter stress test).
 4. **Keep Git clean and reversible.** Commit every verified iteration separately with a descriptive Conventional Commit message (`feat:`, `fix:`, `perf:`, `refactor:`, `test:`, `docs:`). Never commit `.env`, API keys, or `inbox/` source books.
 5. **Respect Anti-‘Aranjiyyah at the core.** Every translation prompt, linter rule, and Arabic output improvement must uphold authentic Arabic prose inspired by Ahmad Al-Ghamdi's *العرنجية: بلسان عربي هجين* (direct verbs, morphological causation, native elatives, authentic prepositions, concise syntax, zero journalistic calques).
+6. **Hard 95% Claude 5-hour quota ceiling.** Never bypass, raise, or disable the 95% 5-hour safety guard on `claude-cli` (`ClaudeQuotaLimitError` / `qalam quota`). Whenever Claude's 5-hour utilization reaches **95% or more**, **stop all `claude-cli` calls immediately until `resetsAt`**, and continue overnight iterations using non-Claude work (research, Anti-‘Aranjiyyah rules/benchmarks, EPUB/PDF/aligner code, tests, diffs, or Gemini if configured).
 
 ## The 5-Step Iteration Cycle
 
