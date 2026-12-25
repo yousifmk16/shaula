@@ -61,9 +61,11 @@ Append a structured entry to `IMPROVEMENT_LOG.md`:
 - **Before → After Metrics** (tests, ruff, linter scores, real-chapter results)
 - **Next Hypotheses** (2–3 concrete follow-ups)
 
-Then commit cleanly:
+Then commit and push cleanly to the private GitHub repository (`origin`):
 ```powershell
 git add -A
 git commit -m "<type>: <concise summary of iteration>"
+git push
 ```
+If `git push` fails due to a temporary network issue, keep the local commit, note it in `IMPROVEMENT_LOG.md`, and retry pushing on the next iteration.
 Immediately move to Step 1 of the next iteration!
