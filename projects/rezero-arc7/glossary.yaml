@@ -240,3 +240,21 @@ entries:
   notes: أسطورة مدنية يابانية لكائن يزحف على أطرافه العلوية بسرعة خاطفة، استخدمه سوبارو
     كتشبيه مجازي لحركة ريم المقعدة بساقيها.
   status: approved
+- en: Spartan (training)
+  jp: スパルタ
+  ar: تدريب إسبرطي قارس
+  category: general
+  notes: وصف سوبارو لقسوة التدريب وصعوبته البالغة على يد كليند.
+  status: approved
+- en: Witchbeast
+  jp: 魔獣
+  ar: وحش الساحرة
+  category: general
+  notes: الوحوش المظلمة المنجذبة نحو عبق الساحرة.
+  status: approved
+- en: Strongbow
+  jp: 強弓
+  ar: القوس الحربي العاتي
+  category: item
+  notes: السلاح الجبار ذو القوة التدميرية الاستثنائية الذي تستخدمه تاريتا.
+  status: approved

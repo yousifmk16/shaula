@@ -227,3 +227,25 @@ characters:
   honorifics_notes: ''
   address_map: {}
   status: approved
+- name_en: Clind
+  name_jp: クリンド
+  name_ar: كليند
+  gender: ذكر
+  role: خادم عائلة ميلرز النبيلة والمشرف على تدريب سوبارو على السوط
+  relationships: ''
+  voice_notes: رزين ووقور وذو نبرة حاسمة وموجزة، يختم جُمله بكلمات مفردة تلخص موقفه
+    بدقة متناهية.
+  honorifics_notes: ''
+  address_map: {}
+  status: approved
+- name_en: Frederica Baumann
+  name_jp: フレデリカ・バウマン
+  name_ar: فريدريكا بومان
+  gender: أنثى
+  role: رئيسة الخدم في قصر روزوال ومربية مساعدة، شقيقة غارفيل
+  relationships: ''
+  voice_notes: مهذبة وأنيقة، تظهر كبرياءً ودفئاً كبيراً تجاه رفاقها، لكنها تشتعل غيظاً
+    بأسنانها الحادة عند المشاحنة مع كليند.
+  honorifics_notes: ''
+  address_map: {}
+  status: approved

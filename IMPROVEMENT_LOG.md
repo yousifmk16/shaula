@@ -419,3 +419,26 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - `arc7-ch03`: **A+ (100/100)** — `0` gender mismatches, `0` unbalanced quotes, `35%` dialogue.
   - `ruff`: All checks passed | `pytest`: **`52/52 passed`** (0.92s).
 - **Next Step:** Iteration 17 — Build zero-dependency Linear Precision RTL Interactive Workbench (`src/qalam/io/workbench.py` + `qalam workbench`) and translate `arc7-ch04` live.
+
+---
+
+## Iteration 17 — Linear Precision RTL Interactive Workbench (`qalam workbench`) & Live `arc7-ch04` ("A Brave Choice")
+- **Date:** 2026-12-25
+- **Weakness Targeted:** Provide an interactive, zero-dependency dark RTL workbench adhering strictly to Linear Precision (`unslop`) tokens so users can read, compare EN↔AR parallel paragraphs, inspect voice/gender audits, and search glossary/characters offline — while scaling live Arc 7 translation to Chapter 4.
+- **Changes Made:**
+  - Created `src/qalam/io/workbench.py` (`build_workbench_payload`, `generate_workbench_html`, `serve_workbench`) implementing 4 interactive tabs (**Literary Reader 65ch RTL**, **Parallel EN↔AR with live search**, **Audit & Voice QA with character mention bars**, **Glossary & Characters with instant filter**) using exact Linear Precision CSS tokens (`#08090a`, `#0f1011`, `#161719`, `#5e6ad2`, `tabular-nums`, `prefers-reduced-motion`, zero gradients/blur).
+  - Wired `qalam workbench <slug> [--serve --port 8765]` in `src/qalam/cli.py`.
+  - Added 2 unit tests in `tests/test_workbench.py` (`54/54` passing, ruff clean).
+  - Translated **FULL `arc7-ch04`** (`A Brave Choice` — 6,384 EN words / 11,815 JP chars, 3/3 scenes) across 5 chunks (`draft_01..05.md` + `qa_01..05.json`) after one transient Gemini 503 retry.
+  - Refreshed 4-chapter exports: `exports/rezero-arc7.epub`, `exports/rezero-arc7.html`, `exports/rezero-arc7-workbench.html`, `arc7-ch04/diff_report.html`, and HF dataset (`exports/datasets/rezero-arc7/`).
+- **Before → After Metrics:**
+  - `arc7-ch04` audit: **Grade A (`90/100`)** — **4,186 AR words**, **`277 AR / 275 SRC` paragraphs** (ratio `0.656`), **`0` Anti-‘Aranjiyyah findings**, **`0` JP/Latin leaks**, **`0` glossary warnings**, **`0` gender mismatches**, **`0` unbalanced quotes**, `46%` dialogue.
+  - All 4 live chapters: **21,068 Arabic words**, **0 gender mismatches**, **0 unbalanced quotes**, **0 script leaks** (`Ch1: A 88`, `Ch2: A 94`, `Ch3: A+ 95`, `Ch4: A 90`).
+  - HF Dataset: **4 SFT chapters + `1,125` DPO preference pairs** (up from 954).
+  - Usage ledger: 53 calls, 118,311 in / 492,727 out tokens, `$7.3866` list-cost equivalent.
+  - Claude 5-hour quota: **`24.0%` used / 95% ceiling** (~248 min left; 7-day: `53.0%`).
+  - `ruff`: All checks passed | `pytest`: **`54/54 passed`** (1.12s).
+- **Next Hypotheses (Wave 8):**
+  1. Tighten `detect_chapter_duplicates()` for monster/sound-effect lines (e.g. `وحش الساحرة الثعباني: «— ϡϡ؟!»`) and inspect the 1–2 newly auto-added Ch4 glossary terms causing warnings on Ch1–3.
+  2. Add **automatic Gemini fallback on HTTP 503/429** (e.g. retry backoff + fallback model chain `gemini-3.8-flash` → `gemini-2.5-flash`) so long overnight batches survive high-demand spikes cleanly.
+  3. Translate **`arc7-ch05`** (*Being a Man is Tough*, 7,110 EN / 13,290 JP, 5/5 scenes) → **5 chapters, ~26k+ AR words, 1,350+ DPO pairs**!

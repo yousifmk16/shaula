@@ -24,6 +24,7 @@ from qalam.io.ingest import (
     load_text_source,
 )
 from qalam.io.syosetsu import fetch_syosetsu_episodes
+from qalam.io.workbench import generate_workbench_html, serve_workbench
 from qalam.llm.base import ClaudeQuotaLimitError
 from qalam.llm.factory import check_provider_statuses
 from qalam.llm.providers import DEFAULT_MAX_5H_UTILIZATION, load_claude_quota
@@ -665,6 +666,22 @@ def diff(
     pipe = _pipe(slug, projects_dir)
     out = generate_diff_html(pipe, chapter, output_path=output)
     console.print(f"[green]Diff report generated → {out}[/green]")
+
+
+@app.command()
+def workbench(
+    slug: str = typer.Argument(..., help="Project slug."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Optional output HTML path."),
+    serve: bool = typer.Option(False, "--serve", help="Serve the workbench on 127.0.0.1."),
+    port: int = typer.Option(8765, "--port", help="Local port when using --serve."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Generate (and optionally serve) a Linear Precision RTL interactive workbench."""
+    pipe = _pipe(slug, projects_dir)
+    out = generate_workbench_html(pipe, output_path=output)
+    console.print(f"[green]Workbench generated → {out}[/green]")
+    if serve:
+        serve_workbench(out, port=port)
 
 
 @app.command("export-dataset")
