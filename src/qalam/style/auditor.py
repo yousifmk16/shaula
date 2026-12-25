@@ -10,6 +10,7 @@ from qalam.models import CharacterStore, GlossaryStore
 from qalam.pipeline.dedup import detect_chapter_duplicates
 from qalam.pipeline.engine import TranslationPipeline, split_paragraphs
 from qalam.style.linter import check_glossary_adherence, lint_arabic_text
+from qalam.style.voice_audit import audit_voice_consistency
 
 _PROTECTED_RE = re.compile(r"(`[^`]+`|https?://\S+|\[[^\]]+\]\([^)]+\))")
 _JP_SCRIPT_RE = re.compile(r"[\u3040-\u30FF\u4E00-\u9FFF]+")
@@ -32,6 +33,11 @@ class AuditReport:
     jp_leaks: list[str] = field(default_factory=list)
     latin_leaks: list[str] = field(default_factory=list)
     duplicates: list[dict[str, Any]] = field(default_factory=list)
+    gender_mismatches: list[dict[str, Any]] = field(default_factory=list)
+    unbalanced_quotes: list[dict[str, Any]] = field(default_factory=list)
+    voice_marker_checks: list[dict[str, Any]] = field(default_factory=list)
+    dialogue_ratio: float = 0.0
+    character_mentions: dict[str, int] = field(default_factory=dict)
     issues: list[str] = field(default_factory=list)
 
 
@@ -113,6 +119,29 @@ def audit_translation_text(
         penalty += min(20, len(g_warnings) * 5)
         issues.append(f"{len(g_warnings)} تحذير قاموس/شخصيات")
 
+    voice = audit_voice_consistency(
+        ar_text,
+        source_en=source_en,
+        source_jp=source_jp,
+        characters=characters,
+    )
+    if voice.gender_mismatches:
+        penalty += min(20, len(voice.gender_mismatches) * 8)
+        issues.append(
+            f"تعارض تذكير/تأنيث محتمل ({len(voice.gender_mismatches)} موضع)"
+        )
+    if voice.unbalanced_quotes:
+        penalty += min(10, len(voice.unbalanced_quotes) * 3)
+        issues.append(
+            f"أقواس تنصيص عربية غير متوازنة «» ({len(voice.unbalanced_quotes)} فقرة)"
+        )
+    missing_tics = [v for v in voice.voice_marker_checks if v["status"] == "missing"]
+    if missing_tics:
+        penalty += min(8, len(missing_tics) * 4)
+        issues.append(
+            f"لوازم نطق شخصيات مفقودة ({len(missing_tics)})"
+        )
+
     score = max(0, min(100, 100 - penalty))
     return AuditReport(
         chapter_id=chapter_id,
@@ -129,6 +158,11 @@ def audit_translation_text(
         jp_leaks=jp_leaks,
         latin_leaks=latin_leaks,
         duplicates=duplicates,
+        gender_mismatches=voice.gender_mismatches,
+        unbalanced_quotes=voice.unbalanced_quotes,
+        voice_marker_checks=voice.voice_marker_checks,
+        dialogue_ratio=voice.dialogue_ratio,
+        character_mentions=voice.character_mentions,
         issues=issues,
     )
 

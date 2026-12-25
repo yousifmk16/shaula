@@ -371,7 +371,10 @@ def audit(
                 f"Paragraphs: {rep.ar_paragraphs} AR / {rep.src_paragraphs} SRC\n"
                 f"Anti-‘Aranjiyyah: {rep.aranjiyyah_score}/100 ({rep.aranjiyyah_findings} findings)\n"
                 f"Script leaks: {len(rep.jp_leaks)} JP, {len(rep.latin_leaks)} Latin | "
-                f"Duplicates: {len(rep.duplicates)} | Glossary warnings: {len(rep.glossary_warnings)}",
+                f"Duplicates: {len(rep.duplicates)} | Glossary warnings: {len(rep.glossary_warnings)}\n"
+                f"Voice/Gender: {len(rep.gender_mismatches)} gender mismatches | "
+                f"{len(rep.unbalanced_quotes)} unbalanced quotes | "
+                f"Dialogue: {rep.dialogue_ratio * 100:.0f}%",
                 title=f"Audit Report: {cid}",
             )
         )
@@ -381,6 +384,11 @@ def audit(
             console.print(
                 f"  [red]  dup P{dup['paragraph_a']}≈P{dup['paragraph_b']} ({dup['similarity']}): "
                 f"{dup['preview_b']}[/red]"
+            )
+        for gm in rep.gender_mismatches[:5]:
+            console.print(
+                f"  [red]  gender L{gm['line']}: «{gm['verb']} {gm['character']}» "
+                f"({gm['expected_gender']})[/red]"
             )
 
 

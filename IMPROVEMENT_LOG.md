@@ -398,3 +398,24 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   1. Build a **local Gradio RTL Workbench UI** (`src/qalam/ui/app.py` + `qalam ui`) styled strictly with **Linear Precision (`unslop`)** tokens (`#08090a`, `#0f1011`, `#f7f8f8`, `#5e6ad2`, `tabular-nums`, no neon/gradients).
   2. Add an **Arabic Dialogue Voice & Pronoun Consistency Auditor** (speaker-gender/register checks across chapters).
   3. Batch-translate **`arc7-ch04`** and **`arc7-ch05`** while Claude 5-hour quota remains well under 95% (~5 chapters, ~27k+ AR words, 1,500+ DPO pairs!).
+
+---
+
+## Iteration 16 — Arabic Gender-Agreement, Guillemet-Balance & Character-Voice Consistency Auditor (`voice_audit.py`)
+- **Date:** 2026-12-25
+- **Inspiration / Source:** *LiTransProQA* (Zhang et al., 2025) & *LITEVAL-CORPUS* (NAACL 2025) — addressing long-range gender drift and "flat voice" regression in literary LLM translations.
+- **Weakness Targeted:** Previous `qalam audit` checked length, duplicates, leaks, glossary, and Anti-‘Aranjiyyah, but did not catch subject-verb gender mismatches, unbalanced Arabic guillemets `«»`, dropped character verbal tics (e.g., Beatrice's `〜かしら`), or dialogue/character mention distribution.
+- **Changes Made:**
+  - Created `src/qalam/style/voice_audit.py` with:
+    - `check_gender_agreement()`: high-precision check using strictly intransitive/reporting past verbs (`قال/قالت`, `ابتسم/ابتسمت`, `نهض/نهضت`, etc.) so transitive verbs (`سأل ريم`) never false-positive.
+    - `check_guillemet_balance()`: flags paragraphs with mismatched `«` and `»` counts.
+    - `check_voice_markers()`: tracks JP verbal tics documented in `characters.yaml` against Arabic equivalents.
+    - `count_character_mentions()` and `dialogue_ratio`.
+  - Integrated into `src/qalam/style/auditor.py` (`AuditReport` fields + penalties) and `src/qalam/cli.py` (`qalam audit` Panel output).
+  - Added 4 unit tests in `tests/test_voice_audit.py` (`52/52` passing).
+- **Before → After Metrics:**
+  - `arc7-ch01`: **A+ (98/100)** — `0` gender mismatches, `0` unbalanced quotes, `46%` dialogue.
+  - `arc7-ch02`: **A+ (99/100)** — `0` gender mismatches, `0` unbalanced quotes, `47%` dialogue.
+  - `arc7-ch03`: **A+ (100/100)** — `0` gender mismatches, `0` unbalanced quotes, `35%` dialogue.
+  - `ruff`: All checks passed | `pytest`: **`52/52 passed`** (0.92s).
+- **Next Step:** Iteration 17 — Build zero-dependency Linear Precision RTL Interactive Workbench (`src/qalam/io/workbench.py` + `qalam workbench`) and translate `arc7-ch04` live.
