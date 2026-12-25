@@ -111,6 +111,27 @@ def test_decide_promotion_pairwise_symmetry() -> None:
     assert decision["promote"] is False
 
 
+def test_decide_promotion_chained_baseline_symmetry() -> None:
+    from qalam.eval.metrics import compute_weighted_composite
+
+    base_axes = {"gemba_mqm": 83.34, "litransproqa": 67.83, "qalam_craft": 80.72, "pairwise": 90.0}
+    base = {
+        "hard_gate_passed": True,
+        "weighted_composite": compute_weighted_composite(base_axes),
+        "axes": base_axes,
+    }
+    cand_axes = {"gemba_mqm": 83.34, "litransproqa": 67.83, "qalam_craft": 80.72, "pairwise": 50.0}
+    cand_tie = {
+        "hard_gate_passed": True,
+        "weighted_composite": compute_weighted_composite(cand_axes),
+        "pairwise_win_rate": 0.0,
+        "axes": cand_axes,
+    }
+    decision = decide_promotion(base, cand_tie)
+    assert decision["composite_delta"] == 0.0
+    assert decision["promote"] is False
+
+
 def test_run_skill_eval_and_cli_mock(tmp_path: Path) -> None:
     pipe = TranslationPipeline("ev-demo", projects_dir=tmp_path)
     pipe.save_config(ProjectConfig(slug="ev-demo", title="Eval Demo"))

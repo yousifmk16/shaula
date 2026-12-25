@@ -597,3 +597,29 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Verdict:** **PROMOTED → `.agents/skills/qalam-translate/SKILL.md` (`v0.2`)**.
 - **Claude 5h Quota:** `19.0%` used / `95%` ceiling (7-day: `1.0%` used).
 - **Next Step:** Hand back for **Wave C** (next single-rule ablations targeting dialogue register/screenplay tags and species/title gender appositives; periodic `--suite heldout` validation).
+
+---
+
+## Iteration 25 — Chained-Baseline Symmetry Fix & Experiment #3 (`SCRAPPED`: Literary Dialogue & Character Voice)
+- **Date:** 2026-12-25
+- **Changes Made:**
+  - Updated `decide_promotion()` (`src/qalam/eval/metrics.py`) to always compare against `pairwise=50.0` when candidate includes `"pairwise"` (preventing unfair penalty when chaining against a previous promoted winner whose report recorded `pairwise=90.0`). Added `test_decide_promotion_chained_baseline_symmetry()` (`75/75` passing).
+  - Ran `exp03-cand` vs `exp02-cand` (`v0.2`) on 5 dev slices (`claude-cli:opus` writer, `agy-cli:gemini-4-neon-high` judge).
+- **Results (`exp03-cand`, `SCRAP`):**
+  - Hard Gate: PASS (5/5) | MQM `83.34 → 81.27` (`-2.07`) | QA `67.83 → 71.17` (`+3.34`) | Craft `80.72 → 83.18` (`+2.46`) | Pairwise **`40%` WR (2W-0T-3L)** | Composite Delta: **`-2.69`**.
+  - Won 2-0 on dialogue-heavy `dev_01` & `dev_02`, lost 0-2 on `dev_03`, `dev_04`, `dev_05`.
+- **Verdict:** **SCRAPPED** — kept `.agents/skills/qalam-translate/SKILL.md` at `v0.2`.
+
+---
+
+## Iteration 26 — Experiment #4 (`SCRAPPED`: Arabic Grammar & Gender Precision)
+- **Date:** 2026-12-25
+- **Changes Made:**
+  - Ran `exp04-cand` vs `exp02-cand` (`v0.2`) on 5 dev slices (`claude-cli:opus` writer, `agy-cli:gemini-4-neon-high` judge).
+- **Results (`exp04-cand`, `SCRAP`):**
+  - Hard Gate: PASS (5/5) | MQM `83.34 → 84.05` (`+0.71`) | QA `67.83 → 71.50` (`+3.67`) | Craft `80.72 → 79.86` (`-0.86`) | Pairwise **`40%` WR (2W-1T-2L)** | Composite Delta: **`+0.86`**.
+  - Huge targeted win on `dev_01_opening_gender` (QA **`47.5 → 70.0`**, **WIN 2-0**) and highest MQM yet on `dev_05_out_of_domain` (**`92.35`**), but missed `+1.5` delta & `60%` WR gates.
+- **Verdict:** **SCRAPPED** — kept `.agents/skills/qalam-translate/SKILL.md` at `v0.2`.
+- **Skipped Step 4 (held-out):** No new promotion occurred in Wave C (per plan condition).
+- **Claude 5h Quota:** `31.0%` used / `95%` ceiling (7-day: `2.0%` used).
+- **Next Step:** Hand back for **Wave D** (narrow 1-clause ablations, held-out check of `v0.1 → v0.2`, or conflict pruning).

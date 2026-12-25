@@ -88,3 +88,65 @@
 ### Verdict
 **PROMOTED → `qalam-translate` `v0.2`** (All 4 gates passed: Gate PASS, `+14.55` composite delta, `80%` pairwise win rate, zero axis regression across the 3 standalone axes).
 - **Strongest proof of generalization:** `dev_05_out_of_domain` (completely unseen noir scene) jumped `+16.82` MQM, `+12.5` QA, and `+27.7` Craft, cutting major errors from `8 → 3`.
+
+---
+
+## Experiment #3 — Single-Rule Addition: Literary Dialogue & Character Voice (`SCRAPPED`)
+- **Date:** 2026-12-25
+- **Baseline:** `exp02-cand` (`SKILL.md v0.2`, 4 rules)
+- **Candidate:** `exports/evals/exp03_SKILL.md` (exact copy of `v0.2` + **1 rule**: *Literary Dialogue & Character Voice*)
+- **Writer / Judge:** `claude-cli:opus` / `agy-cli:gemini-4-neon-high` (position-swapped `A/B` + `B/A` pairwise)
+- **Suite:** `dev` (5 slices)
+
+### Results
+| Metric | `exp02-cand` (`v0.2`) | `exp03-cand` | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | PASS (5/5) | Tie |
+| **GEMBA-MQM (35%)** | **`83.34`** | `81.27` | `-2.07` |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`40.0` (2W-0T-3L, `40%` WR)** | **`-10.0`** |
+| **LiTransProQA (20%)** | `67.83` | **`71.17`** | **`+3.34`** |
+| **Qalam Craft (15%)** | `80.72` | **`83.18`** | **`+2.46`** |
+| **Weighted Composite (4-axis symmetric)** | **`69.84`** | `67.15` | **`-2.69`** |
+
+### Per-Slice Breakdown
+- `dev_01_opening_gender`: MQM `87.38 → 78.48` | QA `47.5 → 52.5` | Craft `68.6 → 69.0` | Pairwise **WIN 2-0**
+- `dev_02_beatrice_voice`: MQM `81.77 → 73.26` | QA `50.0 → 60.0` | Craft `79.5 → 81.1` | Pairwise **WIN 2-0**
+- `dev_03_action_climax`: MQM `76.12 → 82.53` | QA `73.33 → 73.33` | Craft `89.9 → 87.2` | Pairwise **LOSS 0-2**
+- `dev_04_psych_monologue`: MQM `82.44 → 81.84` | QA `83.33 → 80.0` | Craft `74.6 → 85.6` | Pairwise **LOSS 0-2**
+- `dev_05_out_of_domain`: MQM `89.01 → 90.22` | QA `85.0 → 90.0` | Craft `91.0 → 93.0` | Pairwise **LOSS 0-2**
+
+### Verdict
+**SCRAPPED** — `.agents/skills/qalam-translate/SKILL.md` kept at `v0.2`.
+- Failed 2 promotion gates: Composite delta **`-2.69`** (`< +1.5`) and Pairwise win rate **`40%`** (`< 60%`).
+- **Diagnostic insight:** The rule **won 2-0** on both dialogue-heavy slices (`dev_01`, `dev_02`) and raised `LiTransProQA` (`+3.34`) and `Craft` (`+2.46`), but lost `0-2` on the 3 non-dialogue/action/noir slices (`dev_03`, `dev_04`, `dev_05`) and dipped `-2.07` on `GEMBA-MQM`. Note for Wave D: keep any future dialogue rule narrower/cleaner rather than bundling multiple constraints.
+
+---
+
+## Experiment #4 — Single-Rule Addition: Arabic Grammar & Gender Precision (`SCRAPPED`)
+- **Date:** 2026-12-25
+- **Baseline:** `exp02-cand` (`SKILL.md v0.2`, 4 rules)
+- **Candidate:** `exports/evals/exp04_SKILL.md` (exact copy of `v0.2` + **1 rule**: *Arabic Grammar & Gender Precision*)
+- **Writer / Judge:** `claude-cli:opus` / `agy-cli:gemini-4-neon-high` (position-swapped `A/B` + `B/A` pairwise)
+- **Suite:** `dev` (5 slices)
+
+### Results
+| Metric | `exp02-cand` (`v0.2`) | `exp04-cand` | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | PASS (5/5) | Tie |
+| **GEMBA-MQM (35%)** | `83.34` | **`84.05`** | **`+0.71`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | `50.0` (2W-1T-2L, `40%` WR) | `0.0` |
+| **LiTransProQA (20%)** | `67.83` | **`71.50`** | **`+3.67`** |
+| **Qalam Craft (15%)** | **`80.72`** | `79.86` | `-0.86` |
+| **Weighted Composite (4-axis symmetric)** | `69.84` | **`70.70`** | **`+0.86`** |
+
+### Per-Slice Breakdown
+- `dev_01_opening_gender`: MQM `87.38 → 85.18` | QA **`47.5 → 70.0` (`+22.5`!)** | Craft `68.6 → 74.3` | Pairwise **WIN 2-0**
+- `dev_02_beatrice_voice`: MQM `81.77 → 81.25` | QA `50.0 → 43.33` | Craft `79.5 → 79.2` | Pairwise **WIN 2-0**
+- `dev_03_action_climax`: MQM `76.12 → 75.64` | QA `73.33 → 76.67` | Craft `89.9 → 86.7` | Pairwise **LOSS 0-2**
+- `dev_04_psych_monologue`: MQM `82.44 → 85.82` | QA `83.33 → 80.0` | Craft `74.6 → 75.8` | Pairwise **TIE 1-1**
+- `dev_05_out_of_domain`: MQM **`89.01 → 92.35` (`+3.34`)** | QA `85.0 → 87.5` | Craft `91.0 → 83.3` | Pairwise **LOSS 0-2**
+
+### Verdict
+**SCRAPPED** — `.agents/skills/qalam-translate/SKILL.md` kept at `v0.2`.
+- Failed 2 promotion gates: Composite delta **`+0.86`** (`< +1.5`) and Pairwise win rate **`40%`** (`< 60%`).
+- **Diagnostic insight:** Strong targeted win on `dev_01_opening_gender` (**QA `+22.5`**, **WIN 2-0**) and highest MQM yet on `dev_05_out_of_domain` (**`92.35`**), with zero standalone-axis regression (`MQM +0.71`, `QA +3.67`). Likely lost prose fluidity on action/noir because too many micro-prohibitions were bundled into one rule; Wave D should test a **single ultra-narrow rule** (e.g., *only* species/title gender appositive agreement) or test **rule conflict/pruning** via leave-one-out ablation.

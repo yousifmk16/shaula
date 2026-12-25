@@ -251,7 +251,7 @@ def decide_promotion(
 
     cand_axes = cand_summary.get("axes") or {}
     base_axes = base_summary.get("axes") or {}
-    if "pairwise" in cand_axes and "pairwise" not in base_axes:
+    if "pairwise" in cand_axes:
         base_comp = compute_weighted_composite({**base_axes, "pairwise": 50.0})
     else:
         base_comp = float(base_summary.get("weighted_composite", 0.0))
