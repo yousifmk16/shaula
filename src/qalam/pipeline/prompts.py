@@ -1,0 +1,276 @@
+"""Prompt builders for the 3-pass hybrid Gemini + Claude Arabic translation pipeline."""
+
+from __future__ import annotations
+
+from qalam.models import (
+    ChapterAnalysis,
+    CharacterStore,
+    GlossaryStore,
+    LintReport,
+    LLMMessage,
+    MemoryStore,
+    ProjectConfig,
+    SceneBrief,
+)
+from qalam.style.linter import format_aranjiyyah_prompt_block
+from qalam.style.tones import build_style_guide
+
+
+def _format_glossary_block(glossary: GlossaryStore, only_approved: bool = True) -> str:
+    entries = [
+        e for e in glossary.entries if (not only_approved or e.status == "approved")
+    ]
+    if not entries:
+        return "(لا توجد مصطلحات مقفلة بعد.)"
+    lines: list[str] = []
+    for e in entries:
+        jp_part = f" | {e.jp}" if e.jp else ""
+        note_part = f" — {e.notes}" if e.notes else ""
+        lines.append(f"- {e.en}{jp_part} → «{e.ar}» ({e.category}){note_part}")
+    return "\n".join(lines)
+
+
+def _format_characters_block(
+    characters: CharacterStore, only_approved: bool = True
+) -> str:
+    chars = [
+        c for c in characters.characters if (not only_approved or c.status == "approved")
+    ]
+    if not chars:
+        return "(لا توجد ملفات شخصيات مقفلة بعد.)"
+    lines: list[str] = []
+    for c in chars:
+        jp_part = f" | {c.name_jp}" if c.name_jp else ""
+        lines.append(
+            f"- {c.name_en}{jp_part} → «{c.name_ar}» | الجنس: {c.gender}"
+            + (f" | الدور: {c.role}" if c.role else "")
+            + (f" | الأسلوب: {c.voice_notes}" if c.voice_notes else "")
+            + (f" | الألقاب: {c.honorifics_notes}" if c.honorifics_notes else "")
+        )
+    return "\n".join(lines)
+
+
+def _format_memory_block(memory: MemoryStore, max_recent: int = 3) -> str:
+    parts: list[str] = []
+    if memory.arc_recap.strip():
+        parts.append(f"**ملخص ما سبق من القوس:**\n{memory.arc_recap.strip()}")
+    recent = memory.chapters[-max_recent:]
+    if recent:
+        parts.append("**ملخصات الفصول الأخيرة:**")
+        for ch in recent:
+            parts.append(f"- {ch.chapter_id} ({ch.title}): {ch.summary}")
+            if ch.ending_state:
+                parts.append(f"  حالة النهاية: {ch.ending_state}")
+    return "\n".join(parts) if parts else "(هذا هو الفصل الأول في الذاكرة.)"
+
+
+def _number_paragraphs(text: str) -> str:
+    paragraphs = [p.strip() for p in text.strip().split("\n\n") if p.strip()]
+    return "\n\n".join(f"[P{i}] {p}" for i, p in enumerate(paragraphs, start=1))
+
+
+def build_analyzer_messages(
+    project: ProjectConfig,
+    chapter_id: str,
+    source_en: str,
+    source_jp: str,
+    glossary: GlossaryStore,
+    characters: CharacterStore,
+    memory: MemoryStore,
+) -> list[LLMMessage]:
+    """Pass 1: Long-context orchestrator prompt (Gemini default)."""
+    system_prompt = (
+        "You are an expert literary translation orchestrator and continuity analyst "
+        "preparing a novel chapter for translation into authentic Arabic (فصحى أدبية أصيلة خالية من العرنجية).\n"
+        "Your job is NOT to translate the whole chapter. Your job is to:\n"
+        "1. Understand the entire chapter deeply using BOTH the English source and the Japanese raw (if provided).\n"
+        "2. Track continuity with prior chapter summaries, locked glossary terms, and character profiles.\n"
+        "3. Resolve ambiguous pronouns, Arabic grammatical gender (ذكر / أنثى), speakers, and honorific nuances.\n"
+        "4. Extract any NEW recurring terms/locations/magic/factions and NEW characters with proposed Arabic renderings.\n"
+        "5. Split the chapter into coherent paragraph-range chunks (~1200-1800 words each) for the literary writer.\n\n"
+        "Return STRICT JSON ONLY matching this exact schema (no markdown commentary outside JSON):\n"
+        "{\n"
+        '  "chapter_id": "string",\n'
+        '  "chapter_title_ar": "Arabic literary chapter title",\n'
+        '  "summary": "Concise 2-4 sentence Arabic summary for rolling memory",\n'
+        '  "key_events": ["event 1 in Arabic", "event 2"],\n'
+        '  "scenes": [\n'
+        "    {\n"
+        '      "scene_number": 1,\n'
+        '      "start_paragraph": 1,\n'
+        '      "end_paragraph": 10,\n'
+        '      "setting": "Arabic setting",\n'
+        '      "mood": "Arabic mood/atmosphere",\n'
+        '      "active_characters": ["Character Name EN"],\n'
+        '      "gender_pronoun_notes": ["Arabic gender/verb agreement guidance"],\n'
+        '      "honorific_guidance": ["How honorifics/address should be localized"],\n'
+        '      "jp_en_nuance_notes": ["Important JP-vs-EN tone/subtext notes"],\n'
+        '      "brief": "Concise direction for the literary Arabic writer"\n'
+        "    }\n"
+        "  ],\n"
+        '  "new_terms": [{"en": "", "jp": "", "ar": "", "category": "general|location|faction|magic|item|title", "notes": ""}],\n'
+        '  "new_characters": [{"name_en": "", "name_jp": "", "name_ar": "", "gender": "ذكر|أنثى|محايد|غير معروف", "role": "", "voice_notes": ""}],\n'
+        '  "chunks": [{"chunk_index": 1, "start_paragraph": 1, "end_paragraph": 10, "focus": ""}],\n'
+        '  "continuity_notes": "Notes tying this chapter to prior events"\n'
+        "}"
+    )
+
+    numbered_en = _number_paragraphs(source_en)
+    jp_section = (
+        f"\n\n### Japanese Raw (cross-check for pronouns, honorifics, voice, nuance):\n{_number_paragraphs(source_jp)}"
+        if source_jp.strip()
+        else "\n\n(No Japanese reference provided for this chapter.)"
+    )
+
+    user_prompt = (
+        f"Project: {project.title} ({project.title_ar})\n"
+        f"chapter_id: {chapter_id}\n"
+        f"Target tone: {project.tone} | Honorifics policy: {project.honorifics_policy}\n\n"
+        f"### Rolling Story Memory:\n{_format_memory_block(memory)}\n\n"
+        f"### Locked Glossary (do NOT re-propose these):\n{_format_glossary_block(glossary)}\n\n"
+        f"### Known Characters (do NOT re-propose these):\n{_format_characters_block(characters)}\n\n"
+        f"### English Source (numbered paragraphs):\n{numbered_en}"
+        f"{jp_section}"
+    )
+    return [
+        LLMMessage(role="system", content=system_prompt),
+        LLMMessage(role="user", content=user_prompt),
+    ]
+
+
+def build_writer_messages(
+    project: ProjectConfig,
+    analysis: ChapterAnalysis,
+    chunk_en: str,
+    chunk_jp: str,
+    glossary: GlossaryStore,
+    characters: CharacterStore,
+    relevant_scenes: list[SceneBrief],
+    previous_tail_ar: str,
+) -> list[LLMMessage]:
+    """Pass 2: Literary Arabic Writer prompt (Claude default)."""
+    aranjiyyah_block = format_aranjiyyah_prompt_block(max_examples=8)
+    style_block = build_style_guide(
+        tone=project.tone,
+        honorifics_policy=project.honorifics_policy,
+        custom_instructions=project.custom_instructions,
+    )
+
+    system_prompt = (
+        "أنت روائيّ ومترجمٌ أدبيّ عربيّ بارع. مهمتك ترجمة جزء الفصل التالي إلى عربيةٍ أصيلةٍ حيّة "
+        "تليق بروايةٍ مطبوعة، مع حفظ المعنى الكامل والإخلاص التام للأحداث دون حذفٍ أو تلخيصٍ أو إضافةٍ من عندك.\n\n"
+        f"{style_block}\n\n"
+        f"{aranjiyyah_block}\n\n"
+        "قواعد الإخراج:\n"
+        "- أخرج النص العربي المترجم وحده دون مقدّمات أو تعليقات أو ترقيم فقرات مثل [P1].\n"
+        "- حافظ على تقسيم الفقرات الطبيعي وعلى علامات الحوار العربية («...»)."
+    )
+
+    scene_lines: list[str] = []
+    for s in relevant_scenes:
+        scene_lines.append(f"**المشهد {s.scene_number}:** {s.setting} — المزاج: {s.mood}")
+        if s.brief:
+            scene_lines.append(f"  التوجيه: {s.brief}")
+        if s.gender_pronoun_notes:
+            scene_lines.append("  التذكير والتأنيث: " + " | ".join(s.gender_pronoun_notes))
+        if s.honorific_guidance:
+            scene_lines.append("  الألقاب: " + " | ".join(s.honorific_guidance))
+        if s.jp_en_nuance_notes:
+            scene_lines.append("  فروق الياباني والإنجليزي: " + " | ".join(s.jp_en_nuance_notes))
+    scenes_block = "\n".join(scene_lines) if scene_lines else analysis.summary
+
+    tail_block = (
+        f"### آخر فقرات عربية سابقة (لاتّصال السرد والإيقاع فقط — لا تُعد ترجمتها):\n{previous_tail_ar}\n\n"
+        if previous_tail_ar.strip()
+        else ""
+    )
+    jp_block = (
+        f"\n\n### النص الياباني المرجعي لهذا المقطع:\n{chunk_jp}"
+        if chunk_jp.strip()
+        else ""
+    )
+
+    user_prompt = (
+        f"### موجز الفصل ({analysis.chapter_id} — {analysis.chapter_title_ar}):\n"
+        f"{analysis.summary}\n\n"
+        f"### توجيهات المحلّل للمشاهد:\n{scenes_block}\n\n"
+        f"### قاموس المصطلحات المعتمد (الالتزام إلزامي):\n{_format_glossary_block(glossary)}\n\n"
+        f"### دليل الشخصيات وأصواتها (التزم بالجنس والنبرة):\n{_format_characters_block(characters)}\n\n"
+        f"{tail_block}"
+        f"### النص الإنجليزي المطلوب ترجمته:\n{chunk_en}"
+        f"{jp_block}"
+    )
+    return [
+        LLMMessage(role="system", content=system_prompt),
+        LLMMessage(role="user", content=user_prompt),
+    ]
+
+
+def build_editor_messages(
+    project: ProjectConfig,
+    analysis: ChapterAnalysis,
+    source_en: str,
+    source_jp: str,
+    arabic_draft: str,
+    glossary: GlossaryStore,
+    characters: CharacterStore,
+    lint_before: LintReport,
+) -> list[LLMMessage]:
+    """Pass 3: Anti-‘Aranjiyyah & Fidelity QA Editor prompt."""
+    aranjiyyah_block = format_aranjiyyah_prompt_block(max_examples=8)
+    style_block = build_style_guide(
+        tone=project.tone,
+        honorifics_policy=project.honorifics_policy,
+        custom_instructions=project.custom_instructions,
+    )
+
+    system_prompt = (
+        "أنت محرّرٌ لغويّ ومدقّقٌ أدبيّ متخصصٌ في تنقية الترجمات الروائية من «العرنجية» "
+        "ومراجعة الأمانة للسياق والتذكير والتأنيث والمصطلحات.\n\n"
+        f"{style_block}\n\n"
+        f"{aranjiyyah_block}\n\n"
+        "مهمتك:\n"
+        "1. عالج جميع ملاحظات فاحص العرنجية الآلي الواردة أدناه وأي تراكيب عرنجية أخرى لم يلتقطها.\n"
+        "2. تحقّق من التطابق التام للتذكير والتأنيث والضمائر العربية مع دليل الشخصيات.\n"
+        "3. تحقّق من الالتزام التام بالمصطلحات المعتمدة.\n"
+        "4. أعد فحص المسودة ضد الأصل للتأكد من عدم سقوط أي جملة أو تحريف معنى.\n"
+        "5. أخرج النتيجة كـ JSON صارم فقط بهذا الشكل:\n"
+        "{\n"
+        '  "revised_text": "النص العربي النهائي المنقّح كاملاً",\n'
+        '  "edits_made": [{"category": "", "issue": "", "fix": ""}],\n'
+        '  "fidelity_notes": "ملاحظات الأمانة والاكتمال",\n'
+        '  "approved": true\n'
+        "}"
+    )
+
+    findings_lines = [
+        f"- سطر {f.line} [{f.rule_id}]: «{f.matched_text}» — {f.message} (المقترح: {f.suggestion})"
+        for f in lint_before.findings
+    ]
+    findings_block = (
+        "\n".join(findings_lines) if findings_lines else "(لا توجد مخالفات آلية واضحة.)"
+    )
+    warnings_block = (
+        "\n".join(f"- {w}" for w in lint_before.glossary_warnings)
+        if lint_before.glossary_warnings
+        else "(جميع المصطلحات والشخصيات متّسقة.)"
+    )
+
+    jp_block = (
+        f"\n\n### المرجع الياباني:\n{source_jp}" if source_jp.strip() else ""
+    )
+
+    user_prompt = (
+        f"### ملاحظات فاحص العرنجية الآلي (الدرجة قبل المراجعة: {lint_before.score}/100):\n{findings_block}\n\n"
+        f"### تحذيرات القاموس والشخصيات:\n{warnings_block}\n\n"
+        f"### القاموس المعتمد:\n{_format_glossary_block(glossary)}\n\n"
+        f"### دليل الشخصيات:\n{_format_characters_block(characters)}\n\n"
+        f"### موجز الفصل:\n{analysis.summary}\n\n"
+        f"<arabic_draft>\n{arabic_draft}\n</arabic_draft>\n\n"
+        f"### النص الإنجليزي الأصلي:\n{source_en}"
+        f"{jp_block}"
+    )
+    return [
+        LLMMessage(role="system", content=system_prompt),
+        LLMMessage(role="user", content=user_prompt),
+    ]

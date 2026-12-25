@@ -1,0 +1,115 @@
+entries:
+  - en: Return by Death
+    jp: 死に戻り
+    ar: العودة بالموت
+    category: magic
+    notes: قدرة سوبارو المحظور ذكرها؛ تثير عبق الساحرة عند محاولة البوح بها.
+    status: approved
+  - en: Witch Cult
+    jp: 魔女教
+    ar: طائفة الساحرة
+    category: faction
+    status: approved
+  - en: Sin Archbishop
+    jp: 大罪司教
+    ar: رئيس أساقفة الخطيئة
+    category: title
+    status: approved
+  - en: Witch of Envy
+    jp: 嫉妬の魔女
+    ar: ساحرة الحسد
+    category: title
+    status: approved
+  - en: Witch's Miasma
+    jp: 魔女の残り香
+    ar: عبق الساحرة
+    category: magic
+    notes: الرائحة الملعونة العالقة بسوبارو التي تنفّر ريم وتثير ريبتها.
+    status: approved
+  - en: Authority
+    jp: 権能
+    ar: السلطة
+    category: magic
+    status: approved
+  - en: Divine Protection
+    jp: 加護
+    ar: الحماية الإلهية
+    category: magic
+    status: approved
+  - en: Vollachian Empire
+    jp: ヴォラキア帝国
+    ar: إمبراطورية فولاكيا
+    category: location
+    notes: الإمبراطورية الجنوبية المجاورة القائمة على مبدأ القوة والبقاء للأقوى.
+    status: approved
+  - en: Kingdom of Lugunica
+    jp: ルグニカ王国
+    ar: مملكة لوغونيكا
+    category: location
+    status: approved
+  - en: Nine Divine Generals
+    jp: 九神将
+    ar: القادة الإلهيون التسعة
+    category: faction
+    notes: نخبة قادة إمبراطورية فولاكيا.
+    status: approved
+  - en: Pleiades Watchtower
+    jp: プレアデス監視塔
+    ar: برج مراقبة الثريا
+    category: location
+    notes: الموقع الذي انتهت فيه أحداث القوس السادس.
+    status: approved
+  - en: Augria Sand Dunes
+    jp: アウグリア砂丘
+    ar: كثبان أوغريا الرملية
+    category: location
+    status: approved
+  - en: Gate
+    jp: ゲート
+    ar: البوابة
+    category: magic
+    notes: عضو تصريف المانا؛ بوابة سوبارو معطوبة ويحتاج لتفريغها.
+    status: approved
+  - en: Mana
+    jp: マナ
+    ar: المانا
+    category: magic
+    status: approved
+  - en: Mana Poisoning
+    jp: マナ酔い
+    ar: التسمّم بالمانا
+    category: magic
+    status: approved
+  - en: Shudrak
+    jp: シュドラク
+    ar: قبيلة شودراك
+    category: faction
+    notes: قبيلة المحاربات في غابة بادهايم.
+    status: approved
+  - en: Buddheim Jungle
+    jp: バドハイム密林
+    ar: غابة بادهايم
+    category: location
+    status: approved
+  - en: Guaral
+    jp: グァラル
+    ar: غوارال
+    category: location
+    notes: المدينة المحصّنة في فولاكيا.
+    status: approved
+  - en: Chaosflame
+    jp: カオスフレーム
+    ar: كاوس فليم
+    category: location
+    notes: مدينة الشياطين المحصّنة في فولاكيا.
+    status: approved
+  - en: Yang Sword
+    jp: 陽剣
+    ar: سيف اليانغ
+    category: item
+    status: approved
+  - en: Dragon
+    jp: 龍
+    ar: التنين الإلهي
+    category: title
+    status: approved

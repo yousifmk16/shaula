@@ -1,0 +1,566 @@
+"""Core orchestration engine for the 3-pass hybrid translation pipeline."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Literal
+
+import httpx
+import yaml
+
+from qalam.llm.base import LLMProvider, extract_json_object
+from qalam.llm.factory import create_provider
+from qalam.models import (
+    ChapterAnalysis,
+    ChapterMemory,
+    CharacterProfile,
+    CharacterStore,
+    ChunkPlan,
+    GlossaryEntry,
+    GlossaryStore,
+    MemoryStore,
+    ProjectConfig,
+    QAEditSummary,
+    QAReport,
+    StageModelConfig,
+    ToneName,
+)
+from qalam.pipeline.prompts import (
+    build_analyzer_messages,
+    build_editor_messages,
+    build_writer_messages,
+)
+from qalam.style.linter import check_glossary_adherence, lint_arabic_text
+
+DEFAULT_PROJECTS_DIR = Path("projects")
+StageName = Literal["analyze", "draft", "qa"]
+
+
+def split_paragraphs(text: str) -> list[str]:
+    """Split text into clean non-empty paragraphs."""
+    return [p.strip() for p in text.replace("\r\n", "\n").split("\n\n") if p.strip()]
+
+
+def build_fallback_chunks(paragraphs: list[str], word_target: int = 1500) -> list[ChunkPlan]:
+    """Partition paragraphs into chunks targeting ~word_target words each."""
+    if not paragraphs:
+        return []
+    chunks: list[ChunkPlan] = []
+    start = 1
+    words = 0
+    for idx, para in enumerate(paragraphs, start=1):
+        wc = len(para.split())
+        if words > 0 and words + wc > word_target:
+            chunks.append(
+                ChunkPlan(
+                    chunk_index=len(chunks) + 1,
+                    start_paragraph=start,
+                    end_paragraph=idx - 1,
+                )
+            )
+            start = idx
+            words = wc
+        else:
+            words += wc
+    chunks.append(
+        ChunkPlan(
+            chunk_index=len(chunks) + 1,
+            start_paragraph=start,
+            end_paragraph=len(paragraphs),
+        )
+    )
+    return chunks
+
+
+class TranslationPipeline:
+    """Manages a novel project and executes the hybrid 3-pass translation workflow."""
+
+    def __init__(
+        self,
+        slug: str,
+        *,
+        projects_dir: Path | None = None,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        self.slug = slug
+        self.projects_dir = Path(projects_dir) if projects_dir else DEFAULT_PROJECTS_DIR
+        self.project_dir = self.projects_dir / slug
+        self.config_path = self.project_dir / "project.yaml"
+        self.glossary_path = self.project_dir / "glossary.yaml"
+        self.characters_path = self.project_dir / "characters.yaml"
+        self.memory_path = self.project_dir / "memory" / "summaries.json"
+        self.chapters_dir = self.project_dir / "chapters"
+        self._transport = transport
+
+    def exists(self) -> bool:
+        return self.config_path.exists()
+
+    def load_config(self) -> ProjectConfig:
+        if not self.config_path.exists():
+            raise FileNotFoundError(f"Project {self.slug!r} not found at {self.config_path}")
+        with self.config_path.open("r", encoding="utf-8") as fh:
+            data = yaml.safe_load(fh) or {}
+        return ProjectConfig.model_validate(data)
+
+    def save_config(self, config: ProjectConfig) -> None:
+        self.project_dir.mkdir(parents=True, exist_ok=True)
+        with self.config_path.open("w", encoding="utf-8") as fh:
+            yaml.safe_dump(
+                config.model_dump(mode="json"),
+                fh,
+                allow_unicode=True,
+                sort_keys=False,
+            )
+
+    def load_glossary(self) -> GlossaryStore:
+        if not self.glossary_path.exists():
+            return GlossaryStore()
+        with self.glossary_path.open("r", encoding="utf-8") as fh:
+            data = yaml.safe_load(fh) or {}
+        return GlossaryStore.model_validate(data)
+
+    def save_glossary(self, store: GlossaryStore) -> None:
+        self.project_dir.mkdir(parents=True, exist_ok=True)
+        with self.glossary_path.open("w", encoding="utf-8") as fh:
+            yaml.safe_dump(
+                store.model_dump(mode="json"),
+                fh,
+                allow_unicode=True,
+                sort_keys=False,
+            )
+
+    def load_characters(self) -> CharacterStore:
+        if not self.characters_path.exists():
+            return CharacterStore()
+        with self.characters_path.open("r", encoding="utf-8") as fh:
+            data = yaml.safe_load(fh) or {}
+        return CharacterStore.model_validate(data)
+
+    def save_characters(self, store: CharacterStore) -> None:
+        self.project_dir.mkdir(parents=True, exist_ok=True)
+        with self.characters_path.open("w", encoding="utf-8") as fh:
+            yaml.safe_dump(
+                store.model_dump(mode="json"),
+                fh,
+                allow_unicode=True,
+                sort_keys=False,
+            )
+
+    def load_memory(self) -> MemoryStore:
+        if not self.memory_path.exists():
+            return MemoryStore()
+        with self.memory_path.open("r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return MemoryStore.model_validate(data)
+
+    def save_memory(self, store: MemoryStore) -> None:
+        self.memory_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.memory_path.open("w", encoding="utf-8") as fh:
+            json.dump(store.model_dump(mode="json"), fh, ensure_ascii=False, indent=2)
+
+    def chapter_dir(self, chapter_id: str) -> Path:
+        return self.chapters_dir / chapter_id
+
+    def list_chapters(self) -> list[str]:
+        if not self.chapters_dir.exists():
+            return []
+        return sorted(p.name for p in self.chapters_dir.iterdir() if p.is_dir())
+
+    def _resolve_provider(
+        self,
+        stage_cfg: StageModelConfig,
+        provider_override: str | None = None,
+        stage_spec: str | None = None,
+    ) -> tuple[LLMProvider, StageModelConfig]:
+        cfg = stage_cfg.model_copy()
+        if stage_spec:
+            if ":" in stage_spec:
+                prov, mod = stage_spec.split(":", 1)
+                cfg.provider = prov.strip().lower()  # type: ignore[assignment]
+                cfg.model = mod.strip()
+            else:
+                cfg.provider = stage_spec.strip().lower()  # type: ignore[assignment]
+        elif provider_override:
+            cfg.provider = provider_override.strip().lower()  # type: ignore[assignment]
+            if cfg.provider == "mock":
+                cfg.model = "mock-v1"
+        provider = create_provider(
+            cfg.provider,
+            cfg.model,
+            base_url=cfg.base_url,
+            transport=self._transport,
+        )
+        return provider, cfg
+
+    def _call_json(
+        self,
+        provider: LLMProvider,
+        messages,
+        *,
+        temperature: float,
+        max_tokens: int,
+    ) -> dict:
+        resp = provider.complete(
+            messages,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            json_mode=True,
+        )
+        try:
+            return extract_json_object(resp.content)
+        except ValueError:
+            # One retry requesting strict JSON only
+            retry_messages = list(messages) + [
+                messages[0].model_copy(
+                    update={
+                        "role": "user",
+                        "content": "Return ONLY a valid JSON object matching the requested schema, with no extra text.",
+                    }
+                )
+            ]
+            resp2 = provider.complete(
+                retry_messages,
+                temperature=0.0,
+                max_tokens=max_tokens,
+                json_mode=True,
+            )
+            return extract_json_object(resp2.content)
+
+    def _merge_proposals(
+        self,
+        analysis: ChapterAnalysis,
+        *,
+        auto_approve: bool = False,
+    ) -> tuple[int, int]:
+        glossary = self.load_glossary()
+        characters = self.load_characters()
+        existing_terms = {e.en.strip().lower() for e in glossary.entries}
+        existing_chars = {c.name_en.strip().lower() for c in characters.characters}
+
+        added_terms = 0
+        for term in analysis.new_terms:
+            key = term.en.strip().lower()
+            if key and key not in existing_terms:
+                glossary.entries.append(
+                    GlossaryEntry(
+                        en=term.en,
+                        jp=term.jp,
+                        ar=term.ar,
+                        category=term.category,
+                        notes=term.notes,
+                        status="approved" if auto_approve else "pending",
+                    )
+                )
+                existing_terms.add(key)
+                added_terms += 1
+
+        added_chars = 0
+        for char in analysis.new_characters:
+            key = char.name_en.strip().lower()
+            if key and key not in existing_chars:
+                characters.characters.append(
+                    CharacterProfile(
+                        name_en=char.name_en,
+                        name_jp=char.name_jp,
+                        name_ar=char.name_ar,
+                        gender=char.gender,
+                        role=char.role,
+                        voice_notes=char.voice_notes,
+                        status="approved" if auto_approve else "pending",
+                    )
+                )
+                existing_chars.add(key)
+                added_chars += 1
+
+        if added_terms:
+            self.save_glossary(glossary)
+        if added_chars:
+            self.save_characters(characters)
+        return added_terms, added_chars
+
+    def analyze_chapter(
+        self,
+        chapter_id: str,
+        *,
+        provider_override: str | None = None,
+        analyzer_spec: str | None = None,
+        auto_approve_glossary: bool = False,
+    ) -> tuple[ChapterAnalysis, int, int]:
+        """Run Pass 1 (Orchestrator / Analyzer) and persist analysis.json."""
+        config = self.load_config()
+        cdir = self.chapter_dir(chapter_id)
+        en_path = cdir / "source_en.txt"
+        if not en_path.exists():
+            raise FileNotFoundError(f"Missing source_en.txt for chapter {chapter_id!r} at {en_path}")
+        source_en = en_path.read_text(encoding="utf-8")
+        jp_path = cdir / "source_jp.txt"
+        source_jp = jp_path.read_text(encoding="utf-8") if jp_path.exists() else ""
+
+        glossary = self.load_glossary()
+        characters = self.load_characters()
+        memory = self.load_memory()
+
+        provider, cfg = self._resolve_provider(
+            config.stages.analyzer,
+            provider_override=provider_override,
+            stage_spec=analyzer_spec,
+        )
+        messages = build_analyzer_messages(
+            config, chapter_id, source_en, source_jp, glossary, characters, memory
+        )
+        raw_json = self._call_json(
+            provider,
+            messages,
+            temperature=cfg.temperature,
+            max_tokens=cfg.max_tokens,
+        )
+        raw_json.setdefault("chapter_id", chapter_id)
+        analysis = ChapterAnalysis.model_validate(raw_json)
+
+        # Ensure chunks are valid and cover all paragraphs
+        en_paras = split_paragraphs(source_en)
+        if not analysis.chunks or analysis.chunks[-1].end_paragraph < len(en_paras):
+            analysis.chunks = build_fallback_chunks(en_paras, config.chunk_word_target)
+
+        (cdir / "analysis.json").write_text(
+            json.dumps(analysis.model_dump(mode="json"), ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        added_terms, added_chars = self._merge_proposals(
+            analysis, auto_approve=auto_approve_glossary
+        )
+        return analysis, added_terms, added_chars
+
+    def draft_chapter(
+        self,
+        chapter_id: str,
+        *,
+        provider_override: str | None = None,
+        writer_spec: str | None = None,
+        tone_override: ToneName | None = None,
+    ) -> str:
+        """Run Pass 2 (Literary Arabic Writer) chunk by chunk and persist draft.md."""
+        config = self.load_config()
+        if tone_override:
+            config.tone = tone_override
+        cdir = self.chapter_dir(chapter_id)
+        source_en = (cdir / "source_en.txt").read_text(encoding="utf-8")
+        jp_path = cdir / "source_jp.txt"
+        source_jp = jp_path.read_text(encoding="utf-8") if jp_path.exists() else ""
+        analysis = ChapterAnalysis.model_validate(
+            json.loads((cdir / "analysis.json").read_text(encoding="utf-8"))
+        )
+
+        glossary = self.load_glossary()
+        characters = self.load_characters()
+        en_paras = split_paragraphs(source_en)
+        jp_paras = split_paragraphs(source_jp) if source_jp else []
+
+        chunks = analysis.chunks or build_fallback_chunks(en_paras, config.chunk_word_target)
+        provider, cfg = self._resolve_provider(
+            config.stages.writer,
+            provider_override=provider_override,
+            stage_spec=writer_spec,
+        )
+
+        draft_parts: list[str] = []
+        previous_tail_ar = ""
+        for chunk in chunks:
+            s_idx = max(0, chunk.start_paragraph - 1)
+            e_idx = min(len(en_paras), chunk.end_paragraph)
+            chunk_en = "\n\n".join(en_paras[s_idx:e_idx])
+            if not chunk_en.strip():
+                continue
+
+            chunk_jp = ""
+            if jp_paras:
+                # Best-effort proportional alignment when JP paragraph count differs
+                jp_s = min(len(jp_paras), int(s_idx * len(jp_paras) / max(len(en_paras), 1)))
+                jp_e = min(len(jp_paras), max(jp_s + 1, int(e_idx * len(jp_paras) / max(len(en_paras), 1))))
+                chunk_jp = "\n\n".join(jp_paras[jp_s:jp_e])
+
+            relevant_scenes = [
+                sc
+                for sc in analysis.scenes
+                if not (
+                    sc.end_paragraph < chunk.start_paragraph
+                    or sc.start_paragraph > chunk.end_paragraph
+                )
+            ]
+            messages = build_writer_messages(
+                config,
+                analysis,
+                chunk_en,
+                chunk_jp,
+                glossary,
+                characters,
+                relevant_scenes,
+                previous_tail_ar,
+            )
+            resp = provider.complete(
+                messages,
+                temperature=cfg.temperature,
+                max_tokens=cfg.max_tokens,
+            )
+            piece = resp.content.strip()
+            draft_parts.append(piece)
+            tail_paras = split_paragraphs(piece)
+            previous_tail_ar = "\n\n".join(tail_paras[-3:])
+
+        draft_text = "\n\n".join(draft_parts).strip() + "\n"
+        (cdir / "draft.md").write_text(draft_text, encoding="utf-8")
+        return draft_text
+
+    def qa_chapter(
+        self,
+        chapter_id: str,
+        *,
+        provider_override: str | None = None,
+        editor_spec: str | None = None,
+        tone_override: ToneName | None = None,
+    ) -> tuple[str, QAReport]:
+        """Run Pass 3 (Anti-‘Aranjiyyah Linter + QA Editor) and persist final.md & qa_report.json."""
+        config = self.load_config()
+        if tone_override:
+            config.tone = tone_override
+        cdir = self.chapter_dir(chapter_id)
+        source_en = (cdir / "source_en.txt").read_text(encoding="utf-8")
+        jp_path = cdir / "source_jp.txt"
+        source_jp = jp_path.read_text(encoding="utf-8") if jp_path.exists() else ""
+        analysis = ChapterAnalysis.model_validate(
+            json.loads((cdir / "analysis.json").read_text(encoding="utf-8"))
+        )
+        draft_text = (cdir / "draft.md").read_text(encoding="utf-8")
+
+        glossary = self.load_glossary()
+        characters = self.load_characters()
+
+        # Deterministic lint BEFORE QA pass
+        lint_before = lint_arabic_text(draft_text)
+        lint_before.glossary_warnings = check_glossary_adherence(
+            draft_text, source_en, source_jp, glossary, characters
+        )
+        en_count = len(split_paragraphs(source_en))
+        ar_count = len(split_paragraphs(draft_text))
+        lint_before.paragraph_parity_note = f"فقرات الأصل: {en_count} | فقرات المسودة: {ar_count}"
+
+        provider, cfg = self._resolve_provider(
+            config.stages.editor,
+            provider_override=provider_override,
+            stage_spec=editor_spec,
+        )
+        messages = build_editor_messages(
+            config,
+            analysis,
+            source_en,
+            source_jp,
+            draft_text,
+            glossary,
+            characters,
+            lint_before,
+        )
+        raw_json = self._call_json(
+            provider,
+            messages,
+            temperature=cfg.temperature,
+            max_tokens=cfg.max_tokens,
+        )
+        final_text = str(raw_json.get("revised_text") or draft_text).strip() + "\n"
+        edits_raw = raw_json.get("edits_made") or []
+        edits = [
+            QAEditSummary.model_validate(item)
+            for item in edits_raw
+            if isinstance(item, dict)
+        ]
+
+        # Deterministic lint AFTER QA pass
+        lint_after = lint_arabic_text(final_text)
+        lint_after.glossary_warnings = check_glossary_adherence(
+            final_text, source_en, source_jp, glossary, characters
+        )
+        ar_after_count = len(split_paragraphs(final_text))
+        lint_after.paragraph_parity_note = (
+            f"فقرات الأصل: {en_count} | فقرات النهائي: {ar_after_count}"
+        )
+
+        report = QAReport(
+            chapter_id=chapter_id,
+            lint_before=lint_before,
+            lint_after=lint_after,
+            edits_made=edits,
+            fidelity_notes=str(raw_json.get("fidelity_notes", "")),
+            approved=bool(raw_json.get("approved", True)),
+        )
+
+        (cdir / "final.md").write_text(final_text, encoding="utf-8")
+        (cdir / "qa_report.json").write_text(
+            json.dumps(report.model_dump(mode="json"), ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        self._update_memory(chapter_id, analysis)
+        return final_text, report
+
+    def _update_memory(self, chapter_id: str, analysis: ChapterAnalysis) -> None:
+        memory = self.load_memory()
+        entry = ChapterMemory(
+            chapter_id=chapter_id,
+            title=analysis.chapter_title_ar,
+            summary=analysis.summary,
+            key_events=analysis.key_events,
+            ending_state=analysis.continuity_notes,
+        )
+        for idx, existing in enumerate(memory.chapters):
+            if existing.chapter_id == chapter_id:
+                memory.chapters[idx] = entry
+                self.save_memory(memory)
+                return
+        memory.chapters.append(entry)
+        self.save_memory(memory)
+
+    def translate_chapter(
+        self,
+        chapter_id: str,
+        *,
+        from_stage: StageName = "analyze",
+        auto_approve_glossary: bool = False,
+        provider_override: str | None = None,
+        analyzer_spec: str | None = None,
+        writer_spec: str | None = None,
+        editor_spec: str | None = None,
+        tone_override: ToneName | None = None,
+        on_stage: Callable[[str], None] | None = None,
+    ) -> tuple[str, QAReport]:
+        """Run the full 3-pass pipeline or resume from a specified stage."""
+        order: list[StageName] = ["analyze", "draft", "qa"]
+        start_idx = order.index(from_stage)
+
+        if start_idx <= 0:
+            if on_stage:
+                on_stage("analyze")
+            self.analyze_chapter(
+                chapter_id,
+                provider_override=provider_override,
+                analyzer_spec=analyzer_spec,
+                auto_approve_glossary=auto_approve_glossary,
+            )
+
+        if start_idx <= 1:
+            if on_stage:
+                on_stage("draft")
+            self.draft_chapter(
+                chapter_id,
+                provider_override=provider_override,
+                writer_spec=writer_spec,
+                tone_override=tone_override,
+            )
+
+        if on_stage:
+            on_stage("qa")
+        return self.qa_chapter(
+            chapter_id,
+            provider_override=provider_override,
+            editor_spec=editor_spec,
+            tone_override=tone_override,
+        )

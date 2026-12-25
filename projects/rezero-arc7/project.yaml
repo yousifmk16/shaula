@@ -1,0 +1,32 @@
+slug: rezero-arc7
+title: "Re:Zero − Starting Life in Another World (Arc 7: The Land of Wolves)"
+title_ar: "ري زيرو: بدء الحياة في عالم آخر من الصفر — القوس السابع: أرض الذئاب"
+author: "Tappei Nagatsuki (長月達平)"
+source_language: en
+reference_language: jp
+dual_source: true
+tone: literary-authentic
+honorifics_policy: localize
+custom_instructions: >-
+  حافظ على التباين النفسي الحاد في القوس السابع: أجواء إمبراطورية فولاكيا القاسية القائمة على منطق البقاء للأقوى،
+  توتر العلاقة بين سوبارو وريم الفاقدة للذاكرة، وحنين سوبارو الممزوج بالخوف من فقدان رفاقه في برج مراقبة الثريا.
+  التزم بإيقاع السرد الروائي العربي الأصيل وتجنّب العرنجية في السرد والحوار على حد سواء.
+chunk_word_target: 1500
+stages:
+  # Default hybrid setup: Gemini (long-context orchestrator) + Claude (literary writer & editor)
+  # You can switch any stage to: gemini, anthropic, openrouter, openai, ollama, or mock
+  analyzer:
+    provider: gemini
+    model: gemini-2.5-pro
+    temperature: 0.1
+    max_tokens: 8192
+  writer:
+    provider: anthropic
+    model: claude-sonnet-4-20250514
+    temperature: 0.45
+    max_tokens: 8192
+  editor:
+    provider: anthropic
+    model: claude-sonnet-4-20250514
+    temperature: 0.2
+    max_tokens: 8192

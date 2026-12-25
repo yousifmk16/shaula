@@ -1,0 +1,498 @@
+"""Typer + Rich CLI for Qalam."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+from typing import Literal, Optional
+
+import typer
+from dotenv import load_dotenv
+from rich.console import Console
+from rich.panel import Panel
+from rich.table import Table
+
+from qalam.io.export import export_epub, export_html, export_markdown
+from qalam.io.ingest import extract_epub_chapter, list_epub_chapters, load_text_source
+from qalam.llm.factory import check_provider_statuses
+from qalam.models import (
+    CharacterProfile,
+    GenderLabel,
+    GlossaryEntry,
+    HonorificsPolicy,
+    ProjectConfig,
+    ToneName,
+)
+from qalam.pipeline.engine import DEFAULT_PROJECTS_DIR, StageName, TranslationPipeline
+from qalam.style.linter import lint_arabic_text
+
+# Ensure UTF-8 stdout/stderr on Windows consoles so Arabic renders cleanly
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
+load_dotenv()
+
+app = typer.Typer(
+    name="qalam",
+    help="Qalam (قلم): Hybrid Gemini + Claude novel-to-Arabic translation pipeline with Anti-‘Aranjiyyah QA.",
+    no_args_is_help=True,
+)
+glossary_app = typer.Typer(help="Manage locked and pending glossary terms.")
+characters_app = typer.Typer(help="Manage character profiles, genders, and voice notes.")
+app.add_typer(glossary_app, name="glossary")
+app.add_typer(characters_app, name="characters")
+
+console = Console()
+
+
+def _parse_range(spec: str) -> list[int]:
+    """Parse '1-3,5' into [1, 2, 3, 5]."""
+    indices: list[int] = []
+    for part in spec.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            start_s, end_s = part.split("-", 1)
+            indices.extend(range(int(start_s), int(end_s) + 1))
+        else:
+            indices.append(int(part))
+    return sorted(set(indices))
+
+
+def _pipe(slug: str, projects_dir: Optional[Path]) -> TranslationPipeline:
+    return TranslationPipeline(slug, projects_dir=projects_dir or DEFAULT_PROJECTS_DIR)
+
+
+@app.command()
+def providers() -> None:
+    """List supported LLM providers and whether their API keys are configured."""
+    table = Table(title="Qalam LLM Providers")
+    table.add_column("Provider", style="cyan")
+    table.add_column("Env Var")
+    table.add_column("Status")
+    table.add_column("Default Model")
+    table.add_column("Recommended Role")
+    for item in check_provider_statuses():
+        status = "[green]ready[/green]" if item["configured"] else "[yellow]missing key[/yellow]"
+        table.add_row(
+            item["provider"],
+            item["env_var"],
+            status,
+            item["default_model"],
+            item["role"],
+        )
+    console.print(table)
+
+
+@app.command()
+def init(
+    slug: str = typer.Argument(..., help="Project folder slug (e.g., my-novel)."),
+    title: str = typer.Option(..., "--title", help="Original or English novel title."),
+    title_ar: str = typer.Option("", "--title-ar", help="Arabic novel title."),
+    author: str = typer.Option("", "--author", help="Author name."),
+    tone: ToneName = typer.Option("literary-authentic", "--tone", help="Arabic tone preset."),
+    honorifics: HonorificsPolicy = typer.Option(
+        "localize", "--honorifics", help="Honorifics handling policy."
+    ),
+    dual_source: bool = typer.Option(
+        True, "--dual-source/--single-source", help="Cross-check English with Japanese raw."
+    ),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Create a new novel translation project."""
+    pipe = _pipe(slug, projects_dir)
+    if pipe.exists():
+        console.print(f"[red]Project {slug!r} already exists.[/red]")
+        raise typer.Exit(code=1)
+    config = ProjectConfig(
+        slug=slug,
+        title=title,
+        title_ar=title_ar,
+        author=author,
+        tone=tone,
+        honorifics_policy=honorifics,
+        dual_source=dual_source,
+    )
+    pipe.save_config(config)
+    pipe.save_glossary(pipe.load_glossary())
+    pipe.save_characters(pipe.load_characters())
+    pipe.save_memory(pipe.load_memory())
+    console.print(f"[green]Initialized project {slug!r} at {pipe.project_dir}[/green]")
+
+
+@app.command("import")
+def import_chapter(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID (e.g., arc7-ch01)."),
+    en: Optional[str] = typer.Option(None, "--en", help="English source path (.txt/.md/.html) or URL."),
+    jp: Optional[str] = typer.Option(None, "--jp", help="Japanese raw source path or URL."),
+    title: str = typer.Option("", "--title", help="Optional chapter title."),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Import chapter source text from local files or URLs."""
+    if not en and not jp:
+        console.print("[red]Provide at least --en or --jp.[/red]")
+        raise typer.Exit(code=1)
+    pipe = _pipe(slug, projects_dir)
+    cdir = pipe.chapter_dir(chapter)
+    cdir.mkdir(parents=True, exist_ok=True)
+    if en:
+        text_en = load_text_source(en)
+        (cdir / "source_en.txt").write_text(text_en, encoding="utf-8")
+        console.print(f"[green]Imported EN ({len(text_en.split())} words) → {cdir / 'source_en.txt'}[/green]")
+    if jp:
+        text_jp = load_text_source(jp)
+        (cdir / "source_jp.txt").write_text(text_jp, encoding="utf-8")
+        console.print(f"[green]Imported JP ({len(text_jp)} chars) → {cdir / 'source_jp.txt'}[/green]")
+    if title:
+        meta_path = cdir / "meta.json"
+        meta_path.write_text(json.dumps({"title": title}, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+@app.command("import-epub")
+def import_epub(
+    slug: str = typer.Argument(..., help="Project slug."),
+    epub_path: Path = typer.Argument(..., help="Path to the EPUB file."),
+    lang: Literal["en", "jp"] = typer.Option("en", "--lang", help="Language of the EPUB."),
+    list_only: bool = typer.Option(False, "--list", help="List chapters in the EPUB and exit."),
+    chapters: str = typer.Option("", "--chapters", help="1-based chapter range (e.g., 1-5,7)."),
+    prefix: str = typer.Option("ch", "--prefix", help="Chapter ID prefix."),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """List or extract chapters from a local EPUB file."""
+    if list_only or not chapters:
+        items = list_epub_chapters(epub_path)
+        table = Table(title=f"EPUB Chapters: {epub_path.name}")
+        table.add_column("#", justify="right")
+        table.add_column("Title")
+        table.add_column("Path")
+        for item in items:
+            table.add_row(str(item["index"]), str(item["title"]), str(item["href"]))
+        console.print(table)
+        return
+
+    pipe = _pipe(slug, projects_dir)
+    for idx in _parse_range(chapters):
+        title, text = extract_epub_chapter(epub_path, idx)
+        cid = f"{prefix}-{idx:03d}"
+        cdir = pipe.chapter_dir(cid)
+        cdir.mkdir(parents=True, exist_ok=True)
+        fname = "source_en.txt" if lang == "en" else "source_jp.txt"
+        (cdir / fname).write_text(text, encoding="utf-8")
+        console.print(f"[green]Extracted {cid} ({title}) → {cdir / fname}[/green]")
+
+
+@app.command()
+def analyze(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID."),
+    auto: bool = typer.Option(False, "--auto", help="Auto-approve newly detected terms/characters."),
+    provider_override: Optional[str] = typer.Option(
+        None, "--provider-override", help="Override analyzer provider (e.g., mock, openrouter)."
+    ),
+    analyzer: Optional[str] = typer.Option(
+        None, "--analyzer", help="Stage override as provider:model."
+    ),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Run Pass 1 (Gemini Analyzer / Orchestrator) on a chapter."""
+    pipe = _pipe(slug, projects_dir)
+    analysis, added_t, added_c = pipe.analyze_chapter(
+        chapter,
+        provider_override=provider_override,
+        analyzer_spec=analyzer,
+        auto_approve_glossary=auto,
+    )
+    console.print(
+        Panel(
+            f"[bold]{analysis.chapter_title_ar}[/bold]\n\n{analysis.summary}\n\n"
+            f"Scenes: {len(analysis.scenes)} | Chunks: {len(analysis.chunks)} | "
+            f"New terms: {added_t} | New characters: {added_c}",
+            title=f"Pass 1 Complete: {chapter}",
+        )
+    )
+
+
+@app.command()
+def translate(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID."),
+    from_stage: StageName = typer.Option(
+        "analyze", "--from-stage", help="Start/resume stage: analyze, draft, or qa."
+    ),
+    auto: bool = typer.Option(False, "--auto", help="Auto-approve newly detected terms/characters."),
+    tone: Optional[ToneName] = typer.Option(None, "--tone", help="Override Arabic tone preset."),
+    provider_override: Optional[str] = typer.Option(
+        None, "--provider-override", help="Override all stages with one provider (e.g., mock)."
+    ),
+    analyzer: Optional[str] = typer.Option(None, "--analyzer", help="Override analyzer as provider:model."),
+    writer: Optional[str] = typer.Option(None, "--writer", help="Override writer as provider:model."),
+    editor: Optional[str] = typer.Option(None, "--editor", help="Override editor as provider:model."),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Run or resume the full 3-pass hybrid translation pipeline."""
+    pipe = _pipe(slug, projects_dir)
+
+    def _on_stage(stage: str) -> None:
+        console.print(f"[cyan]→ Running stage: {stage}[/cyan]")
+
+    _, report = pipe.translate_chapter(
+        chapter,
+        from_stage=from_stage,
+        auto_approve_glossary=auto,
+        provider_override=provider_override,
+        analyzer_spec=analyzer,
+        writer_spec=writer,
+        editor_spec=editor,
+        tone_override=tone,
+        on_stage=_on_stage,
+    )
+    final_path = pipe.chapter_dir(chapter) / "final.md"
+    console.print(
+        Panel(
+            f"Final output: {final_path}\n"
+            f"Anti-‘Aranjiyyah score: [bold]{report.lint_before.score}[/bold] → "
+            f"[bold green]{report.lint_after.score}[/bold green] / 100\n"
+            f"Findings remaining: {len(report.lint_after.findings)} | "
+            f"Glossary warnings: {len(report.lint_after.glossary_warnings)}\n"
+            f"{report.lint_after.paragraph_parity_note}",
+            title=f"Translation Complete: {chapter}",
+        )
+    )
+
+
+@app.command()
+def status(
+    slug: str = typer.Argument(..., help="Project slug."),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Show project configuration, glossary counts, and chapter progress."""
+    pipe = _pipe(slug, projects_dir)
+    config = pipe.load_config()
+    glossary = pipe.load_glossary()
+    characters = pipe.load_characters()
+    memory = pipe.load_memory()
+
+    approved_t = sum(1 for e in glossary.entries if e.status == "approved")
+    pending_t = len(glossary.entries) - approved_t
+    approved_c = sum(1 for c in characters.characters if c.status == "approved")
+    pending_c = len(characters.characters) - approved_c
+
+    console.print(
+        Panel(
+            f"[bold]{config.title}[/bold]\n{config.title_ar}\n"
+            f"Tone: {config.tone} | Honorifics: {config.honorifics_policy} | Dual-source: {config.dual_source}\n"
+            f"Analyzer: {config.stages.analyzer.provider}:{config.stages.analyzer.model}\n"
+            f"Writer:   {config.stages.writer.provider}:{config.stages.writer.model}\n"
+            f"Editor:   {config.stages.editor.provider}:{config.stages.editor.model}\n"
+            f"Glossary: {approved_t} approved, {pending_t} pending\n"
+            f"Characters: {approved_c} approved, {pending_c} pending\n"
+            f"Memory: {len(memory.chapters)} chapter summaries (arc recap: {'yes' if memory.arc_recap else 'no'})",
+            title=f"Project: {slug}",
+        )
+    )
+
+    chapters = pipe.list_chapters()
+    if chapters:
+        table = Table(title="Chapters")
+        table.add_column("Chapter")
+        table.add_column("EN")
+        table.add_column("JP")
+        table.add_column("Analysis")
+        table.add_column("Draft")
+        table.add_column("Final")
+        for cid in chapters:
+            cdir = pipe.chapter_dir(cid)
+            mark = lambda name: "[green]✓[/green]" if (cdir / name).exists() else "—"
+            table.add_row(
+                cid,
+                mark("source_en.txt"),
+                mark("source_jp.txt"),
+                mark("analysis.json"),
+                mark("draft.md"),
+                mark("final.md"),
+            )
+        console.print(table)
+    else:
+        console.print("[dim]No chapters imported yet. Use `qalam import`.[/dim]")
+
+
+@app.command()
+def lint(
+    file_path: Path = typer.Argument(..., help="Arabic text/Markdown file to lint for ‘Aranjiyyah."),
+) -> None:
+    """Run the deterministic Anti-‘Aranjiyyah linter on any Arabic file."""
+    if not file_path.exists():
+        console.print(f"[red]File not found: {file_path}[/red]")
+        raise typer.Exit(code=1)
+    text = file_path.read_text(encoding="utf-8")
+    report = lint_arabic_text(text)
+    color = "green" if report.score >= 85 else "yellow" if report.score >= 65 else "red"
+    console.print(
+        f"Anti-‘Aranjiyyah Score: [{color}]{report.score}/100[/{color}] "
+        f"({report.total_words} Arabic words, {len(report.findings)} findings)"
+    )
+    if report.findings:
+        table = Table(title=f"Findings in {file_path.name}")
+        table.add_column("Line", justify="right")
+        table.add_column("Severity")
+        table.add_column("Matched")
+        table.add_column("Suggestion")
+        for f in report.findings:
+            table.add_row(str(f.line), f.severity, f.matched_text, f.suggestion)
+        console.print(table)
+
+
+@app.command()
+def export(
+    slug: str = typer.Argument(..., help="Project slug."),
+    format: Literal["md", "html", "epub"] = typer.Option("epub", "--format", "-f"),
+    output: Optional[Path] = typer.Option(None, "--output", "-o"),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Export translated Arabic chapters to Markdown, RTL HTML, or RTL EPUB 3."""
+    pipe = _pipe(slug, projects_dir)
+    out = output or (Path("exports") / f"{slug}.{format}")
+    if format == "md":
+        result = export_markdown(pipe, out)
+    elif format == "html":
+        result = export_html(pipe, out)
+    else:
+        result = export_epub(pipe, out)
+    console.print(f"[green]Exported {format.upper()} → {result}[/green]")
+
+
+@glossary_app.command("list")
+def glossary_list(
+    slug: str = typer.Argument(..., help="Project slug."),
+    pending_only: bool = typer.Option(False, "--pending", help="Show pending terms only."),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """List glossary entries for a project."""
+    pipe = _pipe(slug, projects_dir)
+    store = pipe.load_glossary()
+    table = Table(title=f"Glossary: {slug}")
+    table.add_column("English")
+    table.add_column("Japanese")
+    table.add_column("Arabic")
+    table.add_column("Category")
+    table.add_column("Status")
+    for e in store.entries:
+        if pending_only and e.status != "pending":
+            continue
+        style = "green" if e.status == "approved" else "yellow"
+        table.add_row(e.en, e.jp, e.ar, e.category, f"[{style}]{e.status}[/{style}]")
+    console.print(table)
+
+
+@glossary_app.command("approve")
+def glossary_approve(
+    slug: str = typer.Argument(..., help="Project slug."),
+    all_terms: bool = typer.Option(True, "--all/--one"),
+    term: str = typer.Option("", "--term", help="Approve a single English term."),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Approve pending glossary entries."""
+    pipe = _pipe(slug, projects_dir)
+    store = pipe.load_glossary()
+    count = 0
+    for e in store.entries:
+        if e.status == "pending" and (term and e.en.lower() == term.lower() or (not term and all_terms)):
+            e.status = "approved"
+            count += 1
+    pipe.save_glossary(store)
+    console.print(f"[green]Approved {count} glossary term(s).[/green]")
+
+
+@glossary_app.command("add")
+def glossary_add(
+    slug: str = typer.Argument(..., help="Project slug."),
+    en: str = typer.Option(..., "--en"),
+    ar: str = typer.Option(..., "--ar"),
+    jp: str = typer.Option("", "--jp"),
+    category: str = typer.Option("general", "--category"),
+    notes: str = typer.Option("", "--notes"),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Add an approved glossary entry."""
+    pipe = _pipe(slug, projects_dir)
+    store = pipe.load_glossary()
+    store.entries.append(
+        GlossaryEntry(en=en, jp=jp, ar=ar, category=category, notes=notes, status="approved")
+    )
+    pipe.save_glossary(store)
+    console.print(f"[green]Added term: {en} → {ar}[/green]")
+
+
+@characters_app.command("list")
+def characters_list(
+    slug: str = typer.Argument(..., help="Project slug."),
+    pending_only: bool = typer.Option(False, "--pending"),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """List character profiles for a project."""
+    pipe = _pipe(slug, projects_dir)
+    store = pipe.load_characters()
+    table = Table(title=f"Characters: {slug}")
+    table.add_column("English")
+    table.add_column("Arabic")
+    table.add_column("Gender")
+    table.add_column("Role")
+    table.add_column("Status")
+    for c in store.characters:
+        if pending_only and c.status != "pending":
+            continue
+        style = "green" if c.status == "approved" else "yellow"
+        table.add_row(c.name_en, c.name_ar, c.gender, c.role, f"[{style}]{c.status}[/{style}]")
+    console.print(table)
+
+
+@characters_app.command("approve")
+def characters_approve(
+    slug: str = typer.Argument(..., help="Project slug."),
+    name: str = typer.Option("", "--name", help="Approve a single character by English name."),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Approve pending character profiles."""
+    pipe = _pipe(slug, projects_dir)
+    store = pipe.load_characters()
+    count = 0
+    for c in store.characters:
+        if c.status == "pending" and (not name or c.name_en.lower() == name.lower()):
+            c.status = "approved"
+            count += 1
+    pipe.save_characters(store)
+    console.print(f"[green]Approved {count} character(s).[/green]")
+
+
+@characters_app.command("add")
+def characters_add(
+    slug: str = typer.Argument(..., help="Project slug."),
+    name_en: str = typer.Option(..., "--en"),
+    name_ar: str = typer.Option(..., "--ar"),
+    gender: GenderLabel = typer.Option("غير معروف", "--gender"),
+    name_jp: str = typer.Option("", "--jp"),
+    role: str = typer.Option("", "--role"),
+    voice_notes: str = typer.Option("", "--voice"),
+    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Add an approved character profile."""
+    pipe = _pipe(slug, projects_dir)
+    store = pipe.load_characters()
+    store.characters.append(
+        CharacterProfile(
+            name_en=name_en,
+            name_jp=name_jp,
+            name_ar=name_ar,
+            gender=gender,
+            role=role,
+            voice_notes=voice_notes,
+            status="approved",
+        )
+    )
+    pipe.save_characters(store)
+    console.print(f"[green]Added character: {name_en} → {name_ar} ({gender})[/green]")

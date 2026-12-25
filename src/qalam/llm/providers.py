@@ -1,0 +1,474 @@
+"""Concrete LLM provider implementations: Gemini, Anthropic, OpenRouter, OpenAI-compatible, Ollama, and Mock."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from typing import Any
+
+import httpx
+
+from qalam.llm.base import LLMError, LLMProvider
+from qalam.models import LLMMessage, LLMResponse
+
+
+def _split_system_and_chat(messages: list[LLMMessage]) -> tuple[str, list[LLMMessage]]:
+    """Extract system instruction text separately from user/assistant messages."""
+    system_parts: list[str] = []
+    chat_messages: list[LLMMessage] = []
+    for msg in messages:
+        if msg.role == "system":
+            system_parts.append(msg.content)
+        else:
+            chat_messages.append(msg)
+    return "\n\n".join(system_parts), chat_messages
+
+
+class GeminiProvider(LLMProvider):
+    """Google Gemini API provider (generativelanguage.googleapis.com)."""
+
+    provider_name = "gemini"
+
+    def __init__(
+        self,
+        model: str = "gemini-2.5-pro",
+        api_key: str | None = None,
+        base_url: str | None = None,
+        timeout: float = 180.0,
+        max_retries: int = 3,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        super().__init__(
+            model=model,
+            api_key=api_key or os.getenv("GEMINI_API_KEY") or "",
+            base_url=base_url or "https://generativelanguage.googleapis.com/v1beta",
+            timeout=timeout,
+            max_retries=max_retries,
+            transport=transport,
+        )
+
+    def complete(
+        self,
+        messages: list[LLMMessage],
+        *,
+        temperature: float = 0.2,
+        max_tokens: int = 8192,
+        json_mode: bool = False,
+    ) -> LLMResponse:
+        if not self.api_key:
+            raise LLMError(
+                "GEMINI_API_KEY is not set. Add it to your .env file or switch provider."
+            )
+
+        system_text, chat_messages = _split_system_and_chat(messages)
+        contents: list[dict[str, Any]] = []
+        for msg in chat_messages:
+            role = "model" if msg.role == "assistant" else "user"
+            contents.append({"role": role, "parts": [{"text": msg.content}]})
+
+        generation_config: dict[str, Any] = {
+            "temperature": temperature,
+            "maxOutputTokens": max_tokens,
+        }
+        if json_mode:
+            generation_config["responseMimeType"] = "application/json"
+
+        payload: dict[str, Any] = {
+            "contents": contents,
+            "generationConfig": generation_config,
+        }
+        if system_text:
+            payload["systemInstruction"] = {"parts": [{"text": system_text}]}
+
+        url = f"{self.base_url}/models/{self.model}:generateContent"
+        data = self._post_json_with_retry(
+            url,
+            headers={"Content-Type": "application/json"},
+            params={"key": self.api_key},
+            json_body=payload,
+        )
+
+        candidates = data.get("candidates") or []
+        if not candidates:
+            raise LLMError(f"Gemini returned no candidates: {str(data)[:400]}")
+        parts = candidates[0].get("content", {}).get("parts", [])
+        text = "".join(part.get("text", "") for part in parts)
+        usage = data.get("usageMetadata", {})
+        return LLMResponse(
+            content=text,
+            provider=self.provider_name,
+            model=self.model,
+            input_tokens=usage.get("promptTokenCount"),
+            output_tokens=usage.get("candidatesTokenCount"),
+            raw=data,
+        )
+
+
+class AnthropicProvider(LLMProvider):
+    """Anthropic Claude Messages API provider."""
+
+    provider_name = "anthropic"
+
+    def __init__(
+        self,
+        model: str = "claude-sonnet-4-20250514",
+        api_key: str | None = None,
+        base_url: str | None = None,
+        timeout: float = 180.0,
+        max_retries: int = 3,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        super().__init__(
+            model=model,
+            api_key=api_key or os.getenv("ANTHROPIC_API_KEY") or "",
+            base_url=base_url or "https://api.anthropic.com/v1",
+            timeout=timeout,
+            max_retries=max_retries,
+            transport=transport,
+        )
+
+    def complete(
+        self,
+        messages: list[LLMMessage],
+        *,
+        temperature: float = 0.2,
+        max_tokens: int = 8192,
+        json_mode: bool = False,
+    ) -> LLMResponse:
+        if not self.api_key:
+            raise LLMError(
+                "ANTHROPIC_API_KEY is not set. Add it to your .env file or switch provider."
+            )
+
+        system_text, chat_messages = _split_system_and_chat(messages)
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "max_tokens": max_tokens,
+            "temperature": temperature,
+            "messages": [{"role": m.role, "content": m.content} for m in chat_messages],
+        }
+        if system_text:
+            payload["system"] = system_text
+
+        headers = {
+            "Content-Type": "application/json",
+            "x-api-key": self.api_key,
+            "anthropic-version": "2023-06-01",
+        }
+        data = self._post_json_with_retry(
+            f"{self.base_url}/messages",
+            headers=headers,
+            json_body=payload,
+        )
+
+        blocks = data.get("content") or []
+        text = "".join(
+            block.get("text", "") for block in blocks if block.get("type") == "text"
+        )
+        usage = data.get("usage", {})
+        return LLMResponse(
+            content=text,
+            provider=self.provider_name,
+            model=self.model,
+            input_tokens=usage.get("input_tokens"),
+            output_tokens=usage.get("output_tokens"),
+            raw=data,
+        )
+
+
+class OpenAICompatibleProvider(LLMProvider):
+    """OpenAI API and compatible endpoints (DeepSeek, Groq, LM Studio, vLLM)."""
+
+    provider_name = "openai"
+
+    def __init__(
+        self,
+        model: str = "gpt-4o",
+        api_key: str | None = None,
+        base_url: str | None = None,
+        timeout: float = 180.0,
+        max_retries: int = 3,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        super().__init__(
+            model=model,
+            api_key=api_key or os.getenv("OPENAI_API_KEY") or "",
+            base_url=base_url or os.getenv("OPENAI_BASE_URL") or "https://api.openai.com/v1",
+            timeout=timeout,
+            max_retries=max_retries,
+            transport=transport,
+        )
+
+    def _extra_headers(self) -> dict[str, str]:
+        return {}
+
+    def complete(
+        self,
+        messages: list[LLMMessage],
+        *,
+        temperature: float = 0.2,
+        max_tokens: int = 8192,
+        json_mode: bool = False,
+    ) -> LLMResponse:
+        if not self.api_key:
+            raise LLMError(
+                f"{self.provider_name.upper()} API key is not set. Add it to your .env file."
+            )
+
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "messages": [{"role": m.role, "content": m.content} for m in messages],
+        }
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
+
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}",
+            **self._extra_headers(),
+        }
+        data = self._post_json_with_retry(
+            f"{self.base_url}/chat/completions",
+            headers=headers,
+            json_body=payload,
+        )
+
+        choices = data.get("choices") or []
+        if not choices:
+            raise LLMError(f"{self.provider_name} returned no choices: {str(data)[:400]}")
+        text = choices[0].get("message", {}).get("content", "")
+        usage = data.get("usage", {})
+        return LLMResponse(
+            content=text,
+            provider=self.provider_name,
+            model=self.model,
+            input_tokens=usage.get("prompt_tokens"),
+            output_tokens=usage.get("completion_tokens"),
+            raw=data,
+        )
+
+
+class OpenRouterProvider(OpenAICompatibleProvider):
+    """OpenRouter provider (single key access to Gemini, Claude, GPT, Qwen, etc.)."""
+
+    provider_name = "openrouter"
+
+    def __init__(
+        self,
+        model: str = "anthropic/claude-sonnet-4",
+        api_key: str | None = None,
+        base_url: str | None = None,
+        timeout: float = 180.0,
+        max_retries: int = 3,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        super().__init__(
+            model=model,
+            api_key=api_key or os.getenv("OPENROUTER_API_KEY") or "",
+            base_url=base_url or "https://openrouter.ai/api/v1",
+            timeout=timeout,
+            max_retries=max_retries,
+            transport=transport,
+        )
+
+    def _extra_headers(self) -> dict[str, str]:
+        return {
+            "HTTP-Referer": "https://github.com/qalam-translator",
+            "X-Title": "Qalam Arabic Novel Translator",
+        }
+
+
+class OllamaProvider(LLMProvider):
+    """Local Ollama server provider (/api/chat)."""
+
+    provider_name = "ollama"
+
+    def __init__(
+        self,
+        model: str = "qwen3:32b",
+        api_key: str | None = None,
+        base_url: str | None = None,
+        timeout: float = 300.0,
+        max_retries: int = 2,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        super().__init__(
+            model=model,
+            api_key=api_key,
+            base_url=base_url or os.getenv("OLLAMA_BASE_URL") or "http://localhost:11434",
+            timeout=timeout,
+            max_retries=max_retries,
+            transport=transport,
+        )
+
+    def complete(
+        self,
+        messages: list[LLMMessage],
+        *,
+        temperature: float = 0.2,
+        max_tokens: int = 8192,
+        json_mode: bool = False,
+    ) -> LLMResponse:
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "stream": False,
+            "messages": [{"role": m.role, "content": m.content} for m in messages],
+            "options": {
+                "temperature": temperature,
+                "num_predict": max_tokens,
+            },
+        }
+        if json_mode:
+            payload["format"] = "json"
+
+        data = self._post_json_with_retry(
+            f"{self.base_url}/api/chat",
+            headers={"Content-Type": "application/json"},
+            json_body=payload,
+        )
+        text = data.get("message", {}).get("content", "")
+        return LLMResponse(
+            content=text,
+            provider=self.provider_name,
+            model=self.model,
+            input_tokens=data.get("prompt_eval_count"),
+            output_tokens=data.get("eval_count"),
+            raw=data,
+        )
+
+
+class MockProvider(LLMProvider):
+    """Deterministic offline provider for tests and dry-runs without API keys."""
+
+    provider_name = "mock"
+
+    def __init__(
+        self,
+        model: str = "mock-v1",
+        api_key: str | None = None,
+        base_url: str | None = None,
+        timeout: float = 10.0,
+        max_retries: int = 0,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        super().__init__(
+            model=model,
+            api_key="mock",
+            base_url=base_url,
+            timeout=timeout,
+            max_retries=max_retries,
+            transport=transport,
+        )
+
+    def complete(
+        self,
+        messages: list[LLMMessage],
+        *,
+        temperature: float = 0.2,
+        max_tokens: int = 8192,
+        json_mode: bool = False,
+    ) -> LLMResponse:
+        combined = "\n".join(m.content for m in messages)
+        if json_mode and "chapter_title_ar" in combined:
+            # Pass 1 Analyzer response
+            match = re.search(r"chapter_id:\s*([^\n]+)", combined)
+            chapter_id = match.group(1).strip() if match else "sample-ch"
+            para_nums = [int(n) for n in re.findall(r"^\[P(\d+)\]", combined, re.MULTILINE)]
+            end_p = max(para_nums) if para_nums else 3
+            payload = {
+                "chapter_id": chapter_id,
+                "chapter_title_ar": "الاستهلال التجريبي",
+                "summary": "يستفيق سوبارو في غابة غريبة بعيداً عن برج مراقبة الثريا، ويجد ريم الفاقدة للذاكرة تنظر إليه بارتيابٍ شديد.",
+                "key_events": [
+                    "وصول سوبارو وريم ولويس إلى إمبراطورية فولاكيا.",
+                    "توجّس ريم من عبق الساحرة العالق بسوبارو.",
+                ],
+                "scenes": [
+                    {
+                        "scene_number": 1,
+                        "start_paragraph": 1,
+                        "end_paragraph": end_p,
+                        "setting": "غابة بادهايم في إمبراطورية فولاكيا",
+                        "mood": "مشدود ومشوب بالريبة",
+                        "active_characters": ["Natsuki Subaru", "Rem", "Louis Arneb"],
+                        "gender_pronoun_notes": [
+                            "سوبارو: مذكر (قال، التفت، خطا).",
+                            "ريم: مؤنث (قالت، حدّقت، ارتابت).",
+                            "لويس: مؤنث (تصدر أصواتاً طفولية غير مترابطة).",
+                        ],
+                        "honorific_guidance": [
+                            "ريم لا تتذكر سوبارو؛ تخاطبه بحذرٍ وجفاءٍ دون ألقاب ألفة."
+                        ],
+                        "jp_en_nuance_notes": [
+                            "الحفاظ على تباين نبرة سوبارو القلقة مقابل برود ريم المرتابة."
+                        ],
+                        "brief": "مشهد افتتاحي يرسّخ العزلة والخطر بعد انتقالهم المفاجئ.",
+                    }
+                ],
+                "new_terms": [
+                    {
+                        "en": "Vollachian Soldier",
+                        "jp": "帝国兵",
+                        "ar": "جندي فولاكي",
+                        "category": "faction",
+                        "notes": "جنود إمبراطورية فولاكيا.",
+                    }
+                ],
+                "new_characters": [],
+                "chunks": [
+                    {
+                        "chunk_index": 1,
+                        "start_paragraph": 1,
+                        "end_paragraph": end_p,
+                        "focus": "ترجمة المشهد الافتتاحي بفصحى أدبية رشيقة.",
+                    }
+                ],
+                "continuity_notes": "يتّصل الفصل مباشرةً بنهاية القوس السادس في برج مراقبة الثريا.",
+            }
+            text = json.dumps(payload, ensure_ascii=False, indent=2)
+        elif json_mode and "edits_made" in combined:
+            # Pass 3 QA Editor response
+            draft_match = re.search(
+                r"<arabic_draft>\s*([\s\S]*?)\s*</arabic_draft>", combined
+            )
+            draft_text = (
+                draft_match.group(1).strip()
+                if draft_match
+                else "نهض سوبارو من فوق التراب الرطب، يلتقط أنفاسه المتقطعة بينما خيّم الصمت على الغابة."
+            )
+            # Clean one known calque if a test passes dirty text into QA
+            revised = draft_text.replace("أصبح قلبه قاسياً", "قسا قلبه")
+            revised = revised.replace("قام بالتفكير", "فكّر")
+            revised = revised.replace("بالرغم من", "على")
+            revised = revised.replace("من خلال", "بـ")
+            payload = {
+                "revised_text": revised,
+                "edits_made": [
+                    {
+                        "category": "الأسلوب ومكافحة العرنجية",
+                        "issue": "مراجعة التراكيب والأفعال وضمان اتساق الضمائر.",
+                        "fix": "تثبيت الإيجاز العربي الأصيل ومطابقة المصطلحات.",
+                    }
+                ],
+                "fidelity_notes": "حُفظت فقرات الأصل كاملةً دون حذفٍ أو إضافة.",
+                "approved": True,
+            }
+            text = json.dumps(payload, ensure_ascii=False, indent=2)
+        else:
+            # Pass 2 Writer response
+            text = (
+                "نهض سوبارو من فوق الأرض الرطبة متثاقلاً، يتفحّص ما حوله بوجلٍ بينما انحسر الدخان شيئاً فشيئاً عن أشجار الغابة الكثيفة. لم يبقَ لبرج مراقبة الثريا أثرٌ في الأفق، وكأنّ الظلال اقتلعتهم من ذلك المكان وقذفت بهم في أرضٍ غريبة لا يعرفونها.\n\n"
+                "قال في نفسه والقلق يعتصر صدره: «أين نحن بحقّ السماء؟ إنّها ليست كثبان أوغريا الرملية... بل لعلّنا سقطنا في إمبراطورية فولاكيا نفسها!»\n\n"
+                "على بُعد خطواتٍ منه، رمقته ريم بعينين باردتين يملؤهما الحذر، إذ فاح منها نفورٌ صامتٌ من عبق الساحرة العالق به. أمّا لويس فكانت تتمتم بأصواتٍ متقطعة لا يُفهم منها سوى براءةٍ غريبة تُحيّر الناظر."
+            )
+
+        return LLMResponse(
+            content=text,
+            provider=self.provider_name,
+            model=self.model,
+            input_tokens=len(combined) // 4,
+            output_tokens=len(text) // 4,
+        )

@@ -1,0 +1,262 @@
+# Anti-‘Aranjiyyah (مكافحة العرنجية) Rulebook
+# Derived from Ahmad Al-Ghamdi's «العرنجية: بلسان عربي هجين»
+# Used both for LLM prompt guidance and for the deterministic Arabic linter.
+
+metadata:
+  source_book: "العرنجية: بلسان عربي هجين"
+  author: "أحمد الغامدي"
+  description: "قواعد تنقية الترجمة العربية الروائية من القوالب الأعجمية والترجمة الحرفية."
+
+categories:
+  - id: grammar_prepositions
+    name_ar: "النحو وحروف المعاني"
+    principles:
+      - "تجريد ظروف الزمان من حروف الجر المقحَمة تأثّراً بالإنجليزية (مثل: يومين بدل «لمدة يومين»)."
+      - "استبدال الحروف والوسائط المترجمة حرفياً بحروف المعاني العربية الأصيلة (الباء، على، مع، حتى، في)."
+      - "تجنّب الإفراط في «سوف» للاستقبال، والاكتفاء بالمضارع أو السين عند الحاجة."
+      - "تجنّب تكرار «فقط» للحصر، وإحلال أساليب الحصر العربية الأصيلة مكانها (إنما، ما ... إلا، ليس ... سوى)."
+
+  - id: morphology_verbs
+    name_ar: "الصرف والأفعال"
+    principles:
+      - "إيثار الفعل التام الموجز على التراكيب الاسمية المنسوخة بأفعال الكينونة (قسا قلبه بدل «أصبح قلبه قاسياً»)."
+      - "استعمال صيغ التعدية العربية الأصيلة (أبكاه، نوّمه، أخافه، أسكته) بدل التطويل بـ «جعله يبكي / ينام»."
+      - "استعمال اسم التفضيل المباشر (أجمل، أعلم، أشدّ، أكبر) بدل «الأكثر جمالاً / علماً / شدة»."
+
+  - id: lexicon_cliches
+    name_ar: "متن اللغة والألفاظ المعلّبة"
+    principles:
+      - "حذف الأفعال المساعدة المترجمة (قام بـ، تمّ عمل، لعب دوراً، أجرى حديثاً) واستبدالها بالفعل المباشر."
+      - "تجنّب الكليشيهات الصحفية والتراكيب المعلّبة (وبالتالي، وفقاً لـ، الجدير بالذكر، نقطة تحول، الانطباع الأول، في نهاية المطاف، بشكل كبير، السلام الداخلي)."
+      - "إجاعة اللفظ وإشباع المعنى: الاكتفاء باللفظ الدالّ الواحد بدل الحشو والترادف العقيم."
+
+  - id: narrative_syntax
+    name_ar: "الأسلوب وبناء الجملة الروائية"
+    principles:
+      - "تغليب الجملة الفعلية في السرد الحركيّ، وعدم تقليد ترتيب الفاعل الإنجليزي (SVO) إلا عند إرادة التوكيد."
+      - "تجنّب المبني للمجهول المتأثر بالإنجليزية (تم قتله / من قِبَلِه) والعدول إلى البناء للمعلوم متى عُرف الفاعل."
+      - "الربط بين الجمل بأدوات العطف والحال العربية السلسة (الواو، الفاء، ثم، إذ، بينما، وقد) لتدفق سردي طبيعي."
+      - "تفريق أصوات الشخصيات في الحوار بالمعجم والإيقاع والتركيب، لا بتسطيحها في نبرة إخبارية واحدة."
+
+examples:
+  - before: "سوف أقوم بفعل ذلك غداً."
+    after: "سأفعل ذلك غداً."
+  - before: "أصبح قلبه قاسياً بعد كل ما حدث."
+    after: "قسا قلبه بعد كل ما جرى."
+  - before: "كلامه جعله يبكي بشدة."
+    after: "أبكاه كلامُه حتى اختنقت أنفاسه."
+  - before: "إنها الأكثر جمالاً في القاعة، لكنها كانت باردة تجاهه."
+    after: "إنها أجملُ مَن في القاعة، غير أنها قابلته بجفاء."
+  - before: "بالرغم من تعبه، استطاع الفرار من خلال النافذة."
+    after: "على تعبه، أفلت من النافذة."
+  - before: "لم يكن هناك سوى سوبارو فقط في الغرفة."
+    after: "ما كان في الغرفة إلا سوبارو."
+  - before: "تم إنقاذه من قِبل ريم، وبالتالي نجا من الموت."
+    after: "أنقذته ريم، فنجا من الموت."
+  - before: "انتظرت لمدة يومين في تلك الغابة."
+    after: "انتظرت يومين في تلك الغابة."
+
+rules:
+  # --- النحو وحروف المعاني ---
+  - id: prep_limudda
+    category: grammar_prepositions
+    severity: medium
+    penalty: 3
+    pattern: "لمد(?:ة|ّة)\\s+(?:يوم|أسبوع|شهر|سنة|عام|ساعة|دقيقة|ثانية|لحظة|فترة|زمن)[\\u0621-\\u064A]*"
+    message: "إقحام «لمدة» مع ظرف الزمان من العرنجية المترجمة عن (for)."
+    suggestion: "احذف «لمدة» وانصب الظرف مباشرةً (مثلاً: «يومين»، «ساعةً»، «طوال الليل»)."
+
+  - id: prep_min_khilal
+    category: grammar_prepositions
+    severity: high
+    penalty: 5
+    pattern: "من\\s+خلال"
+    message: "الإفراط في «من خلال» ترجمةً حرفية لـ (through / by means of)."
+    suggestion: "استخدم حرف الباء أو «عن طريق» عند الضرورة، أو أعد صياغة الفعل مباشرةً."
+
+  - id: prep_abr
+    category: grammar_prepositions
+    severity: medium
+    penalty: 3
+    pattern: "(?<![\\u0621-\\u064A])عَبْرَ(?![\\u0621-\\u064A])|(?<![\\u0621-\\u064A])عبر(?![\\u0621-\\u064A])"
+    message: "توسّع في استعمال «عبر» للآلية أو الوسيلة (calque of via/through)."
+    suggestion: "إن لم يكن للمكان أو العبور الحقيقي، فاستبدله بالباء أو «في» أو «من»."
+
+  - id: prep_birraghm
+    category: grammar_prepositions
+    severity: medium
+    penalty: 4
+    pattern: "(?:بالرغم|على\\s+الرغم)\\s+من"
+    message: "تركيب «بالرغم من / على الرغم من» مستهلك ترجمةً لـ (despite / in spite of)."
+    suggestion: "استخدم «على» أو «مع» أو «وإن كان» (مثال: على تعبه / مع خوفه)."
+
+  - id: prep_ila_daraja
+    category: grammar_prepositions
+    severity: low
+    penalty: 2
+    pattern: "إلى\\s+درجة\\s+(?:أن|كبير|لا\\s+تُصد)"
+    message: "تطويل «إلى درجة أن» يحاكي الإنجليزية (to the point that)."
+    suggestion: "استخدم «حتى» أو صيغة المبالغة المباشرة."
+
+  - id: prep_tujah
+    category: grammar_prepositions
+    severity: low
+    penalty: 2
+    pattern: "(?<![\\u0621-\\u064A])تجاه(?![\\u0621-\\u064A])"
+    message: "استخدام «تجاه» للدلالة المعنوية (towards) يكثر في الفصحى الهجينة."
+    suggestion: "استخدم «إلى» أو «على» أو «في حقّ» أو «نحو» بحسب السياق."
+
+  # --- الصرف والأفعال ---
+  - id: morph_asbaha_adj
+    category: morphology_verbs
+    severity: medium
+    penalty: 4
+    pattern: "(?:أصبح|صار)\\s+(?:قلبه|وجهه|صوته|جسده|الوضع|الأمر|المكان|الجو)\\s+[\\u0621-\\u064A]+(?:ًا|اً)"
+    message: "عدلْتَ عن الفعل التام الموجز إلى «أصبح/صار + اسم» تقليداً للإنجليزية (became + adj)."
+    suggestion: "استعمل الفعل المباشر (مثلاً: «قسا قلبه»، «امتقع وجهه»، «خفت صوته»)."
+
+  - id: morph_jaalahu_verb
+    category: morphology_verbs
+    severity: high
+    penalty: 5
+    pattern: "جعل(?:ه|ها|هم|ني|ك|نا)\\s+[يتنأ][\\u0621-\\u064A]{2,}"
+    message: "تطويل التعدية بـ «جعله يفعل» ترجمةً لـ (made him do)."
+    suggestion: "استعمل صيغة التعدية العربية المباشرة: «أبكاه»، «نوّمه»، «أخافه»، «أجبره»، «أضحكه»."
+
+  - id: morph_akthar_elative
+    category: morphology_verbs
+    severity: medium
+    penalty: 4
+    pattern: "الأكثر\\s+[\\u0621-\\u064A]+(?:ًا|اً)"
+    message: "صيغة «الأكثر + تمييز» تحاكي (the most + adj) مع إمكان صياغة التفضيل مباشرةً."
+    suggestion: "استعمل أفعل التفضيل المباشر (أجمل، أعلم، أشدّ، أقوى، أخطر)."
+
+  # --- متن اللغة والألفاظ المعلّبة ---
+  - id: lex_qam_bi
+    category: lexicon_cliches
+    severity: high
+    penalty: 6
+    pattern: "(?:قام|قامت|قاموا|أقوم|يقوم|تقوم|نقوم)\\s+ب[\\u0621-\\u064A]{2,}"
+    message: "حشو «قام بـ + مصدر» من أبرز علامات العرنجية (to perform / do)."
+    suggestion: "احذف «قام بـ» واستخدم الفعل الأصلي مباشرةً (مثلاً: «فكّر» بدل «قام بالتفكير»)."
+
+  - id: lex_tamma_masdar
+    category: lexicon_cliches
+    severity: high
+    penalty: 5
+    pattern: "تم(?:ّ|ت)?\\s+(?:عمل|إجراء|تدمير|إنقاذ|نقل|قتل|فتح|إغلاق|استدعاء|استخدام|إخبار|مهاجمة|تحويل)"
+    message: "استخدام «تمّ + مصدر» لبناء المجهول من قوالب الترجمة الصحفية."
+    suggestion: "استخدم الفعل المبني للمعلوم أو صيغة المبني للمجهول الأصيلة (أُنقِذ، نُقِل، دُمِّر)."
+
+  - id: lex_min_qibal
+    category: narrative_syntax
+    severity: high
+    penalty: 6
+    pattern: "من\\s+ق(?:ِ| )?بَ?ل(?:ِ| )"
+    message: "تركيب «من قِبل» ترجمةً حرفية لـ (by + agent) في المبني للمجهول."
+    suggestion: "ابنِ الجملة للمعلوم واذكر الفاعل مباشرةً (مثلاً: «أنقذته ريم» بدل «تم إنقاذه من قِبل ريم»)."
+
+  - id: lex_bil_tali
+    category: lexicon_cliches
+    severity: medium
+    penalty: 4
+    pattern: "وبالتالي|بالتالي"
+    message: "«وبالتالي» من الألفاظ المعلّبة المستهلكة (consequently / therefore)."
+    suggestion: "استعمل الفاء السببية، أو «فإذا به»، أو «ولذلك»، أو «ومن ثمّ»."
+
+  - id: lex_wafqan_li
+    category: lexicon_cliches
+    severity: medium
+    penalty: 4
+    pattern: "وفق(?:اً|ا)\\s+ل"
+    message: "«وفقاً لـ» قالب صحفي مترجم عن (according to)."
+    suggestion: "استبدله بـ «بحسب»، أو «على ما ذكر»، أو «فيما قال»."
+
+  - id: lex_jadir_bil_dhikr
+    category: lexicon_cliches
+    severity: high
+    penalty: 6
+    pattern: "(?:ومن\\s+)?الجدير\\s+بالذكر"
+    message: "«الجدير بالذكر» حشوٌ إخباريّ دخيل على السرد الأدبي (it is worth noting)."
+    suggestion: "احذفه وادخل في المعلومة مباشرةً."
+
+  - id: lex_nuqtat_tahawwul
+    category: lexicon_cliches
+    severity: medium
+    penalty: 3
+    pattern: "نقطة\\s+تحو(?:ّل|ل)"
+    message: "«نقطة تحوّل» تعبير مترجم حرفياً (turning point)."
+    suggestion: "استخدم «منعطفاً»، أو «مفصلَ أمرٍ»، أو صف التحوّل بالفعل."
+
+  - id: lex_intibaa_awwal
+    category: lexicon_cliches
+    severity: medium
+    penalty: 3
+    pattern: "الانطباع\\s+الأول"
+    message: "«الانطباع الأول» تعبير عرنجيّ (first impression)."
+    suggestion: "استخدم «أولَ ما وقع في نفسه»، أو «بداهةَ الأمر»، أو «ما لاح له للوهلة الأولى»."
+
+  - id: lex_nihayat_mataf
+    category: lexicon_cliches
+    severity: medium
+    penalty: 4
+    pattern: "في\\s+نهاية\\s+المطاف"
+    message: "«في نهاية المطاف» ترجمة حرفية لـ (at the end of the day / eventually)."
+    suggestion: "استبدله بـ «آخرَ الأمر»، أو «في ختام ذلك»، أو «أخيراً»."
+
+  - id: lex_yalab_dawran
+    category: lexicon_cliches
+    severity: medium
+    penalty: 4
+    pattern: "(?:يلعب|تلعب|لعب|لعبت)\\s+دور(?:اً|ا)"
+    message: "«يلعب دوراً» ترجمة حرفية لـ (plays a role)."
+    suggestion: "استخدم «أثّر»، أو «أسهم»، أو «كان له شأنٌ في»."
+
+  - id: lex_bi_shakl_kabir
+    category: lexicon_cliches
+    severity: medium
+    penalty: 3
+    pattern: "بشكل\\s+(?:كبير|عام|خاص|مفاجئ|غريب|ملحوظ|مباشر|غير\\s+متوقع)"
+    message: "«بشكل + صفة» ترجمة حرفية لظروف الإنجليزية (-ly adverbs)."
+    suggestion: "استعمل المفعول المطلق أو الحال العربي (كثيراً، عامّةً، فجأةً، على نحوٍ غريب)."
+
+  - id: lex_salam_dakhili
+    category: lexicon_cliches
+    severity: low
+    penalty: 2
+    pattern: "السلام\\s+الداخلي"
+    message: "«السلام الداخلي» تعبير مترجم حرفياً (inner peace)."
+    suggestion: "استخدم «سكينةَ النفس» أو «طمأنينةَ القلب»."
+
+  - id: lex_istithnai
+    category: lexicon_cliches
+    severity: low
+    penalty: 2
+    pattern: "استثنائي(?:ة|اً|ا)?"
+    message: "«استثنائي» مستهلك ترجمةً لـ (exceptional)."
+    suggestion: "استخدم «فريداً»، «نادرَ المثال»، أو «لا نظير له»."
+
+  - id: lex_bi_madmun_waqii
+    category: lexicon_cliches
+    severity: medium
+    penalty: 3
+    pattern: "على\\s+مستوى"
+    message: "«على مستوى» تعبير مترجم عن (on the level of)."
+    suggestion: "أعد صياغة الجملة بأبسط مما ذُكر دون لفظة «مستوى»."
+
+density_checks:
+  - id: density_faqat
+    category: grammar_prepositions
+    token: "فقط"
+    max_per_200_words: 2
+    penalty_per_extra: 3
+    message: "إفراط في استعمال «فقط» للحصر."
+    suggestion: "استعمل أساليب الحصر العربية: «إنما»، «ما ... إلا»، «ليس ... سوى»."
+
+  - id: density_sawfa
+    category: grammar_prepositions
+    token: "سوف"
+    max_per_200_words: 2
+    penalty_per_extra: 3
+    message: "إفراط في استعمال «سوف» للاستقبال تقليداً لـ (will)."
+    suggestion: "استبدل أكثرها بالمضارع المجرد أو بالسين (سأفعل، سيمضي)."
