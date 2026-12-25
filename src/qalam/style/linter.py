@@ -138,19 +138,34 @@ def check_glossary_adherence(
     glossary: GlossaryStore,
     characters: CharacterStore,
 ) -> list[str]:
-    """Warn if an approved glossary term or character appears in the source but its Arabic form is missing."""
+    """Warn if an approved glossary term or character appears in the source but its Arabic form is missing.
+
+    Matches longer terms first and masks matched spans so compound terms like
+    ``Earth Dragon`` / ``地竜`` do not falsely trigger shorter entries like ``Dragon`` / ``龍``.
+    """
     warnings: list[str] = []
     ar_norm = _norm_ar_simple(ar_text)
-    en_lower = source_en.lower()
+    en_buf = source_en.lower()
+    jp_buf = source_jp
 
-    for entry in glossary.entries:
-        if entry.status != "approved":
-            continue
-        present_en = entry.en and entry.en.lower() in en_lower
-        present_jp = entry.jp and source_jp and entry.jp in source_jp
+    approved_entries = sorted(
+        (e for e in glossary.entries if e.status == "approved"),
+        key=lambda e: max(len(e.en or ""), len(e.jp or "")),
+        reverse=True,
+    )
+    for entry in approved_entries:
+        present_en = False
+        present_jp = False
+        if entry.en:
+            en_pat = re.compile(rf"(?<![a-z0-9]){re.escape(entry.en.lower())}(?![a-z0-9])")
+            if en_pat.search(en_buf):
+                present_en = True
+                en_buf = en_pat.sub(lambda m: " " * len(m.group(0)), en_buf)
+        if entry.jp and jp_buf and entry.jp in jp_buf:
+            present_jp = True
+            jp_buf = jp_buf.replace(entry.jp, " " * len(entry.jp))
         if present_en or present_jp:
             expected = _norm_ar_simple(entry.ar)
-            # Check full phrase or distinctive stem (first/last word if multi-word)
             if expected and expected not in ar_norm:
                 warnings.append(
                     f"مصطلح غائب أو مختلف: {entry.en} ({entry.jp}) → المتوقّع: «{entry.ar}»"
@@ -159,12 +174,17 @@ def check_glossary_adherence(
     for char in characters.characters:
         if char.status != "approved":
             continue
-        # Match either full name or last/first distinctive name
-        parts = [p for p in char.name_en.split() if len(p) >= 3]
-        present_en = any(p.lower() in en_lower for p in parts) if parts else False
-        present_jp = char.name_jp and source_jp and char.name_jp in source_jp
+        parts = [p for p in char.name_en.split() if len(p) >= 3 and not p.startswith("(")]
+        present_en = (
+            any(re.search(rf"(?<![a-z0-9]){re.escape(p.lower())}(?![a-z0-9])", source_en.lower()) for p in parts)
+            if parts
+            else False
+        )
+        jp_clean = re.sub(r"（.*?）", "", char.name_jp).strip() if char.name_jp else ""
+        present_jp = bool(jp_clean and source_jp and jp_clean in source_jp)
         if present_en or present_jp:
-            ar_parts = [_norm_ar_simple(p) for p in char.name_ar.split() if len(p) >= 2]
+            ar_clean = re.sub(r"\(.*?\)", "", char.name_ar).strip()
+            ar_parts = [_norm_ar_simple(p) for p in ar_clean.split() if len(p) >= 2]
             if ar_parts and not any(p in ar_norm for p in ar_parts):
                 warnings.append(
                     f"شخصية غائبة أو مختلفة: {char.name_en} → المتوقّع: «{char.name_ar}» ({char.gender})"

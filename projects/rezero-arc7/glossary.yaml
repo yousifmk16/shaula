@@ -119,11 +119,11 @@ entries:
   category: item
   notes: ''
   status: approved
-- en: Dragon
-  jp: 龍
+- en: Divine Dragon
+  jp: 神龍
   ar: التنين الإلهي
   category: title
-  notes: ''
+  notes: لقب التنين الحارس فولكانيكا (مميز عن تنين الأرض 地竜).
   status: approved
 - en: Green Room
   jp: 緑部屋
@@ -131,50 +131,50 @@ entries:
   category: location
   notes: الغرفة المكسوة بالنباتات في برج مراقبة الثريا التي كانت تشفي الجراح بفضل
     روحها اللطيفة.
-  status: pending
+  status: approved
 - en: Earth Dragon
   jp: 地竜
   ar: تنين الأرض
   category: general
   notes: المخلوقات الشبيهة بالزواحف الضخمة المستخدمة للركوب والجر في عالم ري زيرو،
     وباتراش إحداها.
-  status: pending
+  status: approved
 - en: Sand-sea
   jp: 砂海
   ar: بحر الرمال
   category: location
   notes: الصحراء الرملية الشاسعة المحيطة ببرج مراقبة الثريا في أوغريا.
-  status: pending
+  status: approved
 - en: Shamak
   jp: シャマク
   ar: شاماك
   category: magic
   notes: سحر الظل والين الأساسي، وتقوم خاصيته الجوهرية على الفصل المكاني أو الحسي.
-  status: pending
+  status: approved
 - en: Door Crossing
   jp: 扉渡り
   ar: عبور الأبواب
   category: magic
   notes: التعويذة المكانية الخاصة ببياتريس للربط بين الأبواب والغرف الشاغرة.
-  status: pending
+  status: approved
 - en: Synesthesia
   jp: 共感覚
   ar: التراسل الحسي
   category: magic
   notes: الرابط الغريزي التخاطري بين الأختين التوأم رام وريم الذي ينقل المشاعر والأعباء
     ومؤشرات الحياة.
-  status: pending
+  status: approved
 - en: Sanpakugan
   jp: 三白眼
   ar: العينان ثلاثيتا البياض
   category: general
   notes: صفة خلقية في عيني سوبارو حيث يظهر بياض العين من ثلاثة أطراف فتبدو نظراته
     شرسة ومريبة.
-  status: pending
+  status: approved
 - en: Hall of Memories
   jp: 記憶の回廊
   ar: دهليز الذكريات
   category: location
   notes: البعد الروحي المتسامي الذي واجه فيه سوبارو رئيسة أساقفة النهم لويس أرنيب
     في القوس السادس.
-  status: pending
+  status: approved

@@ -209,3 +209,30 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   2. Notice `حرفياً!` slipped into Scene 1 narration (calque of *"literally!"*) — add `lex_harfiyyan` rule to `aranjiyyah.yaml`.
   3. Notice `qa` `review_queue` flagged `co.` (EN) vs JP (`ラムやパトラッシュ`) — keep JP as tie-breaker in fidelity notes.
   4. Now run the **FULL 9,865-word `arc7-ch01`** through our upgraded hybrid pipeline and export a real **RTL Arabic EPUB 3** + **RTL HTML Diff Report**!
+
+---
+
+## Iteration 8 — HF Skills Integration, HF SFT/DPO Dataset Exporter, Chunked QA Checkpoints & Live-Caught Fixes
+- **Date:** 2026-12-25
+- **Inspiration / Source:** User-supplied `huggingface-skills-1.0.46-v13.zip` (`huggingface-datasets`, `trl-training`, `huggingface-papers`, `huggingface-gradio`) + real defects diagnosed by the Iteration 7 live Scene 1 benchmark (`Dragon` vs `Earth Dragon`, `حرفياً!`, oversized 4,700-word Gemini chunks).
+- **Weakness Targeted:**
+  1. `check_glossary_adherence()` falsely matched `"Dragon"` inside `"Earth Dragon"` (`地竜`).
+  2. `حرفياً!` (calque of *"literally!"*) slipped past the linter in live Scene 1 narration.
+  3. Full chapters (~10k words) risked oversized chunks (>2k words) and unresumable Pass 3 QA calls.
+  4. No Hugging Face `datasets`-compatible SFT / DPO JSONL export pipeline.
+- **Changes Made:**
+  - `.agents/skills/`: installed 18 Hugging Face skills from `huggingface-skills-1.0.46-v13.zip` (preserving `continuous-improvement`).
+  - `.agents/skills/continuous-improvement/SKILL.md`: integrated `huggingface-papers`, `huggingface-datasets`, `trl-training`, and `huggingface-gradio`.
+  - `src/qalam/style/linter.py`: longest-first word-boundary masking in `check_glossary_adherence()`.
+  - `src/qalam/style/aranjiyyah.yaml`: added `lex_harfiyyan` rule (44 rules total).
+  - `projects/rezero-arc7/glossary.yaml` & `characters.yaml`: renamed `Dragon` → `Divine Dragon` (`神龍`), approved 8 new Arc 7 Ch1 terms and 3 new characters (`Patrasche`, `Meili Portroute`, `Echidna (White Fox)`).
+  - `src/qalam/pipeline/engine.py`: added `enforce_chunk_word_limit()`, per-chunk draft checkpoints (`chunks/draft_XX.md`), and chunked TEaR/MQM Pass 3 QA with per-chunk checkpoints (`chunks/qa_XX.json`).
+  - `src/qalam/io/dataset_export.py` & `src/qalam/cli.py`: added `export_hf_dataset()` and `qalam export-dataset` (`sft_parallel.jsonl` + `dpo_preferences.jsonl`).
+  - `tests/test_long_chapter_and_glossary_fix.py`: added 5 new unit tests covering all fixes.
+- **Before → After Metrics:**
+  - Anti-‘Aranjiyyah rules: 43 → **44** (clean avg **100.0/100**, 0 false positives, margin **48.4**)
+  - `pytest`: 31/31 → **36/36 passed** (1.09s)
+  - `ruff`: 0 errors
+  - Installed skills: 1 → **19 skills** (+18 Hugging Face skills)
+- **Next Hypotheses:**
+  1. Run **Iteration 9**: full live hybrid translation of the **9,865-word `arc7-ch01`** (`--from-stage draft`, reusing Gemini's cached `analysis.json` + chunked Claude draft/QA with 95% guard), generate `diff_report.html`, RTL HTML, RTL EPUB 3, and HF SFT/DPO datasets!

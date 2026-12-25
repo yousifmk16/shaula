@@ -385,6 +385,14 @@ rules:
     message: "«دون أدنى شك» قالب مستهلك عن (without a shadow of a doubt)."
     suggestion: "استعمل «لا ريب»، «يقيناً»، أو «بلا شك»."
 
+  - id: lex_harfiyyan
+    category: lexicon_cliches
+    severity: medium
+    penalty: 3
+    pattern: "(?<![\\u0621-\\u064A])حرفي(?:ّ)?(?:اً|ا|ًا)(?![\\u0621-\\u064A])"
+    message: "استعمال «حرفياً» ظرفاً في السرد ترجمةً حرفية لـ (literally)."
+    suggestion: "أعد صياغة المعنى بفعلٍ أو مجازٍ عربي حيّ (مثلاً: «ذهلت حتى عن موطئ قدمها»)."
+
   # --- الترقيم والتنضيد العربي ---
   - id: typo_latin_comma
     category: typography_punctuation

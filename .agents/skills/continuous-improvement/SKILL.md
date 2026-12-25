@@ -30,12 +30,12 @@ Follow this disciplined, never-stopping engineering & research cycle whenever ru
 
 ### Step 2 — Research Externally
 Actively search outside knowledge on every major iteration — do not rely only on first guesses:
-- **Academic papers:** Use `migrated-settings_arxiv` MCP tools (`search_papers`, `get_abstract`, `read_paper_section`) or `search_web` for recent research on:
+- **Academic papers:** Use `migrated-settings_arxiv` MCP tools (`search_papers`, `get_abstract`, `read_paper_section`), the **`huggingface-papers`** skill (for HF paper pages + linked models/datasets/code), or `search_web` for recent research on:
   - Multi-agent / reflection / MQM-guided literary translation
   - Long-context coreference & gender agreement in MT/LLMs
   - Japanese→Arabic and English→Arabic literary translation & translationese detection
   - Discourse-level document translation & dynamic glossary retrieval
-- **Open-source repos & apps:** Search GitHub / web for active novel translators (e.g., Glossarion, OpenTranslator, Tolmach/book-translator, GalTransl, BabelDOC, AI-Novel-Translator) and study how they design chunking, alignment, QA queues, caching, and UIs.
+- **Open-source repos, datasets & training:** Use installed Hugging Face skills where relevant: **`huggingface-datasets`** for exporting parallel & Anti-‘Aranjiyyah preference corpora (`qalam export-dataset`), **`trl-training`** for future SFT/DPO/GRPO fine-tuning readiness, and **`huggingface-gradio`** when building a local web UI. Also search GitHub / web for active novel translators (e.g., Glossarion, OpenTranslator, Tolmach/book-translator, GalTransl, LinguaGacha) and study how they design chunking, alignment, QA queues, caching, and UIs.
 - Extract concrete, testable techniques rather than vague ideas.
 
 ### Step 3 — Borrow & Invent

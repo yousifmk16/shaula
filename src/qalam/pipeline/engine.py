@@ -49,16 +49,24 @@ def split_paragraphs(text: str) -> list[str]:
     return [p.strip() for p in text.replace("\r\n", "\n").split("\n\n") if p.strip()]
 
 
+def _estimate_para_units(para: str) -> int:
+    """Estimate word-equivalent length (EN words or JP chars / 3)."""
+    words = len(para.split())
+    if words >= 4:
+        return words
+    return max(1, len(para.strip()) // 3)
+
+
 def build_fallback_chunks(paragraphs: list[str], word_target: int = 1500) -> list[ChunkPlan]:
     """Partition paragraphs into chunks targeting ~word_target words each."""
     if not paragraphs:
         return []
     chunks: list[ChunkPlan] = []
     start = 1
-    words = 0
+    units = 0
     for idx, para in enumerate(paragraphs, start=1):
-        wc = len(para.split())
-        if words > 0 and words + wc > word_target:
+        wc = _estimate_para_units(para)
+        if units > 0 and units + wc > word_target:
             chunks.append(
                 ChunkPlan(
                     chunk_index=len(chunks) + 1,
@@ -67,9 +75,9 @@ def build_fallback_chunks(paragraphs: list[str], word_target: int = 1500) -> lis
                 )
             )
             start = idx
-            words = wc
+            units = wc
         else:
-            words += wc
+            units += wc
     chunks.append(
         ChunkPlan(
             chunk_index=len(chunks) + 1,
@@ -78,6 +86,46 @@ def build_fallback_chunks(paragraphs: list[str], word_target: int = 1500) -> lis
         )
     )
     return chunks
+
+
+def enforce_chunk_word_limit(
+    chunks: list[ChunkPlan],
+    primary_paras: list[str],
+    max_words: int = 1500,
+) -> list[ChunkPlan]:
+    """Sub-split any oversized chunk (> 1.35x max_words) into balanced paragraph ranges."""
+    if not primary_paras:
+        return chunks
+    threshold = int(max_words * 1.35)
+    refined: list[ChunkPlan] = []
+    for chunk in chunks:
+        s_idx = max(0, chunk.start_paragraph - 1)
+        e_idx = min(len(primary_paras), chunk.end_paragraph)
+        sub_paras = primary_paras[s_idx:e_idx]
+        if not sub_paras:
+            continue
+        total_units = sum(_estimate_para_units(p) for p in sub_paras)
+        if total_units <= threshold or len(sub_paras) == 1:
+            refined.append(
+                ChunkPlan(
+                    chunk_index=len(refined) + 1,
+                    start_paragraph=s_idx + 1,
+                    end_paragraph=e_idx,
+                    focus=chunk.focus,
+                )
+            )
+        else:
+            sub_chunks = build_fallback_chunks(sub_paras, word_target=max_words)
+            for sc in sub_chunks:
+                refined.append(
+                    ChunkPlan(
+                        chunk_index=len(refined) + 1,
+                        start_paragraph=s_idx + sc.start_paragraph,
+                        end_paragraph=s_idx + sc.end_paragraph,
+                        focus=chunk.focus,
+                    )
+                )
+    return refined
 
 
 class TranslationPipeline:
@@ -405,10 +453,14 @@ class TranslationPipeline:
         raw_json.setdefault("chapter_id", chapter_id)
         analysis = ChapterAnalysis.model_validate(raw_json)
 
-        # Ensure chunks are valid and cover all primary paragraphs (EN if present, else JP)
+        # Ensure chunks cover all paragraphs and respect max chunk word budget
         primary_paras = split_paragraphs(source_en if source_en.strip() else source_jp)
         if not analysis.chunks or analysis.chunks[-1].end_paragraph < len(primary_paras):
             analysis.chunks = build_fallback_chunks(primary_paras, config.chunk_word_target)
+        else:
+            analysis.chunks = enforce_chunk_word_limit(
+                analysis.chunks, primary_paras, config.chunk_word_target
+            )
 
         (cdir / "analysis.json").write_text(
             json.dumps(analysis.model_dump(mode="json"), ensure_ascii=False, indent=2),
@@ -443,16 +495,33 @@ class TranslationPipeline:
         jp_paras = split_paragraphs(source_jp) if source_jp.strip() else []
         primary_paras = en_paras if en_paras else jp_paras
 
-        chunks = analysis.chunks or build_fallback_chunks(primary_paras, config.chunk_word_target)
+        raw_chunks = analysis.chunks or build_fallback_chunks(primary_paras, config.chunk_word_target)
+        chunks = enforce_chunk_word_limit(raw_chunks, primary_paras, config.chunk_word_target)
         provider, cfg = self._resolve_provider(
             config.stages.writer,
             provider_override=provider_override,
             stage_spec=writer_spec,
         )
 
+        chunk_dir = cdir / "chunks"
+        chunk_dir.mkdir(parents=True, exist_ok=True)
+        # Save the effective chunk plan so chunked Pass 3 QA aligns 1-to-1
+        (chunk_dir / "plan.json").write_text(
+            json.dumps([c.model_dump(mode="json") for c in chunks], ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+
         draft_parts: list[str] = []
         previous_tail_ar = ""
         for chunk in chunks:
+            ckpt = chunk_dir / f"draft_{chunk.chunk_index:02d}.md"
+            if ckpt.exists():
+                cached_piece = ckpt.read_text(encoding="utf-8").strip()
+                if cached_piece:
+                    draft_parts.append(cached_piece)
+                    previous_tail_ar = "\n\n".join(split_paragraphs(cached_piece)[-3:])
+                    continue
+
             s_idx = max(0, chunk.start_paragraph - 1)
             e_idx = min(len(primary_paras), chunk.end_paragraph)
             if en_paras:
@@ -498,6 +567,7 @@ class TranslationPipeline:
                 max_tokens=cfg.max_tokens,
             )
             piece = resp.content.strip()
+            ckpt.write_text(piece + "\n", encoding="utf-8")
             draft_parts.append(piece)
             tail_paras = split_paragraphs(piece)
             previous_tail_ar = "\n\n".join(tail_paras[-3:])
@@ -534,6 +604,8 @@ class TranslationPipeline:
             draft_text, source_en, source_jp, glossary, characters
         )
         primary_source = source_en if source_en.strip() else source_jp
+        en_paras = split_paragraphs(source_en) if source_en.strip() else []
+        jp_paras = split_paragraphs(source_jp) if source_jp.strip() else []
         src_count = len(split_paragraphs(primary_source))
         ar_count = len(split_paragraphs(draft_text))
         lint_before.paragraph_parity_note = f"فقرات الأصل: {src_count} | فقرات المسودة: {ar_count}"
@@ -543,32 +615,135 @@ class TranslationPipeline:
             provider_override=provider_override,
             stage_spec=editor_spec,
         )
-        messages = build_editor_messages(
-            config,
-            analysis,
-            source_en,
-            source_jp,
-            draft_text,
-            glossary,
-            characters,
-            lint_before,
+
+        # Use chunked Pass 3 with per-chunk checkpoints for multi-chunk long chapters
+        chunk_dir = cdir / "chunks"
+        plan_path = chunk_dir / "plan.json"
+        chunk_drafts = sorted(chunk_dir.glob("draft_*.md")) if chunk_dir.exists() else []
+        use_chunked_qa = (
+            len(chunk_drafts) > 1
+            and plan_path.exists()
+            and lint_before.total_words > 1200
         )
-        raw_json = self._call_json(
-            provider,
-            messages,
-            chapter_id=chapter_id,
-            stage="qa",
-            temperature=cfg.temperature,
-            max_tokens=cfg.max_tokens,
-        )
-        final_text = str(raw_json.get("revised_text") or draft_text).strip() + "\n"
+
+        edits: list[QAEditSummary] = []
+        mqm_accum: dict[str, list[int]] = {}
+        review_queue: list[str] = []
+        fidelity_notes_parts: list[str] = []
+        approved = True
+
+        if use_chunked_qa:
+            plans = [
+                ChunkPlan.model_validate(item)
+                for item in json.loads(plan_path.read_text(encoding="utf-8"))
+            ]
+            revised_parts: list[str] = []
+            for plan in plans:
+                draft_ckpt = chunk_dir / f"draft_{plan.chunk_index:02d}.md"
+                if not draft_ckpt.exists():
+                    continue
+                qa_ckpt = chunk_dir / f"qa_{plan.chunk_index:02d}.json"
+                if qa_ckpt.exists():
+                    raw_chunk_json = json.loads(qa_ckpt.read_text(encoding="utf-8"))
+                else:
+                    c_draft = draft_ckpt.read_text(encoding="utf-8").strip()
+                    s_idx = max(0, plan.start_paragraph - 1)
+                    e_idx = plan.end_paragraph
+                    if en_paras:
+                        c_en = "\n\n".join(en_paras[s_idx:min(len(en_paras), e_idx)])
+                        c_jp = (
+                            "\n\n".join(align_jp_for_en_range(en_paras, jp_paras, s_idx, min(len(en_paras), e_idx)))
+                            if jp_paras
+                            else ""
+                        )
+                    else:
+                        c_en = ""
+                        c_jp = "\n\n".join(jp_paras[s_idx:min(len(jp_paras), e_idx)])
+                    relevant_scenes = [
+                        sc
+                        for sc in analysis.scenes
+                        if not (
+                            sc.end_paragraph < plan.start_paragraph
+                            or sc.start_paragraph > plan.end_paragraph
+                        )
+                    ]
+                    c_glossary, c_chars = filter_context_for_chunk(
+                        c_en, c_jp, relevant_scenes, glossary, characters
+                    )
+                    c_lint = lint_arabic_text(c_draft)
+                    c_lint.glossary_warnings = check_glossary_adherence(
+                        c_draft, c_en, c_jp, c_glossary, c_chars
+                    )
+                    c_msgs = build_editor_messages(
+                        config, analysis, c_en, c_jp, c_draft, c_glossary, c_chars, c_lint
+                    )
+                    raw_chunk_json = self._call_json(
+                        provider,
+                        c_msgs,
+                        chapter_id=chapter_id,
+                        stage="qa",
+                        temperature=cfg.temperature,
+                        max_tokens=cfg.max_tokens,
+                    )
+                    qa_ckpt.write_text(
+                        json.dumps(raw_chunk_json, ensure_ascii=False, indent=2),
+                        encoding="utf-8",
+                    )
+
+                c_draft_fallback = draft_ckpt.read_text(encoding="utf-8").strip()
+                revised_parts.append(str(raw_chunk_json.get("revised_text") or c_draft_fallback).strip())
+                for item in raw_chunk_json.get("edits_made") or []:
+                    if isinstance(item, dict):
+                        edits.append(QAEditSummary.model_validate(item))
+                for k, v in (raw_chunk_json.get("mqm_scores") or {}).items():
+                    if isinstance(v, (int, float)):
+                        mqm_accum.setdefault(str(k), []).append(int(v))
+                for q in raw_chunk_json.get("review_queue") or []:
+                    if q:
+                        review_queue.append(f"[Chunk {plan.chunk_index}] {q}")
+                fn = str(raw_chunk_json.get("fidelity_notes") or "").strip()
+                if fn:
+                    fidelity_notes_parts.append(f"[Chunk {plan.chunk_index}] {fn}")
+                approved = approved and bool(raw_chunk_json.get("approved", True))
+
+            final_text = "\n\n".join(revised_parts).strip() + "\n"
+            mqm_scores = {k: round(sum(vs) / len(vs)) for k, vs in mqm_accum.items()}
+            fidelity_notes = "\n".join(fidelity_notes_parts)
+        else:
+            messages = build_editor_messages(
+                config,
+                analysis,
+                source_en,
+                source_jp,
+                draft_text,
+                glossary,
+                characters,
+                lint_before,
+            )
+            raw_json = self._call_json(
+                provider,
+                messages,
+                chapter_id=chapter_id,
+                stage="qa",
+                temperature=cfg.temperature,
+                max_tokens=cfg.max_tokens,
+            )
+            final_text = str(raw_json.get("revised_text") or draft_text).strip() + "\n"
+            edits = [
+                QAEditSummary.model_validate(item)
+                for item in (raw_json.get("edits_made") or [])
+                if isinstance(item, dict)
+            ]
+            mqm_scores = {
+                str(k): int(v)
+                for k, v in (raw_json.get("mqm_scores") or {}).items()
+                if isinstance(v, (int, float))
+            }
+            review_queue = [str(item) for item in (raw_json.get("review_queue") or []) if item]
+            fidelity_notes = str(raw_json.get("fidelity_notes", ""))
+            approved = bool(raw_json.get("approved", True))
+
         final_text, _typo_fixes = normalize_arabic_typography(final_text)
-        edits_raw = raw_json.get("edits_made") or []
-        edits = [
-            QAEditSummary.model_validate(item)
-            for item in edits_raw
-            if isinstance(item, dict)
-        ]
 
         # Deterministic lint AFTER QA pass
         lint_after = lint_arabic_text(final_text)
@@ -580,14 +755,6 @@ class TranslationPipeline:
             f"فقرات الأصل: {src_count} | فقرات النهائي: {ar_after_count}"
         )
 
-        mqm_raw = raw_json.get("mqm_scores") or {}
-        mqm_scores = {
-            str(k): int(v)
-            for k, v in mqm_raw.items()
-            if isinstance(v, (int, float))
-        }
-        review_queue = [str(item) for item in (raw_json.get("review_queue") or []) if item]
-
         report = QAReport(
             chapter_id=chapter_id,
             lint_before=lint_before,
@@ -595,8 +762,8 @@ class TranslationPipeline:
             mqm_scores=mqm_scores,
             edits_made=edits,
             review_queue=review_queue,
-            fidelity_notes=str(raw_json.get("fidelity_notes", "")),
-            approved=bool(raw_json.get("approved", True)),
+            fidelity_notes=fidelity_notes,
+            approved=approved,
         )
 
         (cdir / "final.md").write_text(final_text, encoding="utf-8")

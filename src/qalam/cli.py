@@ -13,6 +13,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from qalam.io.dataset_export import export_hf_dataset
 from qalam.io.diff_report import generate_diff_html
 from qalam.io.export import export_epub, export_html, export_markdown
 from qalam.io.ingest import (
@@ -536,6 +537,27 @@ def diff(
     pipe = _pipe(slug, projects_dir)
     out = generate_diff_html(pipe, chapter, output_path=output)
     console.print(f"[green]Diff report generated → {out}[/green]")
+
+
+@app.command("export-dataset")
+def export_dataset_cmd(
+    slug: str = typer.Argument(..., help="Project slug."),
+    output_dir: Path | None = typer.Option(
+        None, "--output-dir", "-o", help="Output directory for JSONL dataset files."
+    ),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Export SFT parallel and DPO Anti-‘Aranjiyyah preference JSONL datasets (Hugging Face ready)."""
+    pipe = _pipe(slug, projects_dir)
+    out = output_dir or (Path("exports") / "datasets" / slug)
+    res = export_hf_dataset(pipe, out)
+    console.print(
+        Panel(
+            f"SFT parallel: {res['sft_count']} chapter(s) → {res['sft_path']}\n"
+            f"DPO preferences: {res['dpo_count']} pair(s) → {res['dpo_path']}",
+            title=f"Hugging Face Dataset Export: {slug}",
+        )
+    )
 
 
 @app.command()

@@ -193,7 +193,7 @@ characters:
     والتفاني في حماية رفاقها.
   honorifics_notes: ''
   address_map: {}
-  status: pending
+  status: approved
 - name_en: Meili Portroute
   name_jp: メィリィ・ポートルート
   name_ar: ميلي بورتروت
@@ -204,7 +204,7 @@ characters:
     الموقف.
   honorifics_notes: ''
   address_map: {}
-  status: pending
+  status: approved
 - name_en: Echidna (White Fox)
   name_jp: エキドナ（襟巻き）
   name_ar: إيكيدنا (الوشاح الثعلبي)
@@ -214,4 +214,4 @@ characters:
   voice_notes: نبرة رزينة، تحليلية، متعاطفة ولكنها محكومة بمنطق الأرواح الذكية.
   honorifics_notes: ''
   address_map: {}
-  status: pending
+  status: approved
