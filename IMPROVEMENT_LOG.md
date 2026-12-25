@@ -569,3 +569,31 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - Wired `qalam eval-skill` CLI command in `src/qalam/cli.py`.
   - Added 5 unit tests in `tests/test_eval_suite.py` (**`73/73` passing**, ruff clean).
 - **Next Step:** Wave B — Lock Champion Baseline `v0.1` on `QalamEval` (`dev` suite, `claude-cli:opus` writer + `agy-cli:gemini-4-neon-high` judge), then run **Experiment #2** (single-rule ablation: feminine species/title noun agreement).
+
+---
+
+## Iteration 23 — Locked Champion Baseline `v0.1` on `QalamEval` (5 Dev Slices) + Pairwise Symmetry Fix
+- **Date:** 2026-12-25
+- **Changes Made:**
+  - Fixed mathematical symmetry in `decide_promotion()` (`src/qalam/eval/metrics.py`): when candidate has `"pairwise"` and baseline does not, compute `base_comp` with `pairwise=50.0` so a self-tie yields exact `composite_delta == 0.0`. Added `test_decide_promotion_pairwise_symmetry()` in `tests/test_eval_suite.py` (`74/74` passing).
+  - Ran full 5-slice `dev` baseline (`exports/evals/champion-v0.1`, `claude-cli:opus` writer + `agy-cli:gemini-4-neon-high` judge).
+- **Results (`champion-v0.1`, `BASELINE LOCKED`):**
+  - Hard Gate: **PASS (5/5)** | `GEMBA-MQM`: **`82.13`** | `LiTransProQA`: **`60.17`** | `Qalam Craft`: **`76.72`** | Weighted Composite: **`74.69`** (3-axis).
+  - Diagnosed **40 major errors (`0` critical)**: #1 cause across **5/5 slices** was structural & lexical ‘Aranjiyyah calques (`كان يُفترض أن`, `قُذف ... على يد`, `حتى` for "even", `بينما` + verb, `أخذ على محمل الجد`, `أخذ نفسًا عميقًا`, `بحقّ الجحيم`, etc.).
+
+---
+
+## Iteration 24 — Experiment #2 (`PROMOTED → v0.2`): Single-Rule Native Arabic Syntax (Anti-‘Aranjiyyah)
+- **Date:** 2026-12-25
+- **Hypothesis:** Adding **1 concise rule** (Rule 4: *Native Arabic Syntax / Anti-‘Aranjiyyah*) targeting the #1 failure mode from `champion-v0.1` will reduce English structural calques across both Re:Zero and unseen out-of-domain prose.
+- **Results (`exp02-cand` vs `champion-v0.1`, position-swapped `A/B`+`B/A`):**
+  - Hard Gate: **PASS (5/5)**
+  - `GEMBA-MQM (35%)`: `82.13 →` **`83.34` (`+1.21`)**
+  - `Position-Swapped Pairwise (30%)`: `50.0 →` **`90.0` (`4W-1T-0L`, `80%` win rate)**
+  - `LiTransProQA (20%)`: `60.17 →` **`67.83` (`+7.66`, improved 5/5 slices)**
+  - `Qalam Craft (15%)`: `76.72 →` **`80.72` (`+4.00`)**
+  - **Weighted Composite (4-axis symmetric):** `67.29 →` **`81.84` (`+14.55`)**
+  - **Out-of-domain highlight (`dev_05_out_of_domain`):** MQM **`72.19 → 89.01` (`+16.82`)**, QA **`72.5 → 85.0` (`+12.5`)**, Craft **`63.3 → 91.0` (`+27.7`)**, major errors **`8 → 3`**.
+- **Verdict:** **PROMOTED → `.agents/skills/qalam-translate/SKILL.md` (`v0.2`)**.
+- **Claude 5h Quota:** `19.0%` used / `95%` ceiling (7-day: `1.0%` used).
+- **Next Step:** Hand back for **Wave C** (next single-rule ablations targeting dialogue register/screenplay tags and species/title gender appositives; periodic `--suite heldout` validation).

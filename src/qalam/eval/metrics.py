@@ -249,7 +249,12 @@ def decide_promotion(
         passed = False
         reasons.append("Candidate failed Layer 1 Hard Gate on one or more slices.")
 
-    base_comp = float(base_summary.get("weighted_composite", 0.0))
+    cand_axes = cand_summary.get("axes") or {}
+    base_axes = base_summary.get("axes") or {}
+    if "pairwise" in cand_axes and "pairwise" not in base_axes:
+        base_comp = compute_weighted_composite({**base_axes, "pairwise": 50.0})
+    else:
+        base_comp = float(base_summary.get("weighted_composite", 0.0))
     cand_comp = float(cand_summary.get("weighted_composite", 0.0))
     delta = round(cand_comp - base_comp, 2)
     if delta < min_composite_delta:
