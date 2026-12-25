@@ -4,6 +4,8 @@ from qalam.llm.base import LLMProvider, extract_json_object
 from qalam.llm.factory import check_provider_statuses, create_provider
 from qalam.llm.providers import (
     AnthropicProvider,
+    ClaudeCLIProvider,
+    GeminiCLIProvider,
     GeminiProvider,
     MockProvider,
     OllamaProvider,
@@ -13,6 +15,8 @@ from qalam.llm.providers import (
 
 __all__ = [
     "AnthropicProvider",
+    "ClaudeCLIProvider",
+    "GeminiCLIProvider",
     "GeminiProvider",
     "LLMProvider",
     "MockProvider",

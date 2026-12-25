@@ -1,12 +1,16 @@
 """Tests for all LLM providers using httpx.MockTransport."""
 
 import json
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import httpx
 
 from qalam.llm.base import extract_json_object
 from qalam.llm.providers import (
     AnthropicProvider,
+    ClaudeCLIProvider,
+    GeminiCLIProvider,
     GeminiProvider,
     MockProvider,
     OllamaProvider,
@@ -151,6 +155,53 @@ def test_ollama_provider_request_and_parse() -> None:
     assert captured["url"].endswith("/api/chat")
     assert captured["body"]["format"] == "json"
     assert resp.content == "ترجمة محلية"
+
+
+def test_claude_cli_provider_parses_json() -> None:
+    fake_proc = SimpleNamespace(
+        returncode=0,
+        stdout=json.dumps(
+            {
+                "result": "نهض سوبارو من فوق التراب الرطب.",
+                "usage": {"input_tokens": 15, "output_tokens": 11},
+            }
+        ),
+        stderr="",
+    )
+    with (
+        patch("qalam.llm.providers.shutil.which", return_value="claude"),
+        patch("qalam.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
+    ):
+        resp = ClaudeCLIProvider(model="sonnet").complete(MSGS)
+    assert resp.content == "نهض سوبارو من فوق التراب الرطب."
+    assert resp.input_tokens == 15
+    assert resp.output_tokens == 11
+    cmd = mock_run.call_args.args[0]
+    assert "-p" in cmd
+    assert "--output-format" in cmd
+    assert mock_run.call_args.kwargs["encoding"] == "utf-8"
+
+
+def test_gemini_cli_provider_parses_json() -> None:
+    fake_proc = SimpleNamespace(
+        returncode=0,
+        stdout=json.dumps(
+            {
+                "response": '{"chapter_title_ar": "المعمودية"}',
+                "stats": {"models": {"gemini-2.5-pro": {"tokens": {"input": 30, "candidates": 8}}}},
+            }
+        ),
+        stderr="",
+    )
+    with (
+        patch("qalam.llm.providers.shutil.which", return_value="gemini"),
+        patch("qalam.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
+    ):
+        resp = GeminiCLIProvider(model="gemini-2.5-pro").complete(MSGS, json_mode=True)
+    assert resp.content == '{"chapter_title_ar": "المعمودية"}'
+    assert resp.input_tokens == 30
+    assert resp.output_tokens == 8
+    assert mock_run.call_args.kwargs["encoding"] == "utf-8"
 
 
 def test_mock_provider_returns_arabic() -> None:

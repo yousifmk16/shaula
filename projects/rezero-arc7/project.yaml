@@ -13,20 +13,22 @@ custom_instructions: >-
   التزم بإيقاع السرد الروائي العربي الأصيل وتجنّب العرنجية في السرد والحوار على حد سواء.
 chunk_word_target: 1500
 stages:
-  # Default hybrid setup: Gemini (long-context orchestrator) + Claude (literary writer & editor)
-  # You can switch any stage to: gemini, anthropic, openrouter, openai, ollama, or mock
+  # Default hybrid setup using your subscriptions:
+  #   Analyzer: gemini-cli (after running `gemini` to sign in) or gemini (GEMINI_API_KEY in .env)
+  #   Writer / Editor: claude-cli (already logged in via Claude Pro)
+  # You can switch any stage to: gemini, gemini-cli, anthropic, claude-cli, openrouter, openai, ollama, or mock
   analyzer:
-    provider: gemini
+    provider: gemini-cli
     model: gemini-2.5-pro
     temperature: 0.1
     max_tokens: 8192
   writer:
-    provider: anthropic
-    model: claude-sonnet-4-20250514
+    provider: claude-cli
+    model: sonnet
     temperature: 0.45
     max_tokens: 8192
   editor:
-    provider: anthropic
-    model: claude-sonnet-4-20250514
+    provider: claude-cli
+    model: sonnet
     temperature: 0.2
     max_tokens: 8192

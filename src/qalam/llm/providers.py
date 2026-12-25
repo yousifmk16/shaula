@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import subprocess
 from typing import Any
 
 import httpx
@@ -337,6 +339,219 @@ class OllamaProvider(LLMProvider):
             input_tokens=data.get("prompt_eval_count"),
             output_tokens=data.get("eval_count"),
             raw=data,
+        )
+
+
+class ClaudeCLIProvider(LLMProvider):
+    """Subscription-backed Claude provider using the locally installed `claude` CLI."""
+
+    provider_name = "claude-cli"
+
+    def __init__(
+        self,
+        model: str = "sonnet",
+        api_key: str | None = None,
+        base_url: str | None = None,
+        timeout: float = 300.0,
+        max_retries: int = 1,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        super().__init__(
+            model=model,
+            api_key="cli",
+            base_url=base_url,
+            timeout=timeout,
+            max_retries=max_retries,
+            transport=transport,
+        )
+
+    def complete(
+        self,
+        messages: list[LLMMessage],
+        *,
+        temperature: float = 0.2,
+        max_tokens: int = 8192,
+        json_mode: bool = False,
+    ) -> LLMResponse:
+        claude_bin = shutil.which("claude")
+        if not claude_bin:
+            raise LLMError(
+                "Claude CLI (`claude`) not found on PATH. Install Claude Code or switch to `anthropic` API."
+            )
+
+        system_text, chat_messages = _split_system_and_chat(messages)
+        prompt_parts: list[str] = []
+        if system_text:
+            prompt_parts.append(system_text)
+        for msg in chat_messages:
+            if msg.role == "assistant":
+                prompt_parts.append(f"[Assistant]\n{msg.content}")
+            else:
+                prompt_parts.append(msg.content)
+        full_prompt = "\n\n".join(prompt_parts)
+
+        cmd = [
+            claude_bin,
+            "-p",
+            "--model",
+            self.model,
+            "--output-format",
+            "json",
+            "--no-session-persistence",
+            "--tools",
+            "",
+            "--strict-mcp-config",
+        ]
+        try:
+            proc = subprocess.run(
+                cmd,
+                input=full_prompt,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                capture_output=True,
+                timeout=self.timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise LLMError(f"claude-cli timed out after {self.timeout}s") from exc
+
+        if proc.returncode != 0:
+            err = (proc.stderr or proc.stdout or "").strip()
+            raise LLMError(f"claude-cli exited with code {proc.returncode}: {err[:500]}")
+
+        stdout = proc.stdout.strip()
+        in_tok = None
+        out_tok = None
+        raw: dict[str, Any] = {}
+        try:
+            data = json.loads(stdout)
+            if isinstance(data, dict):
+                raw = data
+                content = str(data.get("result") or "")
+                usage = data.get("usage") or {}
+                if isinstance(usage, dict):
+                    in_tok = usage.get("input_tokens")
+                    out_tok = usage.get("output_tokens")
+            else:
+                content = stdout
+        except json.JSONDecodeError:
+            content = stdout
+
+        return LLMResponse(
+            content=content,
+            provider=self.provider_name,
+            model=self.model,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            raw=raw,
+        )
+
+
+class GeminiCLIProvider(LLMProvider):
+    """Subscription-backed Gemini provider using Google's official `gemini` CLI."""
+
+    provider_name = "gemini-cli"
+
+    def __init__(
+        self,
+        model: str = "gemini-2.5-pro",
+        api_key: str | None = None,
+        base_url: str | None = None,
+        timeout: float = 300.0,
+        max_retries: int = 1,
+        transport: httpx.BaseTransport | None = None,
+    ) -> None:
+        super().__init__(
+            model=model,
+            api_key="cli",
+            base_url=base_url,
+            timeout=timeout,
+            max_retries=max_retries,
+            transport=transport,
+        )
+
+    def complete(
+        self,
+        messages: list[LLMMessage],
+        *,
+        temperature: float = 0.2,
+        max_tokens: int = 8192,
+        json_mode: bool = False,
+    ) -> LLMResponse:
+        gemini_bin = shutil.which("gemini")
+        if not gemini_bin:
+            raise LLMError(
+                "Gemini CLI (`gemini`) not found on PATH. Install with `npm install -g @google/gemini-cli` or set GEMINI_API_KEY."
+            )
+
+        system_text, chat_messages = _split_system_and_chat(messages)
+        prompt_parts: list[str] = []
+        if system_text:
+            prompt_parts.append(system_text)
+        for msg in chat_messages:
+            if msg.role == "assistant":
+                prompt_parts.append(f"[Assistant]\n{msg.content}")
+            else:
+                prompt_parts.append(msg.content)
+        full_prompt = "\n\n".join(prompt_parts)
+
+        cmd = [
+            gemini_bin,
+            "--model",
+            self.model,
+            "--output-format",
+            "json",
+            "-p",
+            "",
+        ]
+        try:
+            proc = subprocess.run(
+                cmd,
+                input=full_prompt,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                capture_output=True,
+                timeout=self.timeout,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise LLMError(f"gemini-cli timed out after {self.timeout}s") from exc
+
+        if proc.returncode != 0:
+            err = (proc.stderr or proc.stdout or "").strip()
+            raise LLMError(f"gemini-cli exited with code {proc.returncode}: {err[:500]}")
+
+        stdout = proc.stdout.strip()
+        in_tok = None
+        out_tok = None
+        raw: dict[str, Any] = {}
+        try:
+            data = json.loads(stdout)
+            if isinstance(data, dict):
+                raw = data
+                content = str(data.get("response") or data.get("result") or stdout)
+                stats = data.get("stats") or {}
+                if isinstance(stats, dict):
+                    models_stats = stats.get("models") or {}
+                    if isinstance(models_stats, dict) and models_stats:
+                        first_model = next(iter(models_stats.values()))
+                        tokens = (first_model or {}).get("tokens") or {}
+                        in_tok = tokens.get("input") or tokens.get("prompt")
+                        out_tok = tokens.get("candidates") or tokens.get("output")
+            else:
+                content = stdout
+        except json.JSONDecodeError:
+            content = stdout
+
+        return LLMResponse(
+            content=content,
+            provider=self.provider_name,
+            model=self.model,
+            input_tokens=in_tok,
+            output_tokens=out_tok,
+            raw=raw,
         )
 
 

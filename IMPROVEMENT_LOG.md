@@ -48,3 +48,24 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   2. Real **EN↔JP scene/paragraph aligner** using `△▼△▼△▼△` / `***` scene-break markers and dialogue density on `arc7-ch01` (currently 951 EN lines vs. 975 JP lines).
   3. Expand Anti-‘Aranjiyyah rulebook using external Arabic stylistics research and run it against a golden benchmark suite of literary vs. calqued prose.
   4. Add token/cost tracking, disk response caching, batch multi-chapter runner, and side-by-side HTML diff report (draft vs. QA-revised).
+
+---
+
+## Iteration 2 — Subscription-Backed `claude-cli` & `gemini-cli` Providers
+- **Date:** 2026-12-25
+- **Inspiration / Source:** User has both Claude Pro and Gemini consumer subscriptions rather than paid API keys.
+- **Weakness Targeted:** Previously Qalam only supported API-key providers (`gemini`, `anthropic`, `openrouter`, `openai`) and local `ollama`, blocking live testing with existing consumer subscriptions.
+- **Changes Made:**
+  - `src/qalam/models.py`: added `"claude-cli"` and `"gemini-cli"` to `ProviderName`.
+  - `src/qalam/llm/providers.py`: added `ClaudeCLIProvider` (using `claude -p --output-format json --no-session-persistence --tools "" --strict-mcp-config` with UTF-8 stdin) and `GeminiCLIProvider` (using `gemini --model ... --output-format json -p ""` with UTF-8 stdin).
+  - `src/qalam/llm/factory.py`, `src/qalam/llm/__init__.py`: registered both providers and live auth checks in `qalam providers`.
+  - `projects/rezero-arc7/project.yaml`: switched default `writer`/`editor` to `claude-cli:sonnet` and `analyzer` to `gemini-cli:gemini-2.5-pro`.
+  - `tests/test_providers.py`: added mocked `subprocess.run` unit tests for both CLI providers.
+- **Before → After Metrics:**
+  - `pytest`: 17/17 → 19/19 passed (0.88s)
+  - `ruff`: 0 errors
+  - Live `claude-cli` smoke test (Arc 7 Ch1 line 1): `ما إن انقشع عمود الدخان حتى اعترى رام شعورٌ نادر بالعجز.` (verified live via Claude Pro!)
+- **Next Hypotheses:**
+  1. Verify `gemini-cli` flags after `npm.cmd install -g @google/gemini-cli` finishes and user completes Google login.
+  2. Build smart Calibre/WCT EPUB chapter grouper for the 265-file Arc 7 EPUB.
+  3. Build EN↔JP scene-break (`△▼△▼△▼△`) paragraph aligner for `arc7-ch01`.

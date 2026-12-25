@@ -9,7 +9,9 @@ from pydantic import BaseModel, Field
 
 ProviderName = Literal[
     "gemini",
+    "gemini-cli",
     "anthropic",
+    "claude-cli",
     "openrouter",
     "openai",
     "ollama",
