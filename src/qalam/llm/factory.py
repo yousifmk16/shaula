@@ -104,7 +104,7 @@ def check_provider_statuses() -> list[dict[str, Any]]:
             "provider": "gemini",
             "env_var": "GEMINI_API_KEY",
             "configured": bool(os.getenv("GEMINI_API_KEY")),
-            "default_model": "gemini-2.5-pro",
+            "default_model": "gemini-3.8-flash",
             "role": "API Analyzer / Orchestrator (long context)",
         },
         {

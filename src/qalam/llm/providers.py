@@ -62,7 +62,7 @@ class GeminiProvider(LLMProvider):
 
     def __init__(
         self,
-        model: str = "gemini-2.5-pro",
+        model: str = "gemini-3.8-flash",
         api_key: str | None = None,
         base_url: str | None = None,
         timeout: float = 180.0,
@@ -555,7 +555,7 @@ class GeminiCLIProvider(LLMProvider):
 
     def __init__(
         self,
-        model: str = "gemini-2.5-pro",
+        model: str = "gemini-3.8-flash",
         api_key: str | None = None,
         base_url: str | None = None,
         timeout: float = 300.0,
