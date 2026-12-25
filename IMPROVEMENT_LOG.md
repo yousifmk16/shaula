@@ -236,3 +236,29 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - Installed skills: 1 → **19 skills** (+18 Hugging Face skills)
 - **Next Hypotheses:**
   1. Run **Iteration 9**: full live hybrid translation of the **9,865-word `arc7-ch01`** (`--from-stage draft`, reusing Gemini's cached `analysis.json` + chunked Claude draft/QA with 95% guard), generate `diff_report.html`, RTL HTML, RTL EPUB 3, and HF SFT/DPO datasets!
+
+---
+
+## Iteration 9 — FULL Live Hybrid Translation of Re:Zero Arc 7 Chapter 1 (`arc7-ch01`) + RTL EPUB 3 & HF Dataset Export
+- **Date:** 2026-12-25
+- **Inspiration / Source:** End-to-end production proof of the complete Qalam v0.2 architecture (Gemini long-context orchestrator + Claude literary writer + chunked TEaR/MQM QA + Anti-‘Aranjiyyah v2 + Arabic typography normalizer + 95% Claude quota guard + HF dataset exporter).
+- **Weakness Targeted:** Validate stability, prose quality, memory continuity, quota burn, and export fidelity on a **full 9,865-word real dual-source chapter** (not just a snippet).
+- **Changes Made:**
+  - Removed temporary `projects/rezero-arc7/chapters/arc7-ch01-s1` slice.
+  - Executed full 7-chunk Pass 2 (`claude-cli:sonnet`) + 7-chunk TEaR/MQM Pass 3 (`claude-cli:sonnet`) on `arc7-ch01` reusing Gemini's full-chapter `analysis.json`.
+  - Generated `projects/rezero-arc7/chapters/arc7-ch01/diff_report.html`.
+  - Exported `exports/rezero-arc7.html`, `exports/rezero-arc7.epub` (RTL EPUB 3), and `exports/datasets/rezero-arc7/{sft_parallel,dpo_preferences}.jsonl`.
+  - Updated `projects/rezero-arc7/memory/summaries.json` with Chapter 1 summary & continuity state for Chapter 2.
+- **Before → After Metrics:**
+  - Source length: **9,865 EN words / 19,960 JP chars** → **7,128 Arabic words** (979 lines, 490 paragraphs vs. 472 EN)
+  - Anti-‘Aranjiyyah score: **100/100** (**only 1 finding remaining** across 7,128 words: `عبر` at line 633)
+  - Glossary warnings: **1** (`Sanpakugan` — inflection/plural form check)
+  - MQM averages (7 chunks): `accuracy: 90`, `aranjiyyah: 94`, `gender_agreement: 95`, `character_voice: 92`, `glossary: 94`
+  - TEaR edits applied: **100** | Human review queue items: **38**
+  - Hugging Face dataset: **1 SFT parallel chapter + 448 DPO preference pairs**
+  - Claude 5-hour quota used for entire run (incl. live tests): **19.0% / 95% ceiling** (~260 min until reset; 7-day: **48.0%**)
+  - Usage ledger (total list-cost equivalent): **`$2.7031`** across 18 calls (`gemini-3.8-flash`: 39,689 in / 6,294 out; `claude-cli:sonnet`: 177,830 out)
+- **Next Hypotheses (Ready for Next Session):**
+  1. Translate **Arc 7 Chapters 2–5** in one command using `qalam batch rezero-arc7 --chapters arc7-ch02,arc7-ch03,arc7-ch04,arc7-ch05` (only ~13% of Claude's 5h quota per full ~10k-word chapter!).
+  2. Build a **local Gradio RTL Workbench UI** (using the newly installed `huggingface-gradio` skill) reusing `TranslationPipeline`, `diff_report.py`, and `benchmark.py`.
+  3. Fine-tune a small local Arabic Anti-‘Aranjiyyah refiner using the exported `dpo_preferences.jsonl` + installed `trl-training` skill once 5–10 chapters (~2,500+ DPO pairs) are accumulated!
