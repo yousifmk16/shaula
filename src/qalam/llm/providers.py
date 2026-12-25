@@ -761,6 +761,13 @@ class MockProvider(LLMProvider):
             revised = revised.replace("من خلال", "بـ")
             payload = {
                 "revised_text": revised,
+                "mqm_scores": {
+                    "accuracy": 96,
+                    "aranjiyyah": 98,
+                    "gender_agreement": 99,
+                    "character_voice": 95,
+                    "glossary": 100,
+                },
                 "edits_made": [
                     {
                         "category": "الأسلوب ومكافحة العرنجية",
@@ -768,6 +775,7 @@ class MockProvider(LLMProvider):
                         "fix": "تثبيت الإيجاز العربي الأصيل ومطابقة المصطلحات.",
                     }
                 ],
+                "review_queue": [],
                 "fidelity_notes": "حُفظت فقرات الأصل كاملةً دون حذفٍ أو إضافة.",
                 "approved": True,
             }

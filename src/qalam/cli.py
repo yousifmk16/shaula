@@ -13,6 +13,7 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from qalam.io.diff_report import generate_diff_html
 from qalam.io.export import export_epub, export_html, export_markdown
 from qalam.io.ingest import (
     extract_epub_chapter,
@@ -509,6 +510,19 @@ def export(
     else:
         result = export_epub(pipe, out)
     console.print(f"[green]Exported {format.upper()} → {result}[/green]")
+
+
+@app.command()
+def diff(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID."),
+    output: Path | None = typer.Option(None, "--output", "-o", help="Optional output HTML path."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Generate a side-by-side dark RTL HTML diff report (Draft vs Final)."""
+    pipe = _pipe(slug, projects_dir)
+    out = generate_diff_html(pipe, chapter, output_path=output)
+    console.print(f"[green]Diff report generated → {out}[/green]")
 
 
 @glossary_app.command("list")

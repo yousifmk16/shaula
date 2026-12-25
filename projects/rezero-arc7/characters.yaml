@@ -7,6 +7,11 @@ characters:
     relationships: يحمل عبء حماية ريم ولويس في فولاكيا؛ معزول عن بياتريس وبقية رفاقه.
     voice_notes: حديثه حيوي وعفوي ومشحون بالانفعال، يمزج بين السخرية المرة والتصميم حين يشتد الخطر.
     honorifics_notes: يخاطب رفاقه بأسمائهم أو بصيغ ودّ دافئة؛ يختفي التكلّف في مناجاته الداخلية.
+    address_map:
+      Rem: "ريم (بحنانٍ مكسورٍ وشوقٍ مكبوت)"
+      Emilia: "إميليا (بودّ وإخلاص دون تكلّف)"
+      Beatrice: "بياكو (بودّ وحماية)"
+      Vincent Vollachia: "أبيل (بتوتّرٍ وحذر)"
     status: approved
   - name_en: Rem
     name_jp: レム
@@ -16,6 +21,9 @@ characters:
     relationships: لا تتذكر سوبارو، تنفر من عبق الساحرة العالق به لكنها تتعلق بلويس غريزياً.
     voice_notes: نبرة حذرة ومتماسكة ومرتابة، جافة تجاه سوبارو في البداية مع رقةٍ فطريةٍ حين يشتد الكرب.
     honorifics_notes: لا تستخدم ألقاب الألفة القديمة مع سوبارو في بداية القوس السابع.
+    address_map:
+      Natsuki Subaru: "أنت (بجفاءٍ وارتيابٍ دون ألفة)"
+      Louis Arneb: "هذه الطفلة / الصبية (برقةٍ غريزية)"
     status: approved
   - name_en: Louis Arneb
     name_jp: ルイ・アルネブ
@@ -34,6 +42,10 @@ characters:
     relationships: بقيت في برج مراقبة الثريا تبحث عن وسيلة لإنقاذ سوبارو.
     voice_notes: عذبة وصادقة ومباشرة، تحمل مسحة طيبة وتصميم لا ينكسر عند الشدائد.
     honorifics_notes: ""
+    address_map:
+      Natsuki Subaru: "سوبارو (بعذوبةٍ وقلقٍ صادق)"
+      Ram: "رام (بودّ ولطف)"
+      Patrasche: "باتراش الصغيرة (تحبّباً)"
     status: approved
   - name_en: Beatrice
     name_jp: ベアトリス
@@ -52,6 +64,10 @@ characters:
     relationships: بقيت في برج مراقبة الثريا؛ حريصة على ريم وشديدة اللاذعية مع سوبارو.
     voice_notes: مقتضبة وحادّة ولاذعة، تحتفظ بوقارٍ وهدوء بارد في أحلك الظروف.
     honorifics_notes: تخاطب سوبارو باسمه «باروس» عند السخرية أو التوبيخ.
+    address_map:
+      Natsuki Subaru: "باروس (بسخريةٍ وجفاءٍ حاد)"
+      Emilia: "مولاتي إميليا (بتوقيرٍ مخلص)"
+      Rem: "ريم (بحنانٍ أخويّ عميق)"
     status: approved
   - name_en: Julius Juukulius
     name_jp: ユリウス・ユークリウス
@@ -79,6 +95,8 @@ characters:
     relationships: شخصية محورية في القوس السابع؛ ينظر للناس بمنطق المصلحة والقدرة.
     voice_notes: صارم ومغرور وبارد المنطق، موجز العبارة، يتكلم بنبرة سيادةٍ وتقريعٍ للمترددين.
     honorifics_notes: يأنف من التملّق ويخاطب من دونه بفوقيةٍ متعمّدة.
+    address_map:
+      Natsuki Subaru: "يا ناتسوكي سوبارو (ببرودٍ وسيادة)"
     status: approved
   - name_en: Priscilla Barielle
     name_jp: プリシラ・バーリエル
@@ -106,6 +124,8 @@ characters:
     relationships: شقيق ميديوم؛ يرافق سوبارو بروحٍ إنسانية دافئة.
     voice_notes: بشوش وثرثار وطيب المعشر، ينادي سوبارو بـ «الزوج/الصديق» أو صيغة ألفة لطيفة.
     honorifics_notes: ""
+    address_map:
+      Natsuki Subaru: "يا صاحبي / يا أخي (ببشاشةٍ ومودّة)"
     status: approved
   - name_en: Medium O'Connell
     name_jp: ミディアム・オコネル

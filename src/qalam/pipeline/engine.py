@@ -28,6 +28,7 @@ from qalam.models import (
     ToneName,
 )
 from qalam.pipeline.align import align_jp_for_en_range
+from qalam.pipeline.context_filter import filter_context_for_chunk
 from qalam.pipeline.prompts import (
     build_analyzer_messages,
     build_editor_messages,
@@ -400,13 +401,16 @@ class TranslationPipeline:
                     or sc.start_paragraph > chunk.end_paragraph
                 )
             ]
+            chunk_glossary, chunk_characters = filter_context_for_chunk(
+                chunk_en, chunk_jp, relevant_scenes, glossary, characters
+            )
             messages = build_writer_messages(
                 config,
                 analysis,
                 chunk_en,
                 chunk_jp,
-                glossary,
-                characters,
+                chunk_glossary,
+                chunk_characters,
                 relevant_scenes,
                 previous_tail_ar,
             )
@@ -496,11 +500,21 @@ class TranslationPipeline:
             f"فقرات الأصل: {src_count} | فقرات النهائي: {ar_after_count}"
         )
 
+        mqm_raw = raw_json.get("mqm_scores") or {}
+        mqm_scores = {
+            str(k): int(v)
+            for k, v in mqm_raw.items()
+            if isinstance(v, (int, float))
+        }
+        review_queue = [str(item) for item in (raw_json.get("review_queue") or []) if item]
+
         report = QAReport(
             chapter_id=chapter_id,
             lint_before=lint_before,
             lint_after=lint_after,
+            mqm_scores=mqm_scores,
             edits_made=edits,
+            review_queue=review_queue,
             fidelity_notes=str(raw_json.get("fidelity_notes", "")),
             approved=bool(raw_json.get("approved", True)),
         )

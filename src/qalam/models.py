@@ -123,6 +123,7 @@ class CharacterProfile(BaseModel):
     relationships: str = ""
     voice_notes: str = ""
     honorifics_notes: str = ""
+    address_map: dict[str, str] = Field(default_factory=dict)
     status: ApprovalStatus = "approved"
 
 
@@ -140,6 +141,7 @@ class SceneBrief(BaseModel):
     gender_pronoun_notes: list[str] = Field(default_factory=list)
     honorific_guidance: list[str] = Field(default_factory=list)
     jp_en_nuance_notes: list[str] = Field(default_factory=list)
+    metaphor_idiom_notes: list[str] = Field(default_factory=list)
     brief: str = ""
 
 
@@ -210,7 +212,9 @@ class QAReport(BaseModel):
     chapter_id: str
     lint_before: LintReport
     lint_after: LintReport
+    mqm_scores: dict[str, int] = Field(default_factory=dict)
     edits_made: list[QAEditSummary] = Field(default_factory=list)
+    review_queue: list[str] = Field(default_factory=list)
     fidelity_notes: str = ""
     approved: bool = True
 

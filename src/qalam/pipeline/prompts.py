@@ -41,11 +41,16 @@ def _format_characters_block(
     lines: list[str] = []
     for c in chars:
         jp_part = f" | {c.name_jp}" if c.name_jp else ""
+        addr_part = ""
+        if c.address_map:
+            pairs = "؛ ".join(f"يخاطب {k} بـ «{v}»" for k, v in c.address_map.items())
+            addr_part = f" | المخاطبة: {pairs}"
         lines.append(
             f"- {c.name_en}{jp_part} → «{c.name_ar}» | الجنس: {c.gender}"
             + (f" | الدور: {c.role}" if c.role else "")
             + (f" | الأسلوب: {c.voice_notes}" if c.voice_notes else "")
             + (f" | الألقاب: {c.honorifics_notes}" if c.honorifics_notes else "")
+            + addr_part
         )
     return "\n".join(lines)
 
@@ -105,6 +110,7 @@ def build_analyzer_messages(
         '      "gender_pronoun_notes": ["Arabic gender/verb agreement guidance"],\n'
         '      "honorific_guidance": ["How honorifics/address should be localized"],\n'
         '      "jp_en_nuance_notes": ["Important JP-vs-EN tone/subtext notes"],\n'
+        '      "metaphor_idiom_notes": ["Tricky metaphors/idioms and natural Arabic strategy"],\n'
         '      "brief": "Concise direction for the literary Arabic writer"\n'
         "    }\n"
         "  ],\n"
@@ -186,6 +192,8 @@ def build_writer_messages(
             scene_lines.append("  الألقاب: " + " | ".join(s.honorific_guidance))
         if s.jp_en_nuance_notes:
             scene_lines.append("  فروق الياباني والإنجليزي: " + " | ".join(s.jp_en_nuance_notes))
+        if s.metaphor_idiom_notes:
+            scene_lines.append("  الاستعارات والتعابير: " + " | ".join(s.metaphor_idiom_notes))
     scenes_block = "\n".join(scene_lines) if scene_lines else analysis.summary
 
     tail_block = (
@@ -241,15 +249,23 @@ def build_editor_messages(
         "ومراجعة الأمانة للسياق والتذكير والتأنيث والمصطلحات.\n\n"
         f"{style_block}\n\n"
         f"{aranjiyyah_block}\n\n"
-        "مهمتك:\n"
-        "1. عالج جميع ملاحظات فاحص العرنجية الآلي الواردة أدناه وأي تراكيب عرنجية أخرى لم يلتقطها.\n"
-        "2. تحقّق من التطابق التام للتذكير والتأنيث والضمائر العربية مع دليل الشخصيات.\n"
+        "مهمتك (وفق منهجية TEaR: التقدير النقدي ثم التنقيح الجراحي):\n"
+        "المرحلة 1 — التقدير النقدي (MQM Estimate):\n"
+        "قيّم المسودة من 0 إلى 100 في المحاور الخمسة: accuracy (الأمانة والاكتمال)، "
+        "aranjiyyah (نقاوة الأسلوب وخلوّه من العرنجية)، gender_agreement (التذكير والتأنيث والضمائر)، "
+        "character_voice (تمايز أصوات الشخصيات ومصفوفة المخاطبة)، glossary (الالتزام بالقاموس). "
+        "ورصد أي ضميرٍ غامضٍ أو تعبيرٍ شائكٍ للمراجعة البشرية في review_queue.\n"
+        "المرحلة 2 — التنقيح الجراحي (Refine):\n"
+        "1. عالج جميع ملاحظات فاحص العرنجية الآلي الواردة أدناه وأي تراكيب عرنجية أخرى.\n"
+        "2. تحقّق من التطابق التام للتذكير والتأنيث والضمائر العربية ومصفوفة المخاطبة.\n"
         "3. تحقّق من الالتزام التام بالمصطلحات المعتمدة.\n"
-        "4. أعد فحص المسودة ضد الأصل للتأكد من عدم سقوط أي جملة أو تحريف معنى.\n"
+        "4. تحقّق من عدم سقوط أي جملة أو تحريف معنى، مع تجنّب إفساد الجمل السليمة البليغة.\n"
         "5. أخرج النتيجة كـ JSON صارم فقط بهذا الشكل:\n"
         "{\n"
         '  "revised_text": "النص العربي النهائي المنقّح كاملاً",\n'
+        '  "mqm_scores": {"accuracy": 95, "aranjiyyah": 95, "gender_agreement": 98, "character_voice": 95, "glossary": 100},\n'
         '  "edits_made": [{"category": "", "issue": "", "fix": ""}],\n'
+        '  "review_queue": ["أي نقطة غامضة تستحق نظر المراجع البشري"],\n'
         '  "fidelity_notes": "ملاحظات الأمانة والاكتمال",\n'
         '  "approved": true\n'
         "}"

@@ -150,3 +150,30 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   2. Character Address & Honorifics Matrix (`who calls whom what`) injected into Analyzer + Writer prompts to stop pronoun/register flips.
   3. Disk LLM response cache + token/cost ledger + batch multi-chapter runner.
   4. Live hybrid `gemini-3.8-flash` + `claude-cli:sonnet` benchmark on Scene 1 of real Re:Zero Arc 7 Chapter 1!
+
+---
+
+## Iteration 6 — TEaR/MQM QA Architecture, Character Address Matrix, Dynamic Context Filter & RTL Diff Report
+- **Date:** 2026-12-25
+- **Inspiration / Source:** NAACL 2025 **TEaR** (*Translate, Estimate, and Refine*) + **MQM** error taxonomy + **DRT** (*Deep Reasoning Translation* for metaphors/idioms) + **OpenTranslator/LinguaGacha** dynamic context filtering & diff review.
+- **Weakness Targeted:**
+  1. Pass 3 asked the editor for free-form edits without a structured MQM Estimate→Refine rubric or human review queue.
+  2. Characters lacked a directional **Address Matrix** (`who calls whom what`), risking register flips (e.g., Ram's `باروس`, Rem's cold Arc 7 amnesia distance).
+  3. Writer prompt injected the entire glossary/roster on every chunk, risking prompt bloat on long novels.
+  4. No visual side-by-side HTML diff report comparing Pass 2 draft vs. Pass 3 final.
+- **Changes Made:**
+  - `src/qalam/models.py`: added `CharacterProfile.address_map`, `SceneBrief.metaphor_idiom_notes`, `QAReport.mqm_scores`, and `QAReport.review_queue`.
+  - `projects/rezero-arc7/characters.yaml`: seeded rich Arc 7 `address_map` entries (Subaru, Rem, Emilia, Ram, Vincent, Flop).
+  - `src/qalam/pipeline/context_filter.py`: new dynamic per-chunk glossary & character filter.
+  - `src/qalam/pipeline/prompts.py`, `src/qalam/pipeline/engine.py`, `src/qalam/llm/providers.py`: upgraded Pass 3 to TEaR/MQM Estimate→Refine rubric; wired dynamic filter, `address_map`, and `metaphor_idiom_notes`.
+  - `src/qalam/io/diff_report.py`, `src/qalam/cli.py`: added dark-theme RTL HTML word-level diff report + `qalam diff` CLI command (Linear Precision dark palette).
+  - `tests/test_context_filter_and_diff.py`: added tests for context filtering, address matrix prompting, MQM scores, and RTL HTML diff output.
+- **Before → After Metrics:**
+  - Pass 3 QA rubric: unstructured → **5-axis MQM Estimate→Refine + `review_queue`**
+  - Chunk prompt scoping: full glossary/roster → **dynamic chunk-matched filter**
+  - Visual diff review: none → **RTL HTML side-by-side word diff (`qalam diff`)**
+  - `pytest`: 26/26 → **28/28 passed**
+  - `ruff`: 0 errors
+- **Next Hypotheses:**
+  1. Disk LLM response cache + token/cost JSONL ledger + batch multi-chapter runner (gracefully pausing on `ClaudeQuotaLimitError`).
+  2. Live hybrid `gemini-3.8-flash` + `claude-cli:sonnet` benchmark on real Re:Zero Arc 7 Chapter 1!
