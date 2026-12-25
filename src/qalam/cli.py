@@ -23,6 +23,7 @@ from qalam.io.ingest import (
     list_pdf_chapters,
     load_text_source,
 )
+from qalam.io.syosetsu import fetch_syosetsu_episodes
 from qalam.llm.base import ClaudeQuotaLimitError
 from qalam.llm.factory import check_provider_statuses
 from qalam.llm.providers import DEFAULT_MAX_5H_UTILIZATION, load_claude_quota
@@ -36,6 +37,7 @@ from qalam.models import (
 )
 from qalam.pipeline.engine import DEFAULT_PROJECTS_DIR, StageName, TranslationPipeline
 from qalam.pipeline.usage import summarize_usage
+from qalam.style.auditor import audit_chapter
 from qalam.style.benchmark import run_aranjiyyah_benchmark
 from qalam.style.linter import lint_arabic_text, load_aranjiyyah_rules
 
@@ -311,6 +313,74 @@ def import_pdf(
         console.print(
             f"[green]Extracted {cid} ({title}, {len(text.split())} words) → {cdir / fname}[/green]"
         )
+
+
+@app.command("import-syosetsu")
+def import_syosetsu(
+    slug: str = typer.Argument(..., help="Project slug."),
+    ncode: str = typer.Option(..., "--ncode", help="Syosetsu novel code (e.g., n2267be)."),
+    start_ep: int = typer.Option(..., "--start-ep", help="Starting Syosetsu episode number."),
+    count: int = typer.Option(1, "--count", help="Number of sequential episodes to fetch."),
+    prefix: str = typer.Option("arc7-ch", "--prefix", help="Chapter ID prefix."),
+    start_chapter: int = typer.Option(1, "--start-chapter", help="Starting chapter number for file IDs."),
+    delay: float = typer.Option(1.0, "--delay", help="Polite delay (seconds) between requests."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Fetch sequential Japanese web novel chapters from Syosetsu."""
+    pipe = _pipe(slug, projects_dir)
+    episodes = fetch_syosetsu_episodes(ncode, start_ep, count, delay_sec=delay)
+    for idx, ep in enumerate(episodes):
+        ch_num = start_chapter + idx
+        cid = f"{prefix}{ch_num:02d}"
+        cdir = pipe.chapter_dir(cid)
+        cdir.mkdir(parents=True, exist_ok=True)
+        out = cdir / "source_jp.txt"
+        out.write_text(str(ep["text"]), encoding="utf-8")
+        console.print(
+            f"[green]Fetched ep {ep['episode']} → {cid} ({ep['title']}, {len(str(ep['text']))} chars)[/green]"
+        )
+
+
+@app.command()
+def audit(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: str = typer.Option("", "--chapter", "-c", help="Chapter ID to audit."),
+    all_chapters: bool = typer.Option(False, "--all", help="Audit all translated chapters."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Run automated translation health audit (script leaks, duplicates, ratio, glossary, ‘Aranjiyyah)."""
+    pipe = _pipe(slug, projects_dir)
+    targets = pipe.list_chapters() if all_chapters else ([chapter] if chapter else [])
+    if not targets:
+        console.print("[red]Provide --chapter <id> or --all.[/red]")
+        raise typer.Exit(code=1)
+
+    for cid in targets:
+        try:
+            rep = audit_chapter(pipe, cid)
+        except FileNotFoundError:
+            console.print(f"[dim]Skipping {cid} (no translation yet)[/dim]")
+            continue
+        color = "green" if rep.score >= 88 else "yellow" if rep.score >= 70 else "red"
+        console.print(
+            Panel(
+                f"Grade: [{color}][bold]{rep.grade}[/bold] ({rep.score}/100)[/{color}]\n"
+                f"Words: {rep.ar_words} AR / {rep.en_words} EN "
+                f"(ratio: {rep.ar_en_ratio if rep.ar_en_ratio is not None else 'n/a'})\n"
+                f"Paragraphs: {rep.ar_paragraphs} AR / {rep.src_paragraphs} SRC\n"
+                f"Anti-‘Aranjiyyah: {rep.aranjiyyah_score}/100 ({rep.aranjiyyah_findings} findings)\n"
+                f"Script leaks: {len(rep.jp_leaks)} JP, {len(rep.latin_leaks)} Latin | "
+                f"Duplicates: {len(rep.duplicates)} | Glossary warnings: {len(rep.glossary_warnings)}",
+                title=f"Audit Report: {cid}",
+            )
+        )
+        for iss in rep.issues:
+            console.print(f"  [yellow]• {iss}[/yellow]")
+        for dup in rep.duplicates[:5]:
+            console.print(
+                f"  [red]  dup P{dup['paragraph_a']}≈P{dup['paragraph_b']} ({dup['similarity']}): "
+                f"{dup['preview_b']}[/red]"
+            )
 
 
 @app.command()

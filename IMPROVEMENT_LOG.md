@@ -289,3 +289,27 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Next Hypotheses:**
   1. Build `qalam audit` (foreign-script leak, duplicate detector, length ratio, morphological glossary, health grade `A+`–`F`).
   2. Build `qalam import-syosetsu` to fetch matching JP raws cleanly, sync **Arc 7 Chapters 2–3**, and verify EN↔JP alignment!
+
+---
+
+## Iteration 11 — Automated Quality Auditor (`qalam audit`) & Syosetsu Multi-Chapter Importer
+- **Date:** 2026-12-25
+- **Inspiration / Source:** **LiTransProQA** (2025) & **LinguaGacha** QA scanners + sequential Syosetsu web novel fetching (`ncode.syosetu.com/n2267be/`).
+- **Weakness Targeted:**
+  1. No single automated health audit checking foreign script leaks, boundary duplicates, AR/EN length ratio, glossary consistency, and Anti-‘Aranjiyyah together.
+  2. Importing JP raws from Syosetsu required manual URL-by-URL `qalam import` calls.
+- **Changes Made:**
+  - `src/qalam/style/auditor.py` & `src/qalam/cli.py`: added `audit_translation_text()`, `audit_chapter()`, and `qalam audit <slug> --chapter <id> | --all` (grades `A+`–`F`).
+  - `src/qalam/io/syosetsu.py` & `src/qalam/cli.py`: added polite rate-limited `fetch_syosetsu_episodes()` and `qalam import-syosetsu`.
+  - Synced real dual-source **Arc 7 Chapters 2 & 3**:
+    - `arc7-ch02` (`Animal Tracking` 8,547 EN words ↔ `第七章２ 『アニマルトラッキング』` 15,294 JP chars; **4/4 scenes matched, 357↔356 paras, 0 warnings!**)
+    - `arc7-ch03` (`VS Rem` 6,305 EN words ↔ `第七章３ 『ＶＳレム』` 11,562 JP chars; **3/3 scenes matched, 273↔272 paras, 0 warnings!**)
+  - `tests/test_auditor_and_syosetsu.py`: added 3 unit tests.
+- **Before → After Metrics:**
+  - Real `arc7-ch01` `qalam audit`: **Grade C (68/100)** solely due to **3 chunk-boundary duplicates** (P327≈P333, P328≈P334, P329≈P335), while achieving **0 JP leaks, 0 Latin leaks, 0 glossary warnings** (Light10 fixed `Sanpakugan`!), **0.723 AR/EN ratio**, and **100/100 Anti-‘Aranjiyyah**.
+  - `pytest`: 40/40 → **43/43 passed** (1.32s)
+  - `ruff`: 0 errors
+- **Next Hypotheses (Wave 5):**
+  1. Add `qalam repair <slug> --chapter <id>` to deterministically strip duplicate boundary paragraphs & apply `normalize_arabic_typography()`, raising `arc7-ch01` from **C (68)** → **A+ (98+)**.
+  2. Build a **local Gradio RTL Workbench UI** (`src/qalam/ui/app.py` + `qalam ui`) reusing `TranslationPipeline`, `audit_chapter`, `generate_diff_html`, and `run_aranjiyyah_benchmark` (guided by `huggingface-gradio` skill + Linear Precision dark theme).
+  3. Translate **Arc 7 Chapter 2 (`arc7-ch02`)** live using our upgraded deduped + Light10 pipeline and run `qalam audit` to prove **Grade A+ out of the box**!
