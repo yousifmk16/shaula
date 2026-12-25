@@ -102,3 +102,17 @@ def test_detect_chapter_duplicates_ignores_short_dialogue() -> None:
         "ويجب أن يكتشفها المدقق فوراً دون تجاهل.»"
     )
     assert len(detect_chapter_duplicates([long_line, "فقرة فاصلة بين الجملتين.", long_line])) == 1
+
+
+def test_root_waw_broken_plural_and_speaker_prefixed_sound_effect() -> None:
+    assert light10_stem("وحوش") == "وحش"
+    assert phrase_matches_morphologically(
+        "وحش الساحرة",
+        "وقد أثار وحوش الساحرة أشدّ الإثارة في الطريق.",
+    )
+    sfx_paras = [
+        "وحش الساحرة الثعباني: «— ϡϡ!!»",
+        "اندفع سوبارو متجنباً الضربة في اللحظة الأخيرة.",
+        "وحش الساحرة الثعباني: «— ϡϡ؟!»",
+    ]
+    assert detect_chapter_duplicates(sfx_paras) == []

@@ -55,6 +55,9 @@ def _split_system_and_chat(messages: list[LLMMessage]) -> tuple[str, list[LLMMes
     return "\n\n".join(system_parts), chat_messages
 
 
+DEFAULT_GEMINI_FALLBACK_MODELS: tuple[str, ...] = ("gemini-2.5-flash", "gemini-flash-latest")
+
+
 class GeminiProvider(LLMProvider):
     """Google Gemini API provider (generativelanguage.googleapis.com)."""
 
@@ -67,6 +70,7 @@ class GeminiProvider(LLMProvider):
         base_url: str | None = None,
         timeout: float = 180.0,
         max_retries: int = 3,
+        fallback_models: list[str] | None = None,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         super().__init__(
@@ -77,6 +81,12 @@ class GeminiProvider(LLMProvider):
             max_retries=max_retries,
             transport=transport,
         )
+        if fallback_models is not None:
+            self.fallback_models = list(fallback_models)
+        elif transport is None:
+            self.fallback_models = [m for m in DEFAULT_GEMINI_FALLBACK_MODELS if m != model]
+        else:
+            self.fallback_models = []
 
     def complete(
         self,
@@ -111,13 +121,28 @@ class GeminiProvider(LLMProvider):
         if system_text:
             payload["systemInstruction"] = {"parts": [{"text": system_text}]}
 
-        url = f"{self.base_url}/models/{self.model}:generateContent"
-        data = self._post_json_with_retry(
-            url,
-            headers={"Content-Type": "application/json"},
-            params={"key": self.api_key},
-            json_body=payload,
-        )
+        candidate_models = [self.model, *[m for m in self.fallback_models if m != self.model]]
+        used_model = self.model
+        data: dict[str, Any] | None = None
+        for idx, candidate in enumerate(candidate_models):
+            url = f"{self.base_url}/models/{candidate}:generateContent"
+            try:
+                data = self._post_json_with_retry(
+                    url,
+                    headers={"Content-Type": "application/json"},
+                    params={"key": self.api_key},
+                    json_body=payload,
+                )
+                used_model = candidate
+                break
+            except LLMError as exc:
+                is_transient_capacity = "API error 503" in str(exc) or "API error 429" in str(exc)
+                if is_transient_capacity and idx + 1 < len(candidate_models):
+                    continue
+                raise
+
+        if data is None:
+            raise LLMError("Gemini failed across all candidate models.")
 
         candidates = data.get("candidates") or []
         if not candidates:
@@ -128,7 +153,7 @@ class GeminiProvider(LLMProvider):
         return LLMResponse(
             content=text,
             provider=self.provider_name,
-            model=self.model,
+            model=used_model,
             input_tokens=usage.get("promptTokenCount"),
             output_tokens=usage.get("candidatesTokenCount"),
             raw=data,

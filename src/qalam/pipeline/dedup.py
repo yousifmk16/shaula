@@ -15,13 +15,11 @@ _CLOSE_QUOTES = ("»", '"', "”")
 
 
 def _is_short_dialogue(text: str, max_len: int = 70) -> bool:
-    """Return True if ``text`` is a short quoted dialogue line (likely intentional catchphrase/repeat)."""
+    """Return True if ``text`` is a short quoted dialogue or speaker-prefixed sound effect."""
     stripped = text.strip()
-    return (
-        len(stripped) < max_len
-        and stripped.startswith(_OPEN_QUOTES)
-        and stripped.endswith(_CLOSE_QUOTES)
-    )
+    if len(stripped) >= max_len or not stripped.endswith(_CLOSE_QUOTES):
+        return False
+    return stripped.startswith(_OPEN_QUOTES) or bool(re.search(r"[:：]\s*[«\"“]", stripped))
 
 
 def _stem_set(text: str) -> set[str]:

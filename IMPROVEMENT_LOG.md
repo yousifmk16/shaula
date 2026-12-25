@@ -442,3 +442,26 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   1. Tighten `detect_chapter_duplicates()` for monster/sound-effect lines (e.g. `وحش الساحرة الثعباني: «— ϡϡ؟!»`) and inspect the 1–2 newly auto-added Ch4 glossary terms causing warnings on Ch1–3.
   2. Add **automatic Gemini fallback on HTTP 503/429** (e.g. retry backoff + fallback model chain `gemini-3.8-flash` → `gemini-2.5-flash`) so long overnight batches survive high-demand spikes cleanly.
   3. Translate **`arc7-ch05`** (*Being a Man is Tough*, 7,110 EN / 13,290 JP, 5/5 scenes) → **5 chapters, ~26k+ AR words, 1,350+ DPO pairs**!
+
+---
+
+## Iteration 18 — Root-`و` Stemming Fix, Glossary `aliases`, Speaker-Prefixed SFX Dedup & Gemini 503/429 Auto-Fallback
+- **Date:** 2026-12-25
+- **Weakness Targeted:** Fixed the 4 root causes surfaced by Iteration 17's live 4-chapter audit and Gemini 503 spike:
+  1. `light10_stem("وحوش")` stripped root `و` as conjunction `و-` → failed to match `وحش`.
+  2. Descriptors like `Strongbow` and `Witchbeast` lacked synonym `aliases` for valid literary variants (`قوس شديدة`, `قوس جبارة`, `وحش سحري`).
+  3. `arc7-ch04` flagged repeated monster screech `وحش الساحرة الثعباني: «— ϡϡ؟!»`.
+  4. `GeminiProvider` had no model fallback chain on HTTP 503/429 capacity spikes.
+- **Changes Made:**
+  - `src/qalam/style/arabic_morph.py`: Split `_LIGHT10_PREFIXES` into multi-letter vs single-letter and checked `_IRREGULAR_STEM_MAP` before prefix stripping so root-`و` broken plurals (`وحوش` → `وحش`) map accurately.
+  - `src/qalam/models.py`, `src/qalam/style/linter.py`, `projects/rezero-arc7/glossary.yaml`: Added backward-compatible `aliases: list[str]` to `GlossaryEntry` and checked `[entry.ar, *entry.aliases]` in `check_glossary_adherence()`.
+  - `src/qalam/pipeline/dedup.py`: Extended `_is_short_dialogue()` to skip short speaker-prefixed quotes/sound effects (`< 70` chars matching `[:：]\s*[«"“]...`).
+  - `src/qalam/llm/providers.py`: Added `DEFAULT_GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash", "gemini-flash-latest")` with automatic failover on HTTP 503/429.
+  - Added 3 unit tests across `tests/test_morph_and_dedup.py`, `tests/test_linter.py`, and `tests/test_providers.py` (**`57/57`** passing).
+- **Before → After Metrics:**
+  - `arc7-ch01`: **A (88) → A+ (98/100)** (`0` glossary warnings, `0` leaks, `0` dups, `0` gender mismatches).
+  - `arc7-ch02`: **A (94) → A+ (99/100)** (`0` glossary warnings, `0` leaks, `0` dups, `0` gender mismatches).
+  - `arc7-ch03`: **A+ (95) → A+ (100/100)** (**zero findings across every metric!**).
+  - `arc7-ch04`: **A (90) → A+ (100/100)** (**zero findings across every metric!**).
+  - `ruff`: All checks passed | `pytest`: **`57/57 passed`** | `qalam benchmark`: `100.0/100` clean / `51.6` dirty.
+- **Next Step:** Iteration 19 — Translate `arc7-ch05` (*Being a Man is Tough*) live, refresh 5-chapter exports & workbench, and sync dual-source Arc 7 chapters 6–7.

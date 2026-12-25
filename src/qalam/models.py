@@ -105,6 +105,7 @@ class GlossaryEntry(BaseModel):
     en: str
     jp: str = ""
     ar: str
+    aliases: list[str] = Field(default_factory=list)
     category: str = "general"
     notes: str = ""
     status: ApprovalStatus = "approved"

@@ -8,8 +8,9 @@ _DIACRITICS_RE = re.compile(r"[\u064B-\u0652\u0670\u0640]")
 _ALEF_RE = re.compile(r"[أإآٱ]")
 _AR_TOKEN_RE = re.compile(r"[\u0621-\u064A]+")
 
-# Standard Light10 prefixes (ordered longest-first)
-_LIGHT10_PREFIXES = ("وال", "بال", "كال", "فال", "ولل", "فلل", "لل", "ال", "و", "ف", "ب", "ك", "ل")
+# Standard Light10 prefixes split so multi-letter prefixes run before single-letter ones
+_MULTI_PREFIXES = ("وال", "بال", "كال", "فال", "ولل", "فلل", "لل", "ال")
+_SINGLE_PREFIXES = ("و", "ف", "ب", "ك", "ل")
 # Common inflectional suffixes for nouns/adjectives (dual, sound plurals, pronouns, gender)
 _LIGHT10_SUFFIXES = (
     "تان",
@@ -86,10 +87,24 @@ def light10_stem(word: str) -> str:
     if len(stem) <= 3:
         return stem
 
-    for pref in _LIGHT10_PREFIXES:
+    if stem in _IRREGULAR_STEM_MAP:
+        return _IRREGULAR_STEM_MAP[stem]
+
+    matched_multi = False
+    for pref in _MULTI_PREFIXES:
         if stem.startswith(pref) and len(stem) - len(pref) >= 3:
             stem = stem[len(pref) :]
+            matched_multi = True
             break
+
+    if stem in _IRREGULAR_STEM_MAP:
+        return _IRREGULAR_STEM_MAP[stem]
+
+    if not matched_multi:
+        for pref in _SINGLE_PREFIXES:
+            if stem.startswith(pref) and len(stem) - 1 >= 3:
+                stem = stem[1:]
+                break
 
     if stem in _IRREGULAR_STEM_MAP:
         return _IRREGULAR_STEM_MAP[stem]

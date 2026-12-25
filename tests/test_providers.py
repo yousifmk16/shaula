@@ -286,3 +286,33 @@ def test_gemini_cli_provider_parses_json() -> None:
 def test_mock_provider_returns_arabic() -> None:
     resp = MockProvider().complete([LLMMessage(role="user", content="Translate chapter")])
     assert "سوبارو" in resp.content
+
+
+def test_gemini_provider_falls_back_on_503() -> None:
+    called_urls: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        called_urls.append(str(request.url))
+        if "gemini-3.8-flash" in str(request.url):
+            return httpx.Response(503, text='{"error":{"code":503,"status":"UNAVAILABLE"}}')
+        return httpx.Response(
+            200,
+            json={
+                "candidates": [{"content": {"parts": [{"text": '{"fallback": true}'}]}}],
+                "usageMetadata": {"promptTokenCount": 9, "candidatesTokenCount": 4},
+            },
+        )
+
+    provider = GeminiProvider(
+        model="gemini-3.8-flash",
+        api_key="test-key",
+        max_retries=0,
+        fallback_models=["gemini-2.5-flash"],
+        transport=httpx.MockTransport(handler),
+    )
+    resp = provider.complete(MSGS, json_mode=True)
+    assert len(called_urls) == 2
+    assert "gemini-3.8-flash" in called_urls[0]
+    assert "gemini-2.5-flash" in called_urls[1]
+    assert resp.model == "gemini-2.5-flash"
+    assert resp.content == '{"fallback": true}'

@@ -249,12 +249,17 @@ entries:
 - en: Witchbeast
   jp: 魔獣
   ar: وحش الساحرة
+  aliases:
+  - وحش سحري
   category: general
   notes: الوحوش المظلمة المنجذبة نحو عبق الساحرة.
   status: approved
 - en: Strongbow
   jp: 強弓
   ar: القوس الحربي العاتي
+  aliases:
+  - قوس شديدة
+  - قوس جبارة
   category: item
   notes: السلاح الجبار ذو القوة التدميرية الاستثنائية الذي تستخدمه تاريتا.
   status: approved

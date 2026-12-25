@@ -103,3 +103,25 @@ def test_generic_character_title_requires_full_phrase() -> None:
     )
     assert len(warn) == 1
     assert "الرجل الملثم" in warn[0]
+
+
+def test_glossary_aliases_accepted_without_warning() -> None:
+    glossary = GlossaryStore(
+        entries=[
+            GlossaryEntry(
+                en="Strongbow",
+                jp="強弓",
+                ar="القوس الحربي العاتي",
+                aliases=["قوس شديدة", "قوس جبارة"],
+                status="approved",
+            )
+        ]
+    )
+    warnings = check_glossary_adherence(
+        ar_text="مرّ سهمٌ انطلق من قوسٍ شديدة فنسف جذع الشجرة.",
+        source_en="",
+        source_jp="強弓から放たれた矢が通り過ぎた。",
+        glossary=glossary,
+        characters=CharacterStore(),
+    )
+    assert warnings == []
