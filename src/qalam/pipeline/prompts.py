@@ -115,12 +115,22 @@ def build_analyzer_messages(
         "}"
     )
 
-    numbered_en = _number_paragraphs(source_en)
-    jp_section = (
-        f"\n\n### Japanese Raw (cross-check for pronouns, honorifics, voice, nuance):\n{_number_paragraphs(source_jp)}"
-        if source_jp.strip()
-        else "\n\n(No Japanese reference provided for this chapter.)"
-    )
+    if source_en.strip() and source_jp.strip():
+        source_section = (
+            f"### English Source (numbered paragraphs):\n{_number_paragraphs(source_en)}\n\n"
+            f"### Japanese Raw (cross-check for pronouns, honorifics, voice, nuance):\n"
+            f"{_number_paragraphs(source_jp)}"
+        )
+    elif source_jp.strip():
+        source_section = (
+            "### Japanese Source (PRIMARY — JP-only mode, numbered paragraphs):\n"
+            f"{_number_paragraphs(source_jp)}"
+        )
+    else:
+        source_section = (
+            f"### English Source (numbered paragraphs):\n{_number_paragraphs(source_en)}\n\n"
+            "(No Japanese reference provided for this chapter.)"
+        )
 
     user_prompt = (
         f"Project: {project.title} ({project.title_ar})\n"
@@ -129,8 +139,7 @@ def build_analyzer_messages(
         f"### Rolling Story Memory:\n{_format_memory_block(memory)}\n\n"
         f"### Locked Glossary (do NOT re-propose these):\n{_format_glossary_block(glossary)}\n\n"
         f"### Known Characters (do NOT re-propose these):\n{_format_characters_block(characters)}\n\n"
-        f"### English Source (numbered paragraphs):\n{numbered_en}"
-        f"{jp_section}"
+        f"{source_section}"
     )
     return [
         LLMMessage(role="system", content=system_prompt),
@@ -184,11 +193,15 @@ def build_writer_messages(
         if previous_tail_ar.strip()
         else ""
     )
-    jp_block = (
-        f"\n\n### النص الياباني المرجعي لهذا المقطع:\n{chunk_jp}"
-        if chunk_jp.strip()
-        else ""
-    )
+    if chunk_en.strip() and chunk_jp.strip():
+        chunk_section = (
+            f"### النص الإنجليزي المطلوب ترجمته:\n{chunk_en}\n\n"
+            f"### النص الياباني المرجعي لهذا المقطع:\n{chunk_jp}"
+        )
+    elif chunk_jp.strip():
+        chunk_section = f"### النص الياباني الأصلي المطلوب ترجمته:\n{chunk_jp}"
+    else:
+        chunk_section = f"### النص الإنجليزي المطلوب ترجمته:\n{chunk_en}"
 
     user_prompt = (
         f"### موجز الفصل ({analysis.chapter_id} — {analysis.chapter_title_ar}):\n"
@@ -197,8 +210,7 @@ def build_writer_messages(
         f"### قاموس المصطلحات المعتمد (الالتزام إلزامي):\n{_format_glossary_block(glossary)}\n\n"
         f"### دليل الشخصيات وأصواتها (التزم بالجنس والنبرة):\n{_format_characters_block(characters)}\n\n"
         f"{tail_block}"
-        f"### النص الإنجليزي المطلوب ترجمته:\n{chunk_en}"
-        f"{jp_block}"
+        f"{chunk_section}"
     )
     return [
         LLMMessage(role="system", content=system_prompt),
@@ -256,9 +268,15 @@ def build_editor_messages(
         else "(جميع المصطلحات والشخصيات متّسقة.)"
     )
 
-    jp_block = (
-        f"\n\n### المرجع الياباني:\n{source_jp}" if source_jp.strip() else ""
-    )
+    if source_en.strip() and source_jp.strip():
+        orig_section = (
+            f"### النص الإنجليزي الأصلي:\n{source_en}\n\n"
+            f"### المرجع الياباني:\n{source_jp}"
+        )
+    elif source_jp.strip():
+        orig_section = f"### النص الياباني الأصلي:\n{source_jp}"
+    else:
+        orig_section = f"### النص الإنجليزي الأصلي:\n{source_en}"
 
     user_prompt = (
         f"### ملاحظات فاحص العرنجية الآلي (الدرجة قبل المراجعة: {lint_before.score}/100):\n{findings_block}\n\n"
@@ -267,8 +285,7 @@ def build_editor_messages(
         f"### دليل الشخصيات:\n{_format_characters_block(characters)}\n\n"
         f"### موجز الفصل:\n{analysis.summary}\n\n"
         f"<arabic_draft>\n{arabic_draft}\n</arabic_draft>\n\n"
-        f"### النص الإنجليزي الأصلي:\n{source_en}"
-        f"{jp_block}"
+        f"{orig_section}"
     )
     return [
         LLMMessage(role="system", content=system_prompt),

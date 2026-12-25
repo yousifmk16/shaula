@@ -6,7 +6,7 @@ import html
 import json
 import uuid
 import zipfile
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from qalam.pipeline.engine import TranslationPipeline
@@ -175,7 +175,7 @@ def export_epub(pipeline: TranslationPipeline, output_path: Path) -> Path:
 
     book_title = config.title_ar or config.title
     book_id = f"urn:uuid:{uuid.uuid4()}"
-    modified = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    modified = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     css = (
         'body { direction: rtl; text-align: right; font-family: "Amiri", "Traditional Arabic", serif; '

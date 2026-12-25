@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Literal, Optional
+from typing import Literal
 
 import typer
 from dotenv import load_dotenv
@@ -14,7 +14,13 @@ from rich.panel import Panel
 from rich.table import Table
 
 from qalam.io.export import export_epub, export_html, export_markdown
-from qalam.io.ingest import extract_epub_chapter, list_epub_chapters, load_text_source
+from qalam.io.ingest import (
+    extract_epub_chapter,
+    extract_pdf_chapter,
+    list_epub_chapters,
+    list_pdf_chapters,
+    load_text_source,
+)
 from qalam.llm.factory import check_provider_statuses
 from qalam.models import (
     CharacterProfile,
@@ -63,7 +69,7 @@ def _parse_range(spec: str) -> list[int]:
     return sorted(set(indices))
 
 
-def _pipe(slug: str, projects_dir: Optional[Path]) -> TranslationPipeline:
+def _pipe(slug: str, projects_dir: Path | None) -> TranslationPipeline:
     return TranslationPipeline(slug, projects_dir=projects_dir or DEFAULT_PROJECTS_DIR)
 
 
@@ -101,7 +107,7 @@ def init(
     dual_source: bool = typer.Option(
         True, "--dual-source/--single-source", help="Cross-check English with Japanese raw."
     ),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Create a new novel translation project."""
     pipe = _pipe(slug, projects_dir)
@@ -128,10 +134,10 @@ def init(
 def import_chapter(
     slug: str = typer.Argument(..., help="Project slug."),
     chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID (e.g., arc7-ch01)."),
-    en: Optional[str] = typer.Option(None, "--en", help="English source path (.txt/.md/.html) or URL."),
-    jp: Optional[str] = typer.Option(None, "--jp", help="Japanese raw source path or URL."),
+    en: str | None = typer.Option(None, "--en", help="English source path (.txt/.md/.html) or URL."),
+    jp: str | None = typer.Option(None, "--jp", help="Japanese raw source path or URL."),
     title: str = typer.Option("", "--title", help="Optional chapter title."),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Import chapter source text from local files or URLs."""
     if not en and not jp:
@@ -161,7 +167,7 @@ def import_epub(
     list_only: bool = typer.Option(False, "--list", help="List chapters in the EPUB and exit."),
     chapters: str = typer.Option("", "--chapters", help="1-based chapter range (e.g., 1-5,7)."),
     prefix: str = typer.Option("ch", "--prefix", help="Chapter ID prefix."),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """List or extract chapters from a local EPUB file."""
     if list_only or not chapters:
@@ -186,18 +192,61 @@ def import_epub(
         console.print(f"[green]Extracted {cid} ({title}) → {cdir / fname}[/green]")
 
 
+@app.command("import-pdf")
+def import_pdf(
+    slug: str = typer.Argument(..., help="Project slug."),
+    pdf_path: Path = typer.Argument(..., help="Path to the PDF file."),
+    lang: Literal["en", "jp"] = typer.Option("en", "--lang", help="Language of the PDF."),
+    list_only: bool = typer.Option(False, "--list", help="List detected chapters in the PDF and exit."),
+    chapters: str = typer.Option("", "--chapters", help="1-based chapter range (e.g., 1-3,5)."),
+    prefix: str = typer.Option("ch", "--prefix", help="Chapter ID prefix (e.g., arc7-ch)."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """List or extract chapters from a local PDF file."""
+    if not pdf_path.exists():
+        console.print(f"[red]PDF file not found: {pdf_path}[/red]")
+        raise typer.Exit(code=1)
+
+    if list_only or not chapters:
+        items = list_pdf_chapters(pdf_path)
+        table = Table(title=f"PDF Chapters: {pdf_path.name}")
+        table.add_column("#", justify="right")
+        table.add_column("Title")
+        table.add_column("Pages")
+        for item in items:
+            table.add_row(
+                str(item["index"]),
+                str(item["title"]),
+                f"{item['start_page']}–{item['end_page']}",
+            )
+        console.print(table)
+        return
+
+    pipe = _pipe(slug, projects_dir)
+    for idx in _parse_range(chapters):
+        title, text = extract_pdf_chapter(pdf_path, idx)
+        cid = f"{prefix}{idx:02d}"
+        cdir = pipe.chapter_dir(cid)
+        cdir.mkdir(parents=True, exist_ok=True)
+        fname = "source_en.txt" if lang == "en" else "source_jp.txt"
+        (cdir / fname).write_text(text, encoding="utf-8")
+        console.print(
+            f"[green]Extracted {cid} ({title}, {len(text.split())} words) → {cdir / fname}[/green]"
+        )
+
+
 @app.command()
 def analyze(
     slug: str = typer.Argument(..., help="Project slug."),
     chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID."),
     auto: bool = typer.Option(False, "--auto", help="Auto-approve newly detected terms/characters."),
-    provider_override: Optional[str] = typer.Option(
+    provider_override: str | None = typer.Option(
         None, "--provider-override", help="Override analyzer provider (e.g., mock, openrouter)."
     ),
-    analyzer: Optional[str] = typer.Option(
+    analyzer: str | None = typer.Option(
         None, "--analyzer", help="Stage override as provider:model."
     ),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Run Pass 1 (Gemini Analyzer / Orchestrator) on a chapter."""
     pipe = _pipe(slug, projects_dir)
@@ -225,14 +274,14 @@ def translate(
         "analyze", "--from-stage", help="Start/resume stage: analyze, draft, or qa."
     ),
     auto: bool = typer.Option(False, "--auto", help="Auto-approve newly detected terms/characters."),
-    tone: Optional[ToneName] = typer.Option(None, "--tone", help="Override Arabic tone preset."),
-    provider_override: Optional[str] = typer.Option(
+    tone: ToneName | None = typer.Option(None, "--tone", help="Override Arabic tone preset."),
+    provider_override: str | None = typer.Option(
         None, "--provider-override", help="Override all stages with one provider (e.g., mock)."
     ),
-    analyzer: Optional[str] = typer.Option(None, "--analyzer", help="Override analyzer as provider:model."),
-    writer: Optional[str] = typer.Option(None, "--writer", help="Override writer as provider:model."),
-    editor: Optional[str] = typer.Option(None, "--editor", help="Override editor as provider:model."),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    analyzer: str | None = typer.Option(None, "--analyzer", help="Override analyzer as provider:model."),
+    writer: str | None = typer.Option(None, "--writer", help="Override writer as provider:model."),
+    editor: str | None = typer.Option(None, "--editor", help="Override editor as provider:model."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Run or resume the full 3-pass hybrid translation pipeline."""
     pipe = _pipe(slug, projects_dir)
@@ -268,7 +317,7 @@ def translate(
 @app.command()
 def status(
     slug: str = typer.Argument(..., help="Project slug."),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Show project configuration, glossary counts, and chapter progress."""
     pipe = _pipe(slug, projects_dir)
@@ -307,14 +356,17 @@ def status(
         table.add_column("Final")
         for cid in chapters:
             cdir = pipe.chapter_dir(cid)
-            mark = lambda name: "[green]✓[/green]" if (cdir / name).exists() else "—"
+
+            def _mark(name: str, base: Path = cdir) -> str:
+                return "[green]✓[/green]" if (base / name).exists() else "—"
+
             table.add_row(
                 cid,
-                mark("source_en.txt"),
-                mark("source_jp.txt"),
-                mark("analysis.json"),
-                mark("draft.md"),
-                mark("final.md"),
+                _mark("source_en.txt"),
+                _mark("source_jp.txt"),
+                _mark("analysis.json"),
+                _mark("draft.md"),
+                _mark("final.md"),
             )
         console.print(table)
     else:
@@ -351,8 +403,8 @@ def lint(
 def export(
     slug: str = typer.Argument(..., help="Project slug."),
     format: Literal["md", "html", "epub"] = typer.Option("epub", "--format", "-f"),
-    output: Optional[Path] = typer.Option(None, "--output", "-o"),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    output: Path | None = typer.Option(None, "--output", "-o"),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Export translated Arabic chapters to Markdown, RTL HTML, or RTL EPUB 3."""
     pipe = _pipe(slug, projects_dir)
@@ -370,7 +422,7 @@ def export(
 def glossary_list(
     slug: str = typer.Argument(..., help="Project slug."),
     pending_only: bool = typer.Option(False, "--pending", help="Show pending terms only."),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """List glossary entries for a project."""
     pipe = _pipe(slug, projects_dir)
@@ -394,7 +446,7 @@ def glossary_approve(
     slug: str = typer.Argument(..., help="Project slug."),
     all_terms: bool = typer.Option(True, "--all/--one"),
     term: str = typer.Option("", "--term", help="Approve a single English term."),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Approve pending glossary entries."""
     pipe = _pipe(slug, projects_dir)
@@ -416,7 +468,7 @@ def glossary_add(
     jp: str = typer.Option("", "--jp"),
     category: str = typer.Option("general", "--category"),
     notes: str = typer.Option("", "--notes"),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Add an approved glossary entry."""
     pipe = _pipe(slug, projects_dir)
@@ -432,7 +484,7 @@ def glossary_add(
 def characters_list(
     slug: str = typer.Argument(..., help="Project slug."),
     pending_only: bool = typer.Option(False, "--pending"),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """List character profiles for a project."""
     pipe = _pipe(slug, projects_dir)
@@ -455,7 +507,7 @@ def characters_list(
 def characters_approve(
     slug: str = typer.Argument(..., help="Project slug."),
     name: str = typer.Option("", "--name", help="Approve a single character by English name."),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Approve pending character profiles."""
     pipe = _pipe(slug, projects_dir)
@@ -478,7 +530,7 @@ def characters_add(
     name_jp: str = typer.Option("", "--jp"),
     role: str = typer.Option("", "--role"),
     voice_notes: str = typer.Option("", "--voice"),
-    projects_dir: Optional[Path] = typer.Option(None, "--projects-dir", hidden=True),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Add an approved character profile."""
     pipe = _pipe(slug, projects_dir)

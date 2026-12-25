@@ -280,6 +280,19 @@ class TranslationPipeline:
             self.save_characters(characters)
         return added_terms, added_chars
 
+    def _load_sources(self, chapter_id: str) -> tuple[str, str]:
+        """Load available source texts (EN-only, JP-only, or dual EN+JP)."""
+        cdir = self.chapter_dir(chapter_id)
+        en_path = cdir / "source_en.txt"
+        jp_path = cdir / "source_jp.txt"
+        source_en = en_path.read_text(encoding="utf-8") if en_path.exists() else ""
+        source_jp = jp_path.read_text(encoding="utf-8") if jp_path.exists() else ""
+        if not source_en.strip() and not source_jp.strip():
+            raise FileNotFoundError(
+                f"No source_en.txt or source_jp.txt found for chapter {chapter_id!r} in {cdir}"
+            )
+        return source_en, source_jp
+
     def analyze_chapter(
         self,
         chapter_id: str,
@@ -291,12 +304,7 @@ class TranslationPipeline:
         """Run Pass 1 (Orchestrator / Analyzer) and persist analysis.json."""
         config = self.load_config()
         cdir = self.chapter_dir(chapter_id)
-        en_path = cdir / "source_en.txt"
-        if not en_path.exists():
-            raise FileNotFoundError(f"Missing source_en.txt for chapter {chapter_id!r} at {en_path}")
-        source_en = en_path.read_text(encoding="utf-8")
-        jp_path = cdir / "source_jp.txt"
-        source_jp = jp_path.read_text(encoding="utf-8") if jp_path.exists() else ""
+        source_en, source_jp = self._load_sources(chapter_id)
 
         glossary = self.load_glossary()
         characters = self.load_characters()
@@ -319,10 +327,10 @@ class TranslationPipeline:
         raw_json.setdefault("chapter_id", chapter_id)
         analysis = ChapterAnalysis.model_validate(raw_json)
 
-        # Ensure chunks are valid and cover all paragraphs
-        en_paras = split_paragraphs(source_en)
-        if not analysis.chunks or analysis.chunks[-1].end_paragraph < len(en_paras):
-            analysis.chunks = build_fallback_chunks(en_paras, config.chunk_word_target)
+        # Ensure chunks are valid and cover all primary paragraphs (EN if present, else JP)
+        primary_paras = split_paragraphs(source_en if source_en.strip() else source_jp)
+        if not analysis.chunks or analysis.chunks[-1].end_paragraph < len(primary_paras):
+            analysis.chunks = build_fallback_chunks(primary_paras, config.chunk_word_target)
 
         (cdir / "analysis.json").write_text(
             json.dumps(analysis.model_dump(mode="json"), ensure_ascii=False, indent=2),
@@ -346,19 +354,18 @@ class TranslationPipeline:
         if tone_override:
             config.tone = tone_override
         cdir = self.chapter_dir(chapter_id)
-        source_en = (cdir / "source_en.txt").read_text(encoding="utf-8")
-        jp_path = cdir / "source_jp.txt"
-        source_jp = jp_path.read_text(encoding="utf-8") if jp_path.exists() else ""
+        source_en, source_jp = self._load_sources(chapter_id)
         analysis = ChapterAnalysis.model_validate(
             json.loads((cdir / "analysis.json").read_text(encoding="utf-8"))
         )
 
         glossary = self.load_glossary()
         characters = self.load_characters()
-        en_paras = split_paragraphs(source_en)
-        jp_paras = split_paragraphs(source_jp) if source_jp else []
+        en_paras = split_paragraphs(source_en) if source_en.strip() else []
+        jp_paras = split_paragraphs(source_jp) if source_jp.strip() else []
+        primary_paras = en_paras if en_paras else jp_paras
 
-        chunks = analysis.chunks or build_fallback_chunks(en_paras, config.chunk_word_target)
+        chunks = analysis.chunks or build_fallback_chunks(primary_paras, config.chunk_word_target)
         provider, cfg = self._resolve_provider(
             config.stages.writer,
             provider_override=provider_override,
@@ -369,17 +376,23 @@ class TranslationPipeline:
         previous_tail_ar = ""
         for chunk in chunks:
             s_idx = max(0, chunk.start_paragraph - 1)
-            e_idx = min(len(en_paras), chunk.end_paragraph)
-            chunk_en = "\n\n".join(en_paras[s_idx:e_idx])
-            if not chunk_en.strip():
-                continue
+            e_idx = min(len(primary_paras), chunk.end_paragraph)
+            if en_paras:
+                chunk_en = "\n\n".join(en_paras[s_idx:e_idx])
+                chunk_jp = ""
+                if jp_paras:
+                    jp_s = min(len(jp_paras), int(s_idx * len(jp_paras) / max(len(en_paras), 1)))
+                    jp_e = min(
+                        len(jp_paras),
+                        max(jp_s + 1, int(e_idx * len(jp_paras) / max(len(en_paras), 1))),
+                    )
+                    chunk_jp = "\n\n".join(jp_paras[jp_s:jp_e])
+            else:
+                chunk_en = ""
+                chunk_jp = "\n\n".join(jp_paras[s_idx:e_idx])
 
-            chunk_jp = ""
-            if jp_paras:
-                # Best-effort proportional alignment when JP paragraph count differs
-                jp_s = min(len(jp_paras), int(s_idx * len(jp_paras) / max(len(en_paras), 1)))
-                jp_e = min(len(jp_paras), max(jp_s + 1, int(e_idx * len(jp_paras) / max(len(en_paras), 1))))
-                chunk_jp = "\n\n".join(jp_paras[jp_s:jp_e])
+            if not chunk_en.strip() and not chunk_jp.strip():
+                continue
 
             relevant_scenes = [
                 sc
@@ -426,9 +439,7 @@ class TranslationPipeline:
         if tone_override:
             config.tone = tone_override
         cdir = self.chapter_dir(chapter_id)
-        source_en = (cdir / "source_en.txt").read_text(encoding="utf-8")
-        jp_path = cdir / "source_jp.txt"
-        source_jp = jp_path.read_text(encoding="utf-8") if jp_path.exists() else ""
+        source_en, source_jp = self._load_sources(chapter_id)
         analysis = ChapterAnalysis.model_validate(
             json.loads((cdir / "analysis.json").read_text(encoding="utf-8"))
         )
@@ -442,9 +453,10 @@ class TranslationPipeline:
         lint_before.glossary_warnings = check_glossary_adherence(
             draft_text, source_en, source_jp, glossary, characters
         )
-        en_count = len(split_paragraphs(source_en))
+        primary_source = source_en if source_en.strip() else source_jp
+        src_count = len(split_paragraphs(primary_source))
         ar_count = len(split_paragraphs(draft_text))
-        lint_before.paragraph_parity_note = f"فقرات الأصل: {en_count} | فقرات المسودة: {ar_count}"
+        lint_before.paragraph_parity_note = f"فقرات الأصل: {src_count} | فقرات المسودة: {ar_count}"
 
         provider, cfg = self._resolve_provider(
             config.stages.editor,
@@ -482,7 +494,7 @@ class TranslationPipeline:
         )
         ar_after_count = len(split_paragraphs(final_text))
         lint_after.paragraph_parity_note = (
-            f"فقرات الأصل: {en_count} | فقرات النهائي: {ar_after_count}"
+            f"فقرات الأصل: {src_count} | فقرات النهائي: {ar_after_count}"
         )
 
         report = QAReport(

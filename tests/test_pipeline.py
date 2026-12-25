@@ -5,7 +5,13 @@ import zipfile
 from pathlib import Path
 
 from qalam.io.export import export_epub, export_html, export_markdown
-from qalam.models import CharacterProfile, CharacterStore, GlossaryEntry, GlossaryStore, ProjectConfig
+from qalam.models import (
+    CharacterProfile,
+    CharacterStore,
+    GlossaryEntry,
+    GlossaryStore,
+    ProjectConfig,
+)
 from qalam.pipeline.engine import TranslationPipeline
 
 

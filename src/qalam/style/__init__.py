@@ -10,7 +10,7 @@ from qalam.style.tones import TONE_PRESETS, build_style_guide
 __all__ = [
     "TONE_PRESETS",
     "build_style_guide",
-    "load_aranjiyyah_rules",
-    "lint_arabic_text",
     "check_glossary_adherence",
+    "lint_arabic_text",
+    "load_aranjiyyah_rules",
 ]

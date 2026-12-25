@@ -18,3 +18,33 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   3. EN↔JP alignment is naive proportional indexing; real chapters need smart scene/paragraph/marker (`△▼△▼△▼△`) alignment.
   4. Anti-‘Aranjiyyah linter can be expanded with more Ahmad Al-Ghamdi rules, morphological patterns, Arabic punctuation/typography checks, and a golden benchmark corpus.
   5. Missing cost/token tracker, response caching, batch multi-chapter runner, and side-by-side draft vs. final QA diff report.
+
+---
+
+## Iteration 1 — PDF Importer, JP-Only Mode & Real Arc 7 Dual-Source Setup
+- **Date:** 2026-12-25
+- **Inspiration / Source:** User-supplied Arc 7 EPUB (`[WN] Re_Zero Arc 7 - The Land of Wolves.epub`, 194 MB, Calibre-split 265 spine files) and PDF (`[WN] ReZero Arc 7 (Dark).pdf`, 58.8 MB), plus discovery that Witch Cult Translations (`witchculttranslation.com`) shut down and replaced pages with a goodbye notice while Syosetsu JP raws remain live.
+- **Weakness Targeted:**
+  1. Pipeline could not ingest PDF books (`import-pdf`).
+  2. Pipeline hard-required `source_en.txt` and failed in JP-only mode.
+  3. No `ruff` linter configured.
+  4. No real dual-source Arc 7 Chapter 1 staged for benchmarking.
+- **Changes Made:**
+  - `pyproject.toml`: added `pypdf>=5.0` and `ruff>=0.9`.
+  - `.gitignore`: added `inbox/`.
+  - `.agents/skills/continuous-improvement/SKILL.md`: created persistent autonomous R&D loop skill.
+  - `src/qalam/io/ingest.py`, `src/qalam/io/__init__.py`, `src/qalam/cli.py`: added `list_pdf_chapters`, `extract_pdf_chapter`, `_clean_pdf_pages_to_text`, and `qalam import-pdf`.
+  - `src/qalam/pipeline/engine.py`, `src/qalam/pipeline/prompts.py`: added `_load_sources()` and first-class support for **EN-only**, **JP-only**, and **Dual EN+JP** modes.
+  - `inbox/`: staged both Arc 7 EPUB and PDF (gitignored).
+  - `projects/rezero-arc7/chapters/arc7-ch01/source_en.txt`: extracted clean Arc 7 Chapter 1 – Baptism (9,914 words, 951 lines) from EPUB `index_split_004..006.html` alongside Syosetsu `source_jp.txt` (19,960 chars, 975 lines).
+  - `tests/test_pdf_and_jp_only.py`: added tests for PDF reflow/header stripping, PDF chapter detection/extraction, EPUB extraction, and end-to-end JP-only translation.
+- **Before → After Metrics:**
+  - `pytest`: 13/13 → 17/17 passed
+  - `ruff`: not installed → clean (`ruff check src tests`)
+  - Source modes: EN+JP / EN-only → EN-only, JP-only, Dual EN+JP
+  - Ingestion formats: TXT/MD/HTML/EPUB/URL → +PDF
+- **Next Hypotheses:**
+  1. Smart Calibre/WCT **EPUB chapter grouper** (the real Arc 7 EPUB splits single chapters across multiple `index_split_XXX.html` files with generic `<title>` tags — group by `"Arc 7 Chapter N"` headings + ToC links so `import-epub` works cleanly on the entire Arc 7 book in one command!).
+  2. Real **EN↔JP scene/paragraph aligner** using `△▼△▼△▼△` / `***` scene-break markers and dialogue density on `arc7-ch01` (currently 951 EN lines vs. 975 JP lines).
+  3. Expand Anti-‘Aranjiyyah rulebook using external Arabic stylistics research and run it against a golden benchmark suite of literary vs. calqued prose.
+  4. Add token/cost tracking, disk response caching, batch multi-chapter runner, and side-by-side HTML diff report (draft vs. QA-revised).
