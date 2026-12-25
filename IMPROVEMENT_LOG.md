@@ -528,3 +528,23 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - `ruff`: All checks passed | `pytest`: **`66/66 passed`** (1.42s).
   - 40-passage 4-tier Adversarial Benchmark (**62 rules**): Clean **`100.0`** (FP: `0`), Traps **`100.0`** (FP: `0`), Subtle **`68.2`** (`100%` detect), Heavy **`50.0`** (`100%` detect), **F1 `1.000`**, Margins Dirty **`50.0`** / Subtle **`31.8`**.
 - **Status:** Stopped cleanly per user request.
+
+---
+
+## Iteration 21 — Minimal `qalam-translate` Skill v0.1 + AMS-Inspired Harness & Blind "No Skill vs Skill" Experiment
+- **Date:** 2026-12-25
+- **Inspiration:** [`9jfcc/ams-localization`](https://github.com/9jfcc/ams-localization) (`SKILL.md` + indexed `ID|Arabic` harness + `check`/`--patch fixes.ndjson`/`--keep ID@hash`).
+- **Principle:** Strict rule minimalism — only 3 core rules in `SKILL.md`; prove value via blind A/B before adding rules.
+- **Changes Made:**
+  - Created `src/qalam/skill_harness.py` (`prepare_skill_workspace`, `parse_batch_files`, `apply_ndjson_patch`, `check_skill_workspace`, `finish_skill_workspace`) with minimal hard guards (`missing-id`, `extra-id`, `script-leak`, `unbalanced-quotes`, `gender-mismatch`, `glossary-miss`).
+  - Wired `qalam skill prepare|check|finish` in `src/qalam/cli.py`.
+  - Created minimal `.agents/skills/qalam-translate/SKILL.md` (`v0.1`, `< 1.5 KB`, 3 core rules).
+  - Created `tests/test_skill_harness.py` (`68/68` tests passing, ruff clean).
+  - Logged Experiment #1 in `EXPERIMENTS.md` (**No Skill vs Lean Skill v0.1**, same writer `claude-cli:opus`, blind judge `agy-cli:gemini-4-neon-high`).
+- **Experiment #1 Results (`P001–P030`, `arc7-ch01`):**
+  - **Blind Judge:** Arm B (`qalam-translate` v0.1) **`77/100`** vs Arm A (No Skill) **`54/100`** (**`+23` points**: Fidelity `+11`, Anti-‘Aranjiyyah `+30`, Elegance `+30`, Voice `+12`, Gender `-6`).
+  - **Stylometrics:** Calques/1k dropped **`24.83 → 5.30`** (`-78.7%`); Craft Score jumped **`33.5 → 58.6`** (`+25.1`).
+- **Next Single-Rule Ablations (`EXPERIMENTS.md`):**
+  1. Test feminine species/title noun agreement (`تنينة` for Patrasche).
+  2. Test concise Kansai-ben / dialect-register rendering guidance (voice without jarring regional slang).
+  3. Test adding the 3–4 blind-critic dubbed-calque bans (`حرفياً`, `بحق السماء`, `بحد ذاته`).

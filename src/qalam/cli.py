@@ -39,6 +39,11 @@ from qalam.models import (
 from qalam.pipeline.dedup import repair_chapter_text
 from qalam.pipeline.engine import DEFAULT_PROJECTS_DIR, StageName, TranslationPipeline
 from qalam.pipeline.usage import summarize_usage
+from qalam.skill_harness import (
+    check_skill_workspace,
+    finish_skill_workspace,
+    prepare_skill_workspace,
+)
 from qalam.style.auditor import audit_chapter
 from qalam.style.benchmark import (
     benchmark_project_corpus,
@@ -62,8 +67,10 @@ app = typer.Typer(
 )
 glossary_app = typer.Typer(help="Manage locked and pending glossary terms.")
 characters_app = typer.Typer(help="Manage character profiles, genders, and voice notes.")
+skill_app = typer.Typer(help="Minimal AMS-inspired ID|Arabic skill harness (prepare/check/finish).")
 app.add_typer(glossary_app, name="glossary")
 app.add_typer(characters_app, name="characters")
+app.add_typer(skill_app, name="skill")
 
 console = Console()
 
@@ -1034,3 +1041,78 @@ def characters_add(
     )
     pipe.save_characters(store)
     console.print(f"[green]Added character: {name_en} → {name_ar} ({gender})[/green]")
+
+
+@skill_app.command("prepare")
+def skill_prepare(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID."),
+    workdir: Path = typer.Option(..., "--workdir", "-w", help="Working directory for skill files."),
+    max_paragraphs: int | None = typer.Option(None, "--max-paragraphs", help="Optional slice limit."),
+    batch_size: int = typer.Option(120, "--batch-size", help="Paragraphs per batch."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Prepare compact `context.md`, indexed `input.txt`, and `meta.json`."""
+    pipe = _pipe(slug, projects_dir)
+    res = prepare_skill_workspace(
+        pipe, chapter, workdir, max_paragraphs=max_paragraphs, batch_size=batch_size
+    )
+    console.print(
+        Panel(
+            f"Workdir: {res['workdir']}\n"
+            f"Paragraphs: {res['total_paragraphs']} | Batches: {res['batches']}\n"
+            f"Filtered glossary: {res['glossary_count']} | Characters: {res['character_count']}",
+            title=f"Skill Workspace Prepared: {chapter}",
+        )
+    )
+
+
+@skill_app.command("check")
+def skill_check(
+    slug: str = typer.Argument(..., help="Project slug."),
+    workdir: Path = typer.Option(..., "--workdir", "-w", help="Working directory."),
+    patch: Path | None = typer.Option(None, "--patch", help="Optional NDJSON surgical patch file."),
+    keep: list[str] = typer.Option([], "--keep", help="Verified ID@hash tokens to whitelist."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Run minimal high-precision guards on `batch_*.txt` rows."""
+    pipe = _pipe(slug, projects_dir)
+    res = check_skill_workspace(pipe, workdir, patch_path=patch, keep_tokens=tuple(keep))
+    status_str = "[green]PASS[/green]" if res["ok"] else "[yellow]FLAGS FOUND[/yellow]"
+    console.print(
+        f"Skill Check: {status_str} — {res['total_translated']}/{res['total_expected']} IDs | "
+        f"Patched: {res['patched']} | Flags: {len(res['flags'])} | Glossary warnings: {len(res['glossary_warnings'])}"
+    )
+    for fl in res["flags"][:20]:
+        console.print(f"  [red]{fl['token']}[/red] [{fl['code']}]: {fl['detail']}")
+    for w in res["glossary_warnings"][:10]:
+        console.print(f"  [yellow]glossary: {w}[/yellow]")
+    if not res["ok"]:
+        raise typer.Exit(code=1)
+
+
+@skill_app.command("finish")
+def skill_finish(
+    slug: str = typer.Argument(..., help="Project slug."),
+    workdir: Path = typer.Option(..., "--workdir", "-w", help="Working directory."),
+    out: Path = typer.Option(..., "--out", "-o", help="Output Markdown path."),
+    patch: Path | None = typer.Option(None, "--patch", help="Optional NDJSON surgical patch file."),
+    keep: list[str] = typer.Option([], "--keep", help="Verified ID@hash tokens to whitelist."),
+    allow_flags: bool = typer.Option(False, "--allow-flags", help="Write output even with flags."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Assemble verified `P001..PNNN` paragraphs into normalized Arabic Markdown."""
+    pipe = _pipe(slug, projects_dir)
+    res = finish_skill_workspace(
+        pipe, workdir, out, patch_path=patch, keep_tokens=tuple(keep), allow_flags=allow_flags
+    )
+    if not res["written"]:
+        console.print(f"[red]Refused to write {out} — {len(res['flags'])} un-patched flag(s) remain.[/red]")
+        for fl in res["flags"][:15]:
+            console.print(f"  [red]{fl['token']}[/red] [{fl['code']}]: {fl['detail']}")
+        raise typer.Exit(code=1)
+    console.print(
+        f"[green]Skill Finish → {res['output']}[/green] "
+        f"({res['total_translated']}/{res['total_expected']} IDs, "
+        f"patched: {res['patched']}, typo fixes: {res['typography_fixes']})"
+    )
