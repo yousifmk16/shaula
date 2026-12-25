@@ -105,3 +105,25 @@ def detect_chapter_duplicates(
                 )
                 break
     return duplicates
+
+
+def repair_chapter_text(
+    text: str,
+    *,
+    lookback: int = 16,
+    threshold: float = 0.56,
+) -> tuple[str, dict[str, int]]:
+    """Deterministically remove redundant duplicate paragraphs and normalize Arabic typography."""
+    from qalam.style.typography import normalize_arabic_typography
+
+    paras = [p.strip() for p in text.replace("\r\n", "\n").split("\n\n") if p.strip()]
+    dups = detect_chapter_duplicates(paras, lookback=lookback, threshold=threshold)
+    drop_indices = {int(d["paragraph_b"]) - 1 for d in dups}
+
+    repaired_paras = [p for idx, p in enumerate(paras) if idx not in drop_indices]
+    repaired = "\n\n".join(repaired_paras).strip() + "\n" if repaired_paras else ""
+    repaired, typo_fixes = normalize_arabic_typography(repaired)
+    return repaired, {
+        "duplicates_removed": len(drop_indices),
+        "typography_fixes": typo_fixes,
+    }

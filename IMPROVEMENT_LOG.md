@@ -313,3 +313,21 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   1. Add `qalam repair <slug> --chapter <id>` to deterministically strip duplicate boundary paragraphs & apply `normalize_arabic_typography()`, raising `arc7-ch01` from **C (68)** → **A+ (98+)**.
   2. Build a **local Gradio RTL Workbench UI** (`src/qalam/ui/app.py` + `qalam ui`) reusing `TranslationPipeline`, `audit_chapter`, `generate_diff_html`, and `run_aranjiyyah_benchmark` (guided by `huggingface-gradio` skill + Linear Precision dark theme).
   3. Translate **Arc 7 Chapter 2 (`arc7-ch02`)** live using our upgraded deduped + Light10 pipeline and run `qalam audit` to prove **Grade A+ out of the box**!
+
+---
+
+## Iteration 12 — Deterministic Chapter Auto-Repair (`qalam repair`) & `arc7-ch01` Elevated to Grade A+
+- **Date:** 2026-12-25
+- **Inspiration / Source:** Wave 4 `qalam audit` findings on real `arc7-ch01/final.md` (3 boundary duplicates + 52 Japanese bar/punctuation fixes).
+- **Weakness Targeted:** Existing translated chapters with boundary duplicates or Japanese dashes required manual editing to repair.
+- **Changes Made:**
+  - `src/qalam/pipeline/dedup.py`: added `repair_chapter_text()` (drops redundant duplicate paragraphs cleanly and runs `normalize_arabic_typography()`).
+  - `src/qalam/cli.py`: added `qalam repair <slug> --chapter <id> [--dry-run]` (prints before/after audit grade and regenerates `diff_report.html`).
+  - `projects/rezero-arc7/chapters/arc7-ch01/final.md` & `diff_report.html`: repaired live with `qalam repair`.
+  - `tests/test_repair.py`: added 2 tests covering duplicate removal, typography fixes, and `--dry-run`.
+- **Before → After Metrics:**
+  - `arc7-ch01` Audit Grade: **`C (68/100)` → `A+ (98/100)`** (**3 duplicates removed, 52 typography fixes, 0 script leaks, 0 glossary warnings, AR/EN ratio 0.718**)
+  - `pytest`: 43/43 → **45/45 passed** (1.49s)
+  - `ruff`: 0 errors
+- **Next Hypotheses:**
+  1. **Iteration 13:** Run live hybrid translation of **FULL `arc7-ch02`** (8,547 EN words, 4/4 scenes) with our upgraded `<previous_context_do_not_translate>` + `deduplicate_boundary()` + Light10 pipeline and verify **Grade A/A+ out of the box**!

@@ -35,6 +35,7 @@ from qalam.models import (
     ProjectConfig,
     ToneName,
 )
+from qalam.pipeline.dedup import repair_chapter_text
 from qalam.pipeline.engine import DEFAULT_PROJECTS_DIR, StageName, TranslationPipeline
 from qalam.pipeline.usage import summarize_usage
 from qalam.style.auditor import audit_chapter
@@ -381,6 +382,55 @@ def audit(
                 f"  [red]  dup P{dup['paragraph_a']}≈P{dup['paragraph_b']} ({dup['similarity']}): "
                 f"{dup['preview_b']}[/red]"
             )
+
+
+@app.command()
+def repair(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID to repair."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Preview changes without overwriting."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Auto-repair duplicate boundary paragraphs and Arabic typography in final.md."""
+    pipe = _pipe(slug, projects_dir)
+    cdir = pipe.chapter_dir(chapter)
+    final_path = cdir / "final.md"
+    if not final_path.exists():
+        console.print(f"[red]Missing final.md for {chapter!r} at {final_path}[/red]")
+        raise typer.Exit(code=1)
+
+    before_rep = audit_chapter(pipe, chapter)
+    original = final_path.read_text(encoding="utf-8")
+    repaired, stats = repair_chapter_text(original)
+
+    if not dry_run:
+        final_path.write_text(repaired, encoding="utf-8")
+        if (cdir / "draft.md").exists():
+            generate_diff_html(pipe, chapter)
+        after_rep = audit_chapter(pipe, chapter)
+    else:
+        from qalam.style.auditor import audit_translation_text
+
+        after_rep = audit_translation_text(
+            chapter_id=chapter,
+            ar_text=repaired,
+            source_en=(cdir / "source_en.txt").read_text(encoding="utf-8") if (cdir / "source_en.txt").exists() else "",
+            source_jp=(cdir / "source_jp.txt").read_text(encoding="utf-8") if (cdir / "source_jp.txt").exists() else "",
+            glossary=pipe.load_glossary(),
+            characters=pipe.load_characters(),
+        )
+
+    tag = " (dry-run)" if dry_run else ""
+    console.print(
+        Panel(
+            f"Duplicates removed: [bold]{stats['duplicates_removed']}[/bold]\n"
+            f"Typography fixes:   [bold]{stats['typography_fixes']}[/bold]\n"
+            f"Audit grade: [yellow]{before_rep.grade} ({before_rep.score})[/yellow] → "
+            f"[bold green]{after_rep.grade} ({after_rep.score})[/bold green]\n"
+            f"AR/EN ratio: {after_rep.ar_en_ratio} | Words: {after_rep.ar_words}",
+            title=f"Repair Report: {chapter}{tag}",
+        )
+    )
 
 
 @app.command()
