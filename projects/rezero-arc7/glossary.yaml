@@ -227,3 +227,16 @@ entries:
   category: general
   notes: تعبير مجازي فولاكي شائع يقيس به القوي والضعيف نسبة لأرض الذئاب.
   status: approved
+- en: Snare trap
+  jp: 蔦の輪っかの罠
+  ar: مصيدة العروة الخانقة
+  category: item
+  notes: الفخ المصنوع من حبال اللبلاب الذي يطبق على الكاحل ويعلق الضحية في الهواء.
+  status: approved
+- en: Teketeke
+  jp: テケテケ
+  ar: شبح التيكي تيكي الزاحف
+  category: general
+  notes: أسطورة مدنية يابانية لكائن يزحف على أطرافه العلوية بسرعة خاطفة، استخدمه سوبارو
+    كتشبيه مجازي لحركة ريم المقعدة بساقيها.
+  status: approved

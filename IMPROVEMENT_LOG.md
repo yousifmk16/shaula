@@ -374,3 +374,27 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - `arc7-ch02` audit: **Grade B (84/100) → Grade A+ (99/100)** (`0` glossary warnings, `0` duplicates, `0` script leaks).
   - `ruff`: All checks passed | `pytest`: **`48/48 passed`** (1.05s) | `qalam benchmark`: `clean_avg = 100.0/100`, `dirty_avg = 51.6/100`, margin `48.4`.
 - **Next Step:** Iteration 15 — Translate `arc7-ch03` ("VS Rem") live, refresh 3-chapter exports & HF dataset, and sync dual-source Arc 7 chapters 4–5.
+
+---
+
+## Iteration 15 — Perfect 100/100 Live Translation of `arc7-ch03` ("VS Rem"), 3-Chapter Exports & Ch 4–5 Dual-Source Sync
+- **Date:** 2026-12-25
+- **Weakness Targeted:** Validate the full Iteration 14 pipeline end-to-end on a fresh 6,305-word dual-source chapter (`arc7-ch03`) and stage dual-source Arc 7 Chapters 4–5 for continuous scaling.
+- **Changes Made:**
+  - Translated **FULL `arc7-ch03`** (`VS Rem` — 6,305 EN words / 11,562 JP chars, 3/3 scenes) across 4 auto-split chunks (`draft_01..04.md` + `qa_01..04.json`) using `gemini:gemini-3.8-flash` + `claude-cli:sonnet`.
+  - Generated `projects/rezero-arc7/chapters/arc7-ch03/diff_report.html`.
+  - Refreshed 3-chapter exports: `exports/rezero-arc7.epub`, `exports/rezero-arc7.html`, and HF dataset (`exports/datasets/rezero-arc7/{sft_parallel,dpo_preferences}.jsonl`).
+  - Imported and scene-aligned dual-source **`arc7-ch04`** and **`arc7-ch05`** from the Arc 7 EPUB + Syosetsu `n2267be` episodes `501–502`.
+- **Before → After Metrics:**
+  - `arc7-ch03` audit: **Grade A+ (`100/100`)** out of the box — **4,260 AR words**, **`274 AR / 273 SRC` paragraphs** (ratio `0.676`), **`0` Anti-‘Aranjiyyah findings**, **`0` JP leaks**, **`0` Latin leaks**, **`0` duplicates**, **`0` glossary warnings**!
+  - All 3 live chapters now **Grade A+**: Ch1 **`98/100`** (7,084 AR), Ch2 **`99/100`** (5,538 AR), Ch3 **`100/100`** (4,260 AR) — **`16,882` Arabic words** total!
+  - HF Dataset: **3 SFT chapters + `954` DPO preference pairs** (up from 766).
+  - Dual-source staged Chapters 4–5:
+    - `arc7-ch04` (*A Brave Choice* ↔ `勇気ある選択`): 6,384 EN words / 11,815 JP chars, `scene-exact-weight`, **3/3 scenes**, 275↔289 paras, `warnings=[]`.
+    - `arc7-ch05` (*Being a Man is Tough* ↔ `男はつらいよ`): 7,110 EN words / 13,290 JP chars, `scene-exact-weight`, **5/5 scenes**, 329↔331 paras, `warnings=[]`.
+  - Cumulative usage ledger: 42 calls, 93,383 in / 393,318 out tokens, `$5.9041` list-cost equivalent.
+  - Claude 5-hour quota: **`17.0%` used / 95% ceiling** (~271 min left; 7-day: `52.0%`).
+- **Next Hypotheses (Wave 7):**
+  1. Build a **local Gradio RTL Workbench UI** (`src/qalam/ui/app.py` + `qalam ui`) styled strictly with **Linear Precision (`unslop`)** tokens (`#08090a`, `#0f1011`, `#f7f8f8`, `#5e6ad2`, `tabular-nums`, no neon/gradients).
+  2. Add an **Arabic Dialogue Voice & Pronoun Consistency Auditor** (speaker-gender/register checks across chapters).
+  3. Batch-translate **`arc7-ch04`** and **`arc7-ch05`** while Claude 5-hour quota remains well under 95% (~5 chapters, ~27k+ AR words, 1,500+ DPO pairs!).
