@@ -215,3 +215,15 @@ characters:
   honorifics_notes: ''
   address_map: {}
   status: approved
+- name_en: Masked Man
+  name_jp: 覆面男
+  name_ar: الرجل الملثم
+  gender: ذكر
+  role: شخصية غامضة ذات هيئة نبيلة وسيف دقيق يلتقي بها سوبارو في المخيم (هو فينسنت
+    فولاكيا متخفياً)
+  relationships: ''
+  voice_notes: نبرة متعالية، آمرة، ثاقبة البصيرة، يزن كلماته بدقة ملوكية ويسخر ببرود
+    من حماقة الآخرين.
+  honorifics_notes: ''
+  address_map: {}
+  status: approved

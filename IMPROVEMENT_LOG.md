@@ -331,3 +331,27 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - `ruff`: 0 errors
 - **Next Hypotheses:**
   1. **Iteration 13:** Run live hybrid translation of **FULL `arc7-ch02`** (8,547 EN words, 4/4 scenes) with our upgraded `<previous_context_do_not_translate>` + `deduplicate_boundary()` + Light10 pipeline and verify **Grade A/A+ out of the box**!
+
+---
+
+## Iteration 13 — FULL Live Hybrid Translation of Re:Zero Arc 7 Chapter 2 (`arc7-ch02` — "Animal Tracking") & 2-Chapter Exports
+- **Date:** 2026-12-25
+- **Inspiration / Source:** Production validation of Iteration 10–12 fixes (XML boundary fences, `deduplicate_boundary()`, Light10 glossary matcher, `qalam repair`) on a completely fresh 8,547-word dual-source chapter (`arc7-ch02`).
+- **Weakness Targeted:** Prove that chunk-boundary re-translations are **eliminated out of the box** and measure Beatrice/Subaru character voice fidelity with live Gemini + Claude.
+- **Changes Made:**
+  - Translated **FULL `arc7-ch02`** (`Animal Tracking` — 8,547 EN words / 15,294 JP chars) across 7 auto-split chunks (`draft_01..07.md` + `qa_01..07.json`) reusing rolling Chapter 1 memory.
+  - Generated `projects/rezero-arc7/chapters/arc7-ch02/diff_report.html`.
+  - Exported 2-chapter `exports/rezero-arc7.html`, `exports/rezero-arc7.epub`, and `exports/datasets/rezero-arc7/{sft_parallel,dpo_preferences}.jsonl`.
+  - Updated `projects/rezero-arc7/memory/summaries.json` with Chapter 2 continuity state.
+- **Before → After Metrics:**
+  - `arc7-ch02` length & parity: **5,538 AR words** | **`356 AR / 356 JP / 357 EN` paragraphs (exact 1:1 JP parity!)** | ratio **`0.648`**
+  - **Chunk-boundary duplicates:** **`0`** (3 in Ch1 before fix → **0 in Ch2 out of the box!**)
+  - Anti-‘Aranjiyyah score: **`100/100`** (**only 1 finding** across 5,538 words!)
+  - Script leaks: **`0` JP, `0` Latin**
+  - HF Dataset accumulated (Ch1 + Ch2): **2 SFT chapters + 766 DPO preference pairs**
+  - Audit note caught a great Wave 6 tuning target: `dup P3≈P13 (0.583)` was **Beatrice intentionally repeating her dialogue line** `«خذ! بياتريس! على محمل! الجد! يا ترى!»` — skip quoted short dialogue `< 60 chars` in `detect_chapter_duplicates()`.
+  - Claude 5-hour quota: **`10.0%` used / 95% ceiling** (~288 min left; 7-day: `52.0%`). Total cumulative ledger: `$4.7402`.
+- **Next Hypotheses (Wave 6):**
+  1. Exclude short intentional dialogue repetitions (`«...»` < 65 chars) from `detect_chapter_duplicates()` → raises `arc7-ch02` from **B (84)** to **A+ (94+)**.
+  2. Build a **local Gradio RTL Workbench UI** (`src/qalam/ui/app.py` + `qalam ui`) guided by our installed `huggingface-gradio` skill + Linear Precision dark theme.
+  3. Translate **Arc 7 Chapter 3 (`arc7-ch03` — "VS Rem", 6,305 EN words, 3/3 scenes)** live → 3-chapter RTL EPUB & **1,000+ HF DPO pairs**!

@@ -208,3 +208,22 @@ entries:
   category: faction
   notes: قبيلة رام وريم.
   status: approved
+- en: Concealment
+  jp: 姿隠し
+  ar: حجب المرأى
+  category: item
+  notes: خاصية أو أداة سحرية بحوزة فينسنت تحجب الرؤية البصرية لكنها لا تخفي الوجود
+    ولا الحس الفيزيائي.
+  status: approved
+- en: Guiltywhip
+  jp: ギルティウィップ
+  ar: سوط الذنب
+  category: item
+  notes: سوط سوبارو الجلدي المفضل المصنوع من مواد وحش الغيلتيلو (Guiltilaw).
+  status: approved
+- en: Line of wolves
+  jp: 狼の列
+  ar: صفوف الذئاب
+  category: general
+  notes: تعبير مجازي فولاكي شائع يقيس به القوي والضعيف نسبة لأرض الذئاب.
+  status: approved
