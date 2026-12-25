@@ -13,13 +13,13 @@ custom_instructions: >-
   التزم بإيقاع السرد الروائي العربي الأصيل وتجنّب العرنجية في السرد والحوار على حد سواء.
 chunk_word_target: 1500
 stages:
-  # Default hybrid setup using your subscriptions:
-  #   Analyzer: gemini-cli (after running `gemini` to sign in) or gemini (GEMINI_API_KEY in .env)
-  #   Writer / Editor: claude-cli (already logged in via Claude Pro)
-  # You can switch any stage to: gemini, gemini-cli, anthropic, claude-cli, openrouter, openai, ollama, or mock
+  # Hybrid setup using your subscriptions:
+  #   Analyzer (Pass 1) & Critic (Pass 4): agy-cli:gemini-4-neon (after `agy login`)
+  #   Writer (Pass 2) & Editor (Pass 3): claude-cli:sonnet (already logged in via Claude Pro)
+  # You can switch any stage to: agy-cli, gemini, gemini-cli, anthropic, claude-cli, openrouter, openai, ollama, or mock
   analyzer:
-    provider: gemini
-    model: gemini-3.8-flash
+    provider: agy-cli
+    model: gemini-4-neon
     temperature: 0.1
     max_tokens: 8192
   writer:

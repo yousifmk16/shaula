@@ -60,8 +60,8 @@ class StageModelConfig(BaseModel):
 class StagesConfig(BaseModel):
     analyzer: StageModelConfig = Field(
         default_factory=lambda: StageModelConfig(
-            provider="gemini",
-            model="gemini-3.8-flash",
+            provider="agy-cli",
+            model="gemini-4-neon",
             temperature=0.1,
             max_tokens=8192,
         )
