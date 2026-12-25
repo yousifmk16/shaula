@@ -69,9 +69,84 @@ def load_text_source(source: str, *, timeout: float = 30.0) -> str:
     return text.replace("\r\n", "\n").strip() + "\n"
 
 
-def list_epub_chapters(epub_path: Path) -> list[dict[str, str | int]]:
-    """Return ordered spine items (index, href, title) from an EPUB archive."""
-    items: list[dict[str, str | int]] = []
+_EPUB_CHAPTER_HEADING_RE = re.compile(
+    r"^(?:Arc\s+\d+\s*[,\-–—:]?\s*)?"
+    r"(?:Chapter\s+\d+|Prologue|Epilogue|Interlude(?:\s+\d+)?|Side\s+Story|EX\s+\d+)"
+    r"(?:\s*[–—:\-]\s*.+)?$"
+    r"|^第[一二三四五六七八九十百\d]+章",
+    re.IGNORECASE,
+)
+
+_WN_BOILERPLATE_RE = re.compile(
+    r"^(?:"
+    r"Light Novel Adaptation found in\b|"
+    r"Original Web Novel Chapter\b|"
+    r"Original Translation by\b|"
+    r"Translated by\b|"
+    r"Edited by\b|"
+    r"Proofread by\b|"
+    r"Illustration from Volume\b|"
+    r"Coloring by\b|"
+    r"Table of Contents for Arc\b|"
+    r"Web Novel Volume\s+\d+\s*$|"
+    r"\[WN\]\s*Re:\s*Zero Arc\s+\d+\s*$"
+    r")",
+    re.IGNORECASE,
+)
+
+
+def _strip_wn_boilerplate(text: str) -> str:
+    """Remove WCT/Calibre metadata lines and chapter headers duplicated before body prose."""
+    cleaned: list[str] = []
+    for para in text.replace("\r\n", "\n").split("\n\n"):
+        s = para.strip()
+        if not s:
+            continue
+        if _WN_BOILERPLATE_RE.match(s):
+            continue
+        # Drop standalone chapter title line if it's purely the header before body prose
+        if not cleaned and _EPUB_CHAPTER_HEADING_RE.match(s) and len(s) <= 120:
+            continue
+        cleaned.append(s)
+    return "\n\n".join(cleaned).strip() + "\n" if cleaned else ""
+
+
+def _detect_spine_chapter_heading(raw_html: str) -> str | None:
+    """Return a clean chapter heading if the spine item opens a new logical chapter."""
+    soup = BeautifulSoup(raw_html, "html.parser")
+    for tag in soup.select("script, style, nav"):
+        tag.decompose()
+    container = soup.body or soup
+    # Skip Table of Contents pages so links don't falsely trigger chapter grouping
+    opening = container.get_text(" ", strip=True)[:250]
+    if re.search(r"\btable of contents\b", opening, re.IGNORECASE):
+        return None
+    checked = 0
+    for elem in container.find_all(["h1", "h2", "h3", "p"]):
+        text = re.sub(r"\s+", " ", elem.get_text(" ", strip=True)).strip()
+        if not text:
+            continue
+        checked += 1
+        if 3 <= len(text) <= 120 and _EPUB_CHAPTER_HEADING_RE.match(text):
+            return text
+        if checked >= 4:
+            break
+    return None
+
+
+def list_epub_chapters(
+    epub_path: Path,
+    *,
+    group_chapters: bool = True,
+) -> list[dict[str, str | int | list[str]]]:
+    """Return ordered chapters from an EPUB archive.
+
+    When ``group_chapters=True`` (default), Calibre-split EPUBs whose chapters
+    span multiple XHTML files (e.g., split at illustrations) are grouped into
+    one logical chapter each. Clean 1-file-per-chapter EPUBs fall back
+    automatically to 1-to-1 spine entries.
+    """
+    raw_items: list[dict[str, str | int | None]] = []
     with zipfile.ZipFile(epub_path, "r") as zf:
         container_xml = zf.read("META-INF/container.xml")
         c_root = ET.fromstring(container_xml)
@@ -94,27 +169,94 @@ def list_epub_chapters(epub_path: Path) -> list[dict[str, str | int]]:
                 continue
             full_href = f"{opf_dir}{href}"
             title = Path(href).stem
+            detected: str | None = None
             try:
                 raw_html = zf.read(full_href).decode("utf-8", errors="replace")
-                soup = BeautifulSoup(raw_html, "html.parser")
-                heading = soup.find("h1") or soup.find("h2") or soup.find("title")
-                if heading and heading.get_text(strip=True):
-                    title = heading.get_text(" ", strip=True)
+                detected = _detect_spine_chapter_heading(raw_html)
+                if detected:
+                    title = detected
+                else:
+                    soup = BeautifulSoup(raw_html, "html.parser")
+                    heading = soup.find("h1") or soup.find("h2") or soup.find("title")
+                    if heading and heading.get_text(strip=True):
+                        title = heading.get_text(" ", strip=True)
             except KeyError:
                 pass
-            items.append({"index": idx, "href": full_href, "title": title})
-    return items
+            raw_items.append(
+                {
+                    "index": idx,
+                    "href": full_href,
+                    "title": title,
+                    "detected": detected,
+                }
+            )
+
+    if not group_chapters:
+        return [
+            {
+                "index": int(item["index"] or 0),
+                "href": str(item["href"]),
+                "hrefs": [str(item["href"])],
+                "title": str(item["title"]),
+            }
+            for item in raw_items
+        ]
+
+    # Group contiguous spine files when at least 2 chapter headings are detected
+    # and grouping actually merges split files (or filters front-matter like cover/ToC).
+    heading_positions = [i for i, item in enumerate(raw_items) if item["detected"]]
+    if len(heading_positions) >= 2:
+        grouped: list[dict[str, str | int | list[str]]] = []
+        for ch_idx, pos in enumerate(heading_positions, start=1):
+            next_pos = heading_positions[ch_idx] if ch_idx < len(heading_positions) else len(raw_items)
+            hrefs = [str(raw_items[j]["href"]) for j in range(pos, next_pos)]
+            label = hrefs[0] if len(hrefs) == 1 else f"{hrefs[0]} (+{len(hrefs) - 1})"
+            grouped.append(
+                {
+                    "index": ch_idx,
+                    "href": label,
+                    "hrefs": hrefs,
+                    "title": str(raw_items[pos]["detected"]),
+                }
+            )
+        return grouped
+
+    return [
+        {
+            "index": int(item["index"] or 0),
+            "href": str(item["href"]),
+            "hrefs": [str(item["href"])],
+            "title": str(item["title"]),
+        }
+        for item in raw_items
+    ]
 
 
-def extract_epub_chapter(epub_path: Path, chapter_index: int) -> tuple[str, str]:
-    """Extract (title, clean_text) for a 1-based spine index from an EPUB."""
-    spine = list_epub_chapters(epub_path)
-    match = next((item for item in spine if item["index"] == chapter_index), None)
+def extract_epub_chapter(
+    epub_path: Path,
+    chapter_index: int,
+    *,
+    group_chapters: bool = True,
+    strip_boilerplate: bool = True,
+) -> tuple[str, str]:
+    """Extract (title, clean_text) for a 1-based chapter index from an EPUB."""
+    chapters = list_epub_chapters(epub_path, group_chapters=group_chapters)
+    match = next((item for item in chapters if item["index"] == chapter_index), None)
     if match is None:
-        raise IndexError(f"EPUB chapter index {chapter_index} out of range (1..{len(spine)})")
+        raise IndexError(f"EPUB chapter index {chapter_index} out of range (1..{len(chapters)})")
+    hrefs_raw = match.get("hrefs")
+    hrefs = [str(h) for h in hrefs_raw] if isinstance(hrefs_raw, list) else [str(match["href"])]
+    parts: list[str] = []
     with zipfile.ZipFile(epub_path, "r") as zf:
-        raw_html = zf.read(str(match["href"])).decode("utf-8", errors="replace")
-    return str(match["title"]), _clean_html_to_text(raw_html)
+        for href in hrefs:
+            raw_html = zf.read(href).decode("utf-8", errors="replace")
+            cleaned = _clean_html_to_text(raw_html).strip()
+            if strip_boilerplate:
+                cleaned = _strip_wn_boilerplate(cleaned).strip()
+            if cleaned:
+                parts.append(cleaned)
+    full_text = "\n\n".join(parts).strip() + "\n"
+    return str(match["title"]), full_text
 
 
 _PDF_HEADING_RE = re.compile(

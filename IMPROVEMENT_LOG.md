@@ -95,3 +95,28 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   1. Build smart Calibre/WCT EPUB chapter grouper for the 265-file Arc 7 EPUB.
   2. Build EN↔JP scene-break (`△▼△▼△▼△`) paragraph aligner for `arc7-ch01`.
   3. Expand Anti-‘Aranjiyyah rulebook using external Arabic stylistics research and golden benchmark corpus.
+
+---
+
+## Iteration 4 — Smart Calibre/WCT EPUB Chapter Grouper & EN↔JP Scene-Break Aligner
+- **Date:** 2026-12-25
+- **Inspiration / Source:** GalTransl / LinguaGacha / Glossarion structural alignment & Calibre-split web novel EPUB handling; real diagnostics on `inbox/[WN] Re_Zero Arc 7 - The Land of Wolves.epub` (265 split XHTML files) and Syosetsu `arc7-ch01` (`source_jp.txt`).
+- **Weakness Targeted:**
+  1. `list_epub_chapters()` returned 265 generic `[WN] Re: Zero Arc 7` split files instead of logical chapters, and included WCT/Calibre metadata/illustration boilerplate in extracted text.
+  2. `draft_chapter()` used naive proportional paragraph indexing instead of scene-break + cumulative character-weight alignment between EN and JP.
+- **Changes Made:**
+  - `src/qalam/io/ingest.py`: added `_strip_wn_boilerplate`, `_detect_spine_chapter_heading` (skipping ToC pages), smart grouping in `list_epub_chapters(group_chapters=True)`, and multi-file extraction in `extract_epub_chapter`.
+  - `src/qalam/pipeline/align.py`: new module with `is_scene_break`, `split_into_scenes`, `analyze_alignment`, and `align_jp_for_en_range` (exact 1-to-1 scene alignment + cumulative char-weight mapping + mismatch fallback).
+  - `src/qalam/pipeline/engine.py`: wired `align_jp_for_en_range` into `draft_chapter()`.
+  - `src/qalam/cli.py`: added `--raw-spine` flag and grouped-file display to `qalam import-epub`.
+  - `projects/rezero-arc7/chapters/arc7-ch01/source_en.txt`: re-extracted cleanly (9,865 words, boilerplate stripped).
+  - `tests/test_align_and_epub_grouper.py`: added unit tests for Calibre grouping, boilerplate stripping, scene breaks, exact alignment, and fallback.
+- **Before → After Metrics:**
+  - Real Arc 7 EPUB listing: 265 raw split files → **110 clean logical Arc 7 chapters**
+  - Real `arc7-ch01` EN↔JP alignment: naive proportional index → **`scene-exact-weight` (4/4 scenes matched, 0 warnings; EN 472 paras ↔ JP 488 paras)**
+  - `pytest`: 20/20 → **23/23 passed**
+  - `ruff`: 0 errors
+- **Next Hypotheses:**
+  1. Expand Anti-‘Aranjiyyah engine v2 (40+ rules, Arabic typography normalizer, golden 20-passage benchmark suite).
+  2. Add TEaR/MQM-inspired structured QA critique rubric & side-by-side HTML draft-vs-final diff report.
+  3. Add disk LLM response cache + cost/token ledger + batch multi-chapter runner.

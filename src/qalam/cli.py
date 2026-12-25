@@ -225,15 +225,19 @@ def import_epub(
     list_only: bool = typer.Option(False, "--list", help="List chapters in the EPUB and exit."),
     chapters: str = typer.Option("", "--chapters", help="1-based chapter range (e.g., 1-5,7)."),
     prefix: str = typer.Option("ch", "--prefix", help="Chapter ID prefix."),
+    raw_spine: bool = typer.Option(
+        False, "--raw-spine", help="List/extract raw spine files instead of grouping split chapters."
+    ),
     projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """List or extract chapters from a local EPUB file."""
+    group = not raw_spine
     if list_only or not chapters:
-        items = list_epub_chapters(epub_path)
+        items = list_epub_chapters(epub_path, group_chapters=group)
         table = Table(title=f"EPUB Chapters: {epub_path.name}")
         table.add_column("#", justify="right")
         table.add_column("Title")
-        table.add_column("Path")
+        table.add_column("Path / Files")
         for item in items:
             table.add_row(str(item["index"]), str(item["title"]), str(item["href"]))
         console.print(table)
@@ -241,13 +245,15 @@ def import_epub(
 
     pipe = _pipe(slug, projects_dir)
     for idx in _parse_range(chapters):
-        title, text = extract_epub_chapter(epub_path, idx)
-        cid = f"{prefix}-{idx:03d}"
+        title, text = extract_epub_chapter(epub_path, idx, group_chapters=group)
+        cid = f"{prefix}{idx:02d}"
         cdir = pipe.chapter_dir(cid)
         cdir.mkdir(parents=True, exist_ok=True)
         fname = "source_en.txt" if lang == "en" else "source_jp.txt"
         (cdir / fname).write_text(text, encoding="utf-8")
-        console.print(f"[green]Extracted {cid} ({title}) → {cdir / fname}[/green]")
+        console.print(
+            f"[green]Extracted {cid} ({title}, {len(text.split())} words) → {cdir / fname}[/green]"
+        )
 
 
 @app.command("import-pdf")

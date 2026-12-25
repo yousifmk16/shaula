@@ -27,6 +27,7 @@ from qalam.models import (
     StageModelConfig,
     ToneName,
 )
+from qalam.pipeline.align import align_jp_for_en_range
 from qalam.pipeline.prompts import (
     build_analyzer_messages,
     build_editor_messages,
@@ -381,12 +382,8 @@ class TranslationPipeline:
                 chunk_en = "\n\n".join(en_paras[s_idx:e_idx])
                 chunk_jp = ""
                 if jp_paras:
-                    jp_s = min(len(jp_paras), int(s_idx * len(jp_paras) / max(len(en_paras), 1)))
-                    jp_e = min(
-                        len(jp_paras),
-                        max(jp_s + 1, int(e_idx * len(jp_paras) / max(len(en_paras), 1))),
-                    )
-                    chunk_jp = "\n\n".join(jp_paras[jp_s:jp_e])
+                    aligned_jp = align_jp_for_en_range(en_paras, jp_paras, s_idx, e_idx)
+                    chunk_jp = "\n\n".join(aligned_jp)
             else:
                 chunk_en = ""
                 chunk_jp = "\n\n".join(jp_paras[s_idx:e_idx])
