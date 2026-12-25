@@ -178,3 +178,33 @@ entries:
   notes: البعد الروحي المتسامي الذي واجه فيه سوبارو رئيسة أساقفة النهم لويس أرنيب
     في القوس السادس.
   status: approved
+- en: Gluttony
+  jp: 暴食
+  ar: النهم
+  category: title
+  notes: إحدى الخطايا السبع ولقب رؤساء أساقفة النهم.
+  status: approved
+- en: Royal Selection
+  jp: 王選
+  ar: الاختيار الملكي
+  category: faction
+  notes: التنافس على عرش مملكة لوغونيكا.
+  status: approved
+- en: Picoutatte
+  jp: ピックタット
+  ar: بيكوتات
+  category: location
+  notes: مدينة في مملكة لوغونيكا.
+  status: approved
+- en: Crimson Scorpion
+  jp: 小紅蠍
+  ar: العقرب القرمزي الصغير
+  category: magic
+  notes: لقب شاولا في برج مراقبة الثريا.
+  status: approved
+- en: Oni
+  jp: 鬼
+  ar: الأوني
+  category: faction
+  notes: قبيلة رام وريم.
+  status: approved

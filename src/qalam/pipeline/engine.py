@@ -31,6 +31,7 @@ from qalam.models import (
 )
 from qalam.pipeline.align import align_jp_for_en_range
 from qalam.pipeline.context_filter import filter_context_for_chunk
+from qalam.pipeline.dedup import deduplicate_boundary
 from qalam.pipeline.prompts import (
     build_analyzer_messages,
     build_editor_messages,
@@ -567,6 +568,11 @@ class TranslationPipeline:
                 max_tokens=cfg.max_tokens,
             )
             piece = resp.content.strip()
+            piece_paras = split_paragraphs(piece)
+            if draft_parts:
+                prev_paras = split_paragraphs(draft_parts[-1])
+                deduped_paras, _removed = deduplicate_boundary(prev_paras, piece_paras)
+                piece = "\n\n".join(deduped_paras).strip()
             ckpt.write_text(piece + "\n", encoding="utf-8")
             draft_parts.append(piece)
             tail_paras = split_paragraphs(piece)
@@ -691,7 +697,13 @@ class TranslationPipeline:
                     )
 
                 c_draft_fallback = draft_ckpt.read_text(encoding="utf-8").strip()
-                revised_parts.append(str(raw_chunk_json.get("revised_text") or c_draft_fallback).strip())
+                c_revised = str(raw_chunk_json.get("revised_text") or c_draft_fallback).strip()
+                if revised_parts:
+                    prev_p = split_paragraphs(revised_parts[-1])
+                    next_p = split_paragraphs(c_revised)
+                    cleaned_p, _rem = deduplicate_boundary(prev_p, next_p)
+                    c_revised = "\n\n".join(cleaned_p).strip()
+                revised_parts.append(c_revised)
                 for item in raw_chunk_json.get("edits_made") or []:
                     if isinstance(item, dict):
                         edits.append(QAEditSummary.model_validate(item))

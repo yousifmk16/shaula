@@ -12,6 +12,8 @@ _LATIN_COMMA_RE = re.compile(rf"({_AR_CHAR}),")
 _LATIN_QMARK_RE = re.compile(rf"({_AR_CHAR})\?")
 _LATIN_SEMI_RE = re.compile(rf"({_AR_CHAR});")
 _AR_QUOTES_RE = re.compile(r'(?:"|“|”)([^"\n“”]*?[\u0621-\u064A][^"\n“”]*?)(?:"|“|”)')
+_JP_BAR_RE = re.compile(r"―+")
+_MIXED_EXCL_Q_RE = re.compile(r"!\?|؟!|!؟")
 _MULTI_SPACE_RE = re.compile(r" {2,}")
 _SPACE_BEFORE_PUNCT_RE = re.compile(r" +([،؛؟!.])")
 
@@ -26,6 +28,10 @@ def _normalize_segment(seg: str) -> tuple[str, int]:
     seg, n = _LATIN_SEMI_RE.subn(r"\1؛", seg)
     fixes += n
     seg, n = _AR_QUOTES_RE.subn(r"«\1»", seg)
+    fixes += n
+    seg, n = _JP_BAR_RE.subn("—", seg)
+    fixes += n
+    seg, n = _MIXED_EXCL_Q_RE.subn("؟!", seg)
     fixes += n
     seg, n = _SPACE_BEFORE_PUNCT_RE.subn(r"\1", seg)
     fixes += n

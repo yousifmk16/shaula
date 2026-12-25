@@ -262,3 +262,30 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   1. Translate **Arc 7 Chapters 2–5** in one command using `qalam batch rezero-arc7 --chapters arc7-ch02,arc7-ch03,arc7-ch04,arc7-ch05` (only ~13% of Claude's 5h quota per full ~10k-word chapter!).
   2. Build a **local Gradio RTL Workbench UI** (using the newly installed `huggingface-gradio` skill) reusing `TranslationPipeline`, `diff_report.py`, and `benchmark.py`.
   3. Fine-tune a small local Arabic Anti-‘Aranjiyyah refiner using the exported `dpo_preferences.jsonl` + installed `trl-training` skill once 5–10 chapters (~2,500+ DPO pairs) are accumulated!
+
+---
+
+## Iteration 10 — Chunk-Boundary Deduplication, Light10 Arabic Glossary Matcher & Dash Typography Fixes
+- **Date:** 2026-12-25
+- **Inspiration / Source:** Deep manual audit of real 7,128-word `arc7-ch01/final.md` (caught re-translated chunk-boundary paragraphs lines 487–520, false glossary warning on inflected `Sanpakugan`, `أولاً وقبل كل شيء`, and Japanese horizontal bars `――` / `―`), plus Arabic Light10 light-stemming research.
+- **Weakness Targeted:**
+  1. `previous_tail_ar` had no XML boundary fence, causing Claude to re-translate the last 3 paragraphs of Chunk 4 at the start of Chunk 5.
+  2. `check_glossary_adherence()` failed on Arabic dual/genitive/feminine inflections (`العينان ثلاثيتا البياض` vs `بعينين ثلاثيتي البياض`).
+  3. Japanese `――` / `―` and mixed `!؟` leaked into Arabic dialogue.
+  4. `continuous-improvement/SKILL.md` lacked an explicit multi-wave continuation rule.
+- **Changes Made:**
+  - `.agents/skills/continuous-improvement/SKILL.md`: added Rule #7 (continuous multi-wave loop).
+  - `src/qalam/pipeline/dedup.py`: new `deduplicate_boundary()` and `detect_chapter_duplicates()` with Arabic stem-Jaccard guard against short prefix collisions.
+  - `src/qalam/pipeline/prompts.py`, `src/qalam/pipeline/engine.py`: hardened `<previous_context_do_not_translate>` / `<source_chunk>` XML fences and wired `deduplicate_boundary()` into both `draft_chapter()` and `qa_chapter()`.
+  - `src/qalam/style/arabic_morph.py`, `src/qalam/style/linter.py`: new pure-Python Light10 stemmer + `phrase_matches_morphologically()` wired into `check_glossary_adherence()`.
+  - `src/qalam/style/typography.py`: normalized `――`/`―` → `—` and `!?` → `؟!`.
+  - `src/qalam/style/aranjiyyah.yaml`: added `lex_awwalan_wa_qabl` (**45 rules**).
+  - `projects/rezero-arc7/glossary.yaml`: added `Gluttony`, `Royal Selection`, `Picoutatte`, `Crimson Scorpion`, `Oni`.
+  - `tests/test_morph_and_dedup.py`: added 4 new tests covering Light10 matching, dedup/overlap detection, dash normalization, and `lex_awwalan_wa_qabl`.
+- **Before → After Metrics:**
+  - Anti-‘Aranjiyyah rules: 44 → **45** (clean avg **100.0/100**, 0 false positives)
+  - `pytest`: 36/36 → **40/40 passed** (1.15s)
+  - `ruff`: 0 errors
+- **Next Hypotheses:**
+  1. Build `qalam audit` (foreign-script leak, duplicate detector, length ratio, morphological glossary, health grade `A+`–`F`).
+  2. Build `qalam import-syosetsu` to fetch matching JP raws cleanly, sync **Arc 7 Chapters 2–3**, and verify EN↔JP alignment!

@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 
 from qalam.models import CharacterStore, GlossaryStore, LintFinding, LintReport
+from qalam.style.arabic_morph import phrase_matches_morphologically
 
 RULES_PATH = Path(__file__).parent / "aranjiyyah.yaml"
 _ARABIC_WORD_RE = re.compile(r"[\u0621-\u064A]+")
@@ -164,12 +165,10 @@ def check_glossary_adherence(
         if entry.jp and jp_buf and entry.jp in jp_buf:
             present_jp = True
             jp_buf = jp_buf.replace(entry.jp, " " * len(entry.jp))
-        if present_en or present_jp:
-            expected = _norm_ar_simple(entry.ar)
-            if expected and expected not in ar_norm:
-                warnings.append(
-                    f"مصطلح غائب أو مختلف: {entry.en} ({entry.jp}) → المتوقّع: «{entry.ar}»"
-                )
+        if (present_en or present_jp) and entry.ar and not phrase_matches_morphologically(entry.ar, ar_text):
+            warnings.append(
+                f"مصطلح غائب أو مختلف: {entry.en} ({entry.jp}) → المتوقّع: «{entry.ar}»"
+            )
 
     for char in characters.characters:
         if char.status != "approved":

@@ -197,19 +197,34 @@ def build_writer_messages(
     scenes_block = "\n".join(scene_lines) if scene_lines else analysis.summary
 
     tail_block = (
-        f"### آخر فقرات عربية سابقة (لاتّصال السرد والإيقاع فقط — لا تُعد ترجمتها):\n{previous_tail_ar}\n\n"
+        "### سياق سابق مُترجَم (لا تُعد ترجمته إطلاقاً!):\n"
+        "<previous_context_do_not_translate>\n"
+        f"{previous_tail_ar}\n"
+        "</previous_context_do_not_translate>\n"
+        "**تحذير صارم:** الفقرات داخل `<previous_context_do_not_translate>` مُترجَمة سابقاً لاتّصال الإيقاع فقط؛ "
+        "ابدأ ترجمتك مباشرةً من أول فقرة في `<source_chunk>` وإيّاك أن تعيد كتابة أو تلخيص أي جملة من هذا السياق السابق.\n\n"
         if previous_tail_ar.strip()
         else ""
     )
     if chunk_en.strip() and chunk_jp.strip():
         chunk_section = (
+            "<source_chunk>\n"
             f"### النص الإنجليزي المطلوب ترجمته:\n{chunk_en}\n\n"
-            f"### النص الياباني المرجعي لهذا المقطع:\n{chunk_jp}"
+            f"### النص الياباني المرجعي لهذا المقطع:\n{chunk_jp}\n"
+            "</source_chunk>"
         )
     elif chunk_jp.strip():
-        chunk_section = f"### النص الياباني الأصلي المطلوب ترجمته:\n{chunk_jp}"
+        chunk_section = (
+            "<source_chunk>\n"
+            f"### النص الياباني الأصلي المطلوب ترجمته:\n{chunk_jp}\n"
+            "</source_chunk>"
+        )
     else:
-        chunk_section = f"### النص الإنجليزي المطلوب ترجمته:\n{chunk_en}"
+        chunk_section = (
+            "<source_chunk>\n"
+            f"### النص الإنجليزي المطلوب ترجمته:\n{chunk_en}\n"
+            "</source_chunk>"
+        )
 
     user_prompt = (
         f"### موجز الفصل ({analysis.chapter_id} — {analysis.chapter_title_ar}):\n"

@@ -393,6 +393,14 @@ rules:
     message: "استعمال «حرفياً» ظرفاً في السرد ترجمةً حرفية لـ (literally)."
     suggestion: "أعد صياغة المعنى بفعلٍ أو مجازٍ عربي حيّ (مثلاً: «ذهلت حتى عن موطئ قدمها»)."
 
+  - id: lex_awwalan_wa_qabl
+    category: lexicon_cliches
+    severity: low
+    penalty: 2
+    pattern: "أول(?:اً|ا|ًا)\\s+وقبل\\s+كل\\s+شيء"
+    message: "«أولاً وقبل كل شيء» ترجمة حرفية لـ (first and foremost)."
+    suggestion: "اكتفِ بـ «قبل كل شيء» أو «أوّلَ الأمر»."
+
   # --- الترقيم والتنضيد العربي ---
   - id: typo_latin_comma
     category: typography_punctuation
