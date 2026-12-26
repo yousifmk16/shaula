@@ -265,3 +265,31 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 ### Verdict & Crucial Methodology Discovery
 **SCRAPPED as default** (failed all 4 gates due to `-2.35`, `40%` WR, `-4.34` MQM, `-5.54` Craft). Keep `--critic-patch-model` opt-in only.
 - **Signal to isolate in Wave F:** On every slice where the critic actually patched (`dev_02`, `dev_04`, `dev_05`), it went **`2W-1T-0L` (0 losses)**; both losses (`dev_01`, `dev_03`) had `patched=0` (pure Opus draft re-roll variance!). Future post-processing experiments should patch the **exact frozen baseline draft** so re-roll noise cannot confound results.
+
+---
+
+## Experiment #7 — Paired Frozen-Draft Surgical Critic + v3.1 Style Guards (`SCRAPPED`)
+- **Date:** 2026-12-26
+- **Baseline:** `exp05-neon-brief` (`SKILL.md v0.2` + Neon Pass 1 Brief, untouched frozen `batch_001.txt` drafts)
+- **Candidate:** `exp07-paired-critic-patch` (`--reuse-drafts-from exp05-neon-brief --style-guards --critic-patch-model agy-cli:gemini-4-neon-high`, only **`1%`** Claude 5h quota used!)
+- **Suite:** `dev` (5 slices, zero draft re-roll noise; `dev_03` short-circuited identically)
+
+### Results
+| Metric | `exp05-neon-brief` | `exp07-paired-critic-patch` | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | PASS (5/5) | Tie |
+| **GEMBA-MQM (35%)** | `83.96` | **`85.44`** | **`+1.48`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`30.0` (0W-3T-2L, `0%` WR)** | **`-20.0`** |
+| **LiTransProQA (20%)** | **`75.67`** | `72.50` | `-3.17` |
+| **Qalam Craft (15%)** | **`83.62`** | `78.40` | `-5.22` |
+| **Weighted Composite (4-axis symmetric)** | **`72.06`** | `65.17` | **`-6.89`** |
+
+### Per-Slice Breakdown (`5` total paragraphs patched)
+- `dev_01_opening_gender` (`patched=1`): MQM **`85.93 → 87.37`** | QA `70.0 → 60.0` | Craft `72.9 → 72.6` | Pairwise **LOSS 0-2**
+- `dev_02_beatrice_voice` (`patched=1`): MQM **`84.90 → 85.71`** | QA `53.33 → 50.0` | Craft `74.6 → 72.8` | Pairwise **LOSS 0-2**
+- `dev_03_action_climax` (`patched=0`): identical short-circuit | Pairwise **TIE (`tie, tie`)**
+- `dev_04_psych_monologue` (`patched=1`): MQM **`83.76 → 85.89`** | QA `86.67 → 86.67` | Craft `86.0 → 63.0` | Pairwise **TIE 1-1**
+- `dev_05_out_of_domain` (`patched=2`): MQM **`85.31 → 88.33`** | QA `85.0 → 82.5` | Craft `89.9 → 88.9` | Pairwise **TIE 1-1**
+
+### Verdict & Strategic Takeaway
+**SCRAPPED** — `--reuse-drafts-from` paid for itself immediately! Even though **MQM rose on 4/4 patched slices (`+1.48` avg)**, isolated paragraph patching lost **`0W-3T-2L` (`0%` WR)** in blind pairwise comparison and dropped `QA` (`-3.17`) and `Craft` (`-5.22`). **Key lesson:** invest optimization upstream in the **Pre-Translation Brief & Pass 2 context** (where `exp05-neon-brief` won `+8.22` dev and `100%` held-out WR!) rather than isolated post-hoc line rewriting.

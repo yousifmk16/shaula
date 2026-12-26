@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 from typing import Any, Literal
 
@@ -132,12 +133,15 @@ def _translate_slice_with_skill(
     is_mock: bool = False,
     strict_style_guards: bool = False,
     critic_provider: LLMProvider | None = None,
+    source_batch_path: Path | None = None,
 ) -> tuple[str, dict[str, str], dict[str, Any]]:
     meta = json.loads((workdir / "meta.json").read_text(encoding="utf-8"))
     context_md = (workdir / "context.md").read_text(encoding="utf-8")
     input_txt = (workdir / "input.txt").read_text(encoding="utf-8")
 
-    if is_mock:
+    if source_batch_path is not None and source_batch_path.exists():
+        batch_text = source_batch_path.read_text(encoding="utf-8")
+    elif is_mock:
         lines = [
             f"{pid} | نهض سوبارو متثاقلاً وتفحّص ما حوله بحذرٍ في صمتٍ عميق."
             for pid in meta["expected_ids"]
@@ -229,6 +233,7 @@ def run_skill_eval(
     brief_spec: str | None = None,
     critic_patch_spec: str | None = None,
     strict_style_guards: bool = False,
+    reuse_drafts_from: Path | None = None,
     output_root: Path = Path("exports/evals"),
     only_ids: list[str] | None = None,
     provider_override: str | None = None,
@@ -261,19 +266,46 @@ def run_skill_eval(
     run_dir.mkdir(parents=True, exist_ok=True)
     slices = get_slices(suite, only_ids=only_ids)
 
+    base_report_slices: dict[str, dict[str, Any]] = {}
+    if baseline_dir and (baseline_dir / "report.json").exists():
+        _base_rep = json.loads((baseline_dir / "report.json").read_text(encoding="utf-8"))
+        for bs in list(_base_rep.get("slices") or []):
+            if isinstance(bs, dict) and bs.get("slice_id"):
+                base_report_slices[str(bs["slice_id"])] = bs
+
     slice_results: list[dict[str, Any]] = []
     for sl in slices:
         sdir = run_dir / sl.id
         work = sdir / "work"
         out_md = sdir / "out.md"
-        en_text, jp_text, expected_ids, f_glossary, f_chars = _prepare_slice_workspace(
-            pipeline,
-            sl,
-            work,
-            brief_provider=brief_provider,
-            include_rich_context=bool(brief_spec),
-            is_mock=is_mock,
-        )
+        reused_batch: Path | None = None
+        if reuse_drafts_from and (reuse_drafts_from / sl.id / "work" / "batch_001.txt").exists():
+            src_work = reuse_drafts_from / sl.id / "work"
+            work.mkdir(parents=True, exist_ok=True)
+            for fname in ("context.md", "input.txt", "meta.json", "brief.md"):
+                src_f = src_work / fname
+                if src_f.exists():
+                    shutil.copy2(src_f, work / fname)
+            reused_batch = src_work / "batch_001.txt"
+            meta_reused = json.loads((work / "meta.json").read_text(encoding="utf-8"))
+            en_text = str(meta_reused.get("source_en", ""))
+            jp_text = str(meta_reused.get("source_jp", ""))
+            expected_ids = list(meta_reused.get("expected_ids") or [])
+            if sl.inline_en:
+                f_glossary, f_chars = GlossaryStore(), CharacterStore()
+            else:
+                f_glossary, f_chars = filter_context_for_chunk(
+                    en_text, jp_text, [], pipeline.load_glossary(), pipeline.load_characters()
+                )
+        else:
+            en_text, jp_text, expected_ids, f_glossary, f_chars = _prepare_slice_workspace(
+                pipeline,
+                sl,
+                work,
+                brief_provider=brief_provider,
+                include_rich_context=bool(brief_spec),
+                is_mock=is_mock,
+            )
         ar_text, rows, fin = _translate_slice_with_skill(
             writer,
             pipeline,
@@ -283,6 +315,7 @@ def run_skill_eval(
             is_mock=is_mock,
             strict_style_guards=strict_style_guards,
             critic_provider=critic_provider,
+            source_batch_path=reused_batch,
         )
 
         meta_slice = json.loads((work / "meta.json").read_text(encoding="utf-8"))
@@ -297,18 +330,28 @@ def run_skill_eval(
             source_units=list(meta_slice.get("source_units") or []) if meta_slice.get("script_format") != "novel" else None,
         )
         craft = evaluate_craft_axis(ar_text)
-        if is_mock:
-            mqm = {"score": 92.0, "error_counts": {"critical": 0, "major": 0, "minor": 1}, "errors": [], "summary": "mock"}
-            qa = {"score": 80.0, "answers": _mock_judge_response("qa")["answers"]}
-        else:
-            mqm = evaluate_gemba_mqm(en_text, jp_text, ar_text, judge)
-            qa = evaluate_litransproqa(en_text, jp_text, ar_text, sl.diagnostic_questions, judge)
+        base_md = (baseline_dir / sl.id / "out.md") if baseline_dir else None
+        base_ar = base_md.read_text(encoding="utf-8") if (base_md and base_md.exists()) else None
+        identical_to_base = (
+            base_ar is not None
+            and ar_text.strip() == base_ar.strip()
+            and sl.id in base_report_slices
+        )
 
         pairwise: dict[str, Any] | None = None
-        if baseline_dir:
-            base_md = baseline_dir / sl.id / "out.md"
-            if base_md.exists():
-                base_ar = base_md.read_text(encoding="utf-8")
+        if identical_to_base:
+            mqm = base_report_slices[sl.id]["mqm"]
+            qa = base_report_slices[sl.id]["litransproqa"]
+            pairwise = {"outcome": "tie", "score": 50.0, "order_1": "tie", "order_2": "tie"}
+        else:
+            if is_mock:
+                mqm = {"score": 92.0, "error_counts": {"critical": 0, "major": 0, "minor": 1}, "errors": [], "summary": "mock"}
+                qa = {"score": 80.0, "answers": _mock_judge_response("qa")["answers"]}
+            else:
+                mqm = evaluate_gemba_mqm(en_text, jp_text, ar_text, judge)
+                qa = evaluate_litransproqa(en_text, jp_text, ar_text, sl.diagnostic_questions, judge)
+
+            if base_ar is not None:
                 if is_mock:
                     pairwise = {"outcome": "win", "score": 100.0, "order_1": "cand", "order_2": "cand"}
                 else:
@@ -361,6 +404,7 @@ def run_skill_eval(
         "judge": judge_spec,
         "brief_model": brief_spec,
         "critic_patch_model": critic_patch_spec,
+        "reuse_drafts_from": str(reuse_drafts_from) if reuse_drafts_from else None,
         "strict_style_guards": strict_style_guards,
         "patched_count": sum(int(r.get("patched_count", 0)) for r in slice_results),
         "hard_gate_passed": all_passed,

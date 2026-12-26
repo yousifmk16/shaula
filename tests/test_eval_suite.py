@@ -229,3 +229,33 @@ def test_scripts_suite_mock(tmp_path: Path) -> None:
         )
     assert len(res["slices"]) == 3
     assert res["hard_gate_passed"] is True
+
+
+def test_run_skill_eval_reuse_drafts_short_circuit(tmp_path: Path) -> None:
+    pipe = TranslationPipeline("ev-reuse", projects_dir=tmp_path)
+    pipe.save_config(ProjectConfig(slug="ev-reuse", title="Eval Reuse"))
+    evals_root = tmp_path / "evals"
+
+    with patch("qalam.eval.runner.run_hard_gate", return_value={"passed": True, "reasons": [], "glossary_warnings": []}):
+        run_skill_eval(
+            pipe,
+            run_name="base-freeze",
+            suite="dev",
+            only_ids=["dev_05_out_of_domain"],
+            output_root=evals_root,
+            provider_override="mock",
+        )
+        res = run_skill_eval(
+            pipe,
+            run_name="cand-same",
+            suite="dev",
+            only_ids=["dev_05_out_of_domain"],
+            baseline_dir=evals_root / "base-freeze",
+            reuse_drafts_from=evals_root / "base-freeze",
+            output_root=evals_root,
+            provider_override="mock",
+        )
+    assert res["slices"][0]["pairwise"]["outcome"] == "tie"
+    assert res["slices"][0]["pairwise"]["score"] == 50.0
+    assert res["promotion"]["composite_delta"] == 0.0
+    assert res["reuse_drafts_from"] == str(evals_root / "base-freeze")

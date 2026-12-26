@@ -681,3 +681,15 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - **Key Discovery:** All 3 slices where patches actually fired (`dev_02` `patched=3`, `dev_04` `patched=2`, `dev_05` `patched=2`) went **`2W-1T-0L` (0 losses)**; both losses (`dev_01`, `dev_03`) had `patched=0` (Opus draft re-roll variance!).
 - **Verdict:** **SCRAPPED as default** (kept `--critic-patch-model` opt-in). Wave F should test critic patching **directly on frozen `exp05-neon-brief` drafts** to eliminate re-roll confounding.
 - **Claude 5h Quota:** `15.0%` used / `95%` ceiling (7-day: `13.0%` used).
+
+---
+
+## Iteration 32 — Anti-‘Aranjiyyah v3.1 (66 rules), `--reuse-drafts-from` Paired Mode & Experiment #7 (`SCRAPPED`)
+- **Date:** 2026-12-26
+- **Changes Made:**
+  - Added 4 empirically caught high-severity rules to `src/qalam/style/aranjiyyah.yaml` (`62 → 66`: `lex_kana_yuftarad`, `lex_bihaqq_alsama`, `lex_ya_ana`, `lex_fi_ayy_makan`). Benchmark spotless: Clean `100.0` (0 FP), Traps `100.0` (0 FP), F1 `1.000`.
+  - Added `--reuse-drafts-from` paired frozen-draft mode + zero-noise identical-slice short-circuit in `src/qalam/eval/runner.py` & `src/qalam/cli.py` + unit test (`86/86` passing, ruff clean).
+- **Experiment #7 Results (`exp07-paired-critic-patch` vs frozen `exp05-neon-brief`, `5` patched, only `1%` Claude quota):**
+  - Hard Gate: PASS (5/5) | MQM `83.96 → 85.44` (**`+1.48`**, up on 4/4 patched!) | QA `75.67 → 72.50` (`-3.17`) | Craft `83.62 → 78.40` (`-5.22`) | Pairwise **`0%` WR (`0W-3T-2L`)** | Composite Delta: **`-6.89`**.
+- **Verdict:** **SCRAPPED** (skipped Step 4 held-out check). Proves isolated post-hoc paragraph patching breaks prose fluidity; upstream Pre-Translation Brief (`exp05-neon-brief`: `+8.22` dev, `100%` held-out WR) remains the undisputed champion architecture.
+- **Claude 5h Quota:** `16.0%` used / `95%` ceiling (7-day: `13.0%` used).

@@ -571,6 +571,38 @@ rules:
     message: "علامات تنصيص مستقيمة حول حوار عربي."
     suggestion: "استبدلها بعلامتي التنصيص العربيتين («...»)."
 
+  - id: lex_kana_yuftarad
+    category: lexicon_cliches
+    severity: high
+    penalty: 6
+    pattern: "(?:كان|كانت|يكن|تكن)\\s+ي[\\u064B-\\u0652]?فترض\\s+أن"
+    message: "«كان يُفترض أن» ترجمة حرفية لـ (was supposed to)."
+    suggestion: "استعمل «كان حريّاً به أن»، «ما كان ينبغي أن»، أو «كان المقرّر أن»."
+
+  - id: lex_bihaqq_alsama
+    category: lexicon_cliches
+    severity: high
+    penalty: 6
+    pattern: "بحق[\\u064B-\\u0652]?\\s+(?:السماء|الجحيم)"
+    message: "«بحق السماء/الجحيم» كليشيه دبلجة مترجم عن (for heaven's sake / what the hell)."
+    suggestion: "استعمل تعبيراً عربياً طبيعياً: «ما الخطب؟»، «يا للعجب»، أو احذفها."
+
+  - id: lex_ya_ana
+    category: lexicon_cliches
+    severity: high
+    penalty: 6
+    pattern: "(?<![\\u0621-\\u064A])يا\\s+أنا(?![\\u0621-\\u064A])"
+    message: "«يا أنا» نداء عرنجي للضمير المتكلم مترجم عن (me!)."
+    suggestion: "استعمل «يا نفسي» أو نادِ الشخص باسمه."
+
+  - id: lex_fi_ayy_makan
+    category: lexicon_cliches
+    severity: high
+    penalty: 6
+    pattern: "لم\\s+(?:يكن|تكن|يكونا|يكونوا)\\s+(?:لهما\\s+|لهم\\s+|له\\s+)?في\\s+أي[\\u064B-\\u0652]?\\s+مكان"
+    message: "«لم يكن في أي مكان» ترجمة حرفية لـ (nowhere to be found)."
+    suggestion: "استعمل «لم يكن له أثر» أو «لم يُعثر له على أثر»."
+
 density_checks:
   - id: density_faqat
     category: grammar_prepositions

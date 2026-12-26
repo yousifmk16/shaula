@@ -1153,6 +1153,9 @@ def eval_skill_cmd(
     style_guards: bool = typer.Option(
         False, "--style-guards", help="Enable high-precision ‘Aranjiyyah & colloquial-slang surgical patch guards."
     ),
+    reuse_drafts_from: Path | None = typer.Option(
+        None, "--reuse-drafts-from", help="Optional baseline run directory whose frozen batch_001.txt drafts are reused."
+    ),
     slices: str = typer.Option("", "--slices", help="Optional comma-separated slice IDs."),
     output_root: Path = typer.Option(Path("exports/evals"), "--output-root", help="Root dir for eval outputs."),
     provider_override: str | None = typer.Option(None, "--provider-override", help="Override with mock for offline test."),
@@ -1172,6 +1175,7 @@ def eval_skill_cmd(
         brief_spec=brief_model,
         critic_patch_spec=critic_patch_model,
         strict_style_guards=style_guards,
+        reuse_drafts_from=reuse_drafts_from,
         output_root=output_root,
         only_ids=only_ids,
         provider_override=provider_override,
