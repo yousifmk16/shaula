@@ -180,3 +180,65 @@ def test_critic_flag_paragraphs_caps_and_filters(tmp_path: Path) -> None:
     rows = {f"P{i:03d}": f"نص {i}" for i in range(1, 6)}
     flags = critic_flag_paragraphs("src", rows, "ctx", _FakeCritic(), max_flags=4)
     assert [f["id"] for f in flags] == ["P001", "P002", "P003", "P004"]
+
+
+def test_run_skill_chapter_batched_and_resumable(tmp_path: Path) -> None:
+    import re
+
+    from qalam.models import LLMResponse
+    from qalam.skill_harness import run_skill_chapter
+
+    calls: list[str] = []
+
+    class _FakeBrief:
+        def complete(self, *args, **kwargs) -> LLMResponse:
+            return LLMResponse(content="- Keep names consistent.", provider="m", model="m")
+
+    class _FakeWriter:
+        def complete(self, messages, **kwargs) -> LLMResponse:
+            user_txt = messages[-1].content
+            calls.append(user_txt)
+            ids = re.findall(r"^(P\d{3})\s*\|", user_txt, flags=re.MULTILINE)
+            out_lines = [f"{pid} | ترجمة عربية نظيفة للفقرة رقم {pid[1:]}." for pid in ids]
+            return LLMResponse(content="\n".join(out_lines), provider="m", model="m")
+
+    pipe = _setup_project(tmp_path)
+    cdir = pipe.chapter_dir("ch05")
+    cdir.mkdir(parents=True, exist_ok=True)
+    (cdir / "source_en.txt").write_text(
+        "\n\n".join(f"Paragraph {i} text here." for i in range(1, 6)),
+        encoding="utf-8",
+    )
+    work = tmp_path / "run_work"
+    out_md = tmp_path / "chapter_out.md"
+    res = run_skill_chapter(
+        pipe,
+        "ch05",
+        work,
+        out_md,
+        writer_provider=_FakeWriter(),
+        brief_provider=_FakeBrief(),
+        batch_size=2,
+    )
+    assert res["batches"] == 3
+    assert res["total_translated"] == 5
+    assert res["remaining_flags"] == 0
+    assert (work / "brief_001.md").exists()
+    assert (work / "brief_002.md").exists()
+    assert (work / "brief_003.md").exists()
+    assert "<previous_tail_do_not_translate>" in calls[1]
+    assert out_md.exists()
+
+    # Re-running with all batches complete must skip writer calls (resumable!)
+    calls.clear()
+    res2 = run_skill_chapter(
+        pipe,
+        "ch05",
+        work,
+        out_md,
+        writer_provider=_FakeWriter(),
+        brief_provider=_FakeBrief(),
+        batch_size=2,
+    )
+    assert res2["total_translated"] == 5
+    assert calls == []

@@ -44,6 +44,7 @@ from qalam.skill_harness import (
     check_skill_workspace,
     finish_skill_workspace,
     prepare_skill_workspace,
+    run_skill_chapter,
 )
 from qalam.style.auditor import audit_chapter
 from qalam.style.benchmark import (
@@ -1128,6 +1129,58 @@ def skill_finish(
         f"[green]Skill Finish → {res['output']}[/green] "
         f"({res['total_translated']}/{res['total_expected']} IDs, "
         f"patched: {res['patched']}, typo fixes: {res['typography_fixes']})"
+    )
+
+
+@skill_app.command("translate")
+def skill_translate(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID."),
+    workdir: Path | None = typer.Option(None, "--workdir", "-w", help="Working directory for batches/briefs."),
+    out: Path | None = typer.Option(None, "--out", "-o", help="Output Markdown path."),
+    batch_size: int = typer.Option(60, "--batch-size", help="Paragraphs per resumable batch."),
+    skill_path: Path = typer.Option(
+        Path(".agents/skills/qalam-translate/SKILL.md"), "--skill-path", help="Skill file to use."
+    ),
+    brief_model: str | None = typer.Option(
+        "agy-cli:gemini-4-neon-high", "--brief-model", help="Pass 1 brief model spec (provider:model)."
+    ),
+    writer: str = typer.Option(
+        "claude-cli:opus", "--writer", help="Writer model spec (provider:model)."
+    ),
+    script_format: str = typer.Option("auto", "--format", help="Format: auto, novel, srt, vtt, ass, vn_script, screenplay, article."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Translate a full chapter using the proven champion stack (per-batch Neon brief + Opus writer)."""
+    pipe = _pipe(slug, projects_dir)
+    wd = workdir or (Path("exports") / "skill-runs" / chapter / "work")
+    out_md = out or (pipe.chapter_dir(chapter) / "final.md")
+    wp, wm = writer.split(":", 1) if ":" in writer else (writer, "")
+    writer_provider = create_provider(wp.strip(), wm.strip())
+    brief_provider = None
+    if brief_model and brief_model.lower() != "none":
+        bp, bm = brief_model.split(":", 1) if ":" in brief_model else (brief_model, "")
+        brief_provider = create_provider(bp.strip(), bm.strip())
+
+    res = run_skill_chapter(
+        pipe,
+        chapter,
+        wd,
+        out_md,
+        skill_path=skill_path,
+        writer_provider=writer_provider,
+        brief_provider=brief_provider,
+        batch_size=batch_size,
+        script_format=script_format,
+    )
+    console.print(
+        Panel(
+            f"Output: [green]{res['out_path']}[/green]\n"
+            f"Batches: {res['batches']} | IDs: {res['total_translated']}/{res['total_expected']}\n"
+            f"Patched: {res['patched']} | Remaining flags: {res['remaining_flags']} | Typo fixes: {res['typography_fixes']}\n"
+            f"Glossary warnings: {len(res['glossary_warnings'])}",
+            title=f"Champion Skill Translate Complete: {chapter}",
+        )
     )
 
 

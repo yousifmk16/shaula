@@ -446,3 +446,170 @@ def finish_skill_workspace(
         "output": str(out_path),
         "typography_fixes": typo_fixes,
     }
+
+
+def _parse_rows_text(text: str) -> dict[str, str]:
+    rows: dict[str, str] = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        m = _ROW_RE.match(line)
+        if m:
+            rows[m.group(1)] = m.group(2).strip()
+    return rows
+
+
+def run_skill_chapter(
+    pipeline: TranslationPipeline,
+    chapter_id: str,
+    workdir: Path,
+    out_path: Path,
+    *,
+    skill_path: Path = Path(".agents/skills/qalam-translate/SKILL.md"),
+    writer_provider: LLMProvider,
+    brief_provider: LLMProvider | None = None,
+    batch_size: int = 60,
+    script_format: str = "auto",
+) -> dict[str, Any]:
+    """Run the proven champion skill stack across a full chapter in resumable batches."""
+    prepare_skill_workspace(
+        pipeline,
+        chapter_id,
+        workdir,
+        batch_size=batch_size,
+        script_format=script_format,
+    )
+    meta = json.loads((workdir / "meta.json").read_text(encoding="utf-8"))
+    expected_ids: list[str] = list(meta["expected_ids"])
+    source_units: list[str] = list(meta.get("source_units") or [])
+    detected_fmt = meta.get("script_format", "novel")
+    source_jp_full = str(meta.get("source_jp") or "")
+    jp_all = split_paragraphs(source_jp_full) if source_jp_full.strip() else []
+    input_lines = (workdir / "input.txt").read_text(encoding="utf-8").splitlines()
+    input_by_id = {
+        ln.split("|", 1)[0].strip(): ln for ln in input_lines if "|" in ln
+    }
+    skill_text = skill_path.read_text(encoding="utf-8") if skill_path.exists() else ""
+    glossary = pipeline.load_glossary()
+    characters = pipeline.load_characters()
+
+    prev_tail_ar: list[str] = []
+    batches = [
+        expected_ids[i : i + batch_size]
+        for i in range(0, len(expected_ids), max(batch_size, 1))
+    ]
+    for b_idx, batch_ids in enumerate(batches, start=1):
+        batch_file = workdir / f"batch_{b_idx:03d}.txt"
+        if batch_file.exists():
+            existing = _parse_rows_text(batch_file.read_text(encoding="utf-8"))
+            if all(pid in existing and existing[pid].strip() for pid in batch_ids):
+                tail = [existing[pid] for pid in batch_ids if pid in existing and existing[pid].strip()]
+                prev_tail_ar = tail[-3:]
+                continue
+
+        start_i = (b_idx - 1) * batch_size
+        end_i = min(len(source_units), start_i + len(batch_ids))
+        batch_en_units = source_units[start_i:end_i]
+        batch_en = "\n\n".join(batch_en_units)
+        batch_jp_units = (
+            align_jp_for_en_range(source_units, jp_all, start_i, end_i)
+            if (jp_all and detected_fmt == "novel" and source_units)
+            else []
+        )
+        batch_jp = "\n\n".join(batch_jp_units)
+
+        f_glossary, f_chars = filter_context_for_chunk(
+            batch_en, batch_jp, [], glossary, characters
+        )
+        ctx_lines = [f"# Qalam Context — {chapter_id} (batch {b_idx}/{len(batches)})", ""]
+        fmt_note = format_guidance_note(detected_fmt)
+        if fmt_note:
+            ctx_lines.extend(["## Format Guidance", f"- {fmt_note}", ""])
+        if f_chars.characters:
+            ctx_lines.append("## Characters")
+            for c in f_chars.characters:
+                voice = f" — {c.voice_notes}" if c.voice_notes else ""
+                ctx_lines.append(f"- {c.name_en} → **{c.name_ar}** ({c.gender}){voice}")
+                if c.address_map:
+                    addr_str = "; ".join(f"{k}: {v}" for k, v in list(c.address_map.items())[:6])
+                    ctx_lines.append(f"  - Address map: {addr_str}")
+            ctx_lines.append("")
+        if f_glossary.entries:
+            ctx_lines.append("## Glossary")
+            for e in f_glossary.entries:
+                jp_part = f" | {e.jp}" if e.jp else ""
+                ctx_lines.append(f"- {e.en}{jp_part} → **{e.ar}**")
+            ctx_lines.append("")
+        batch_ctx = "\n".join(ctx_lines).strip() + "\n"
+
+        if brief_provider is not None:
+            brief = generate_literary_brief(batch_en, batch_jp, batch_ctx, brief_provider)
+            (workdir / f"brief_{b_idx:03d}.md").write_text(brief + "\n", encoding="utf-8")
+            batch_ctx = batch_ctx.rstrip() + f"\n\n## Pre-Translation Literary Brief\n{brief}\n"
+
+        batch_input_lines = [input_by_id[pid] for pid in batch_ids if pid in input_by_id]
+        tail_block = ""
+        if prev_tail_ar:
+            tail_joined = "\n".join(prev_tail_ar)
+            tail_block = (
+                "<previous_tail_do_not_translate>\n"
+                f"{tail_joined}\n"
+                "</previous_tail_do_not_translate>\n\n"
+            )
+        user_prompt = (
+            f"{tail_block}"
+            "Translate every indexed paragraph below into `P001 | Arabic` lines "
+            "(exact IDs in exact order, one line per ID, no commentary, "
+            "do NOT re-translate `<previous_tail_do_not_translate>`):\n\n"
+            + "\n".join(batch_input_lines)
+        )
+        resp = writer_provider.complete(
+            [
+                LLMMessage(role="system", content=f"{skill_text}\n\n{batch_ctx}"),
+                LLMMessage(role="user", content=user_prompt),
+            ]
+        )
+        batch_file.write_text(resp.content.strip() + "\n", encoding="utf-8")
+        parsed_rows = _parse_rows_text(resp.content)
+        tail = [parsed_rows[pid] for pid in batch_ids if pid in parsed_rows and parsed_rows[pid].strip()]
+        if tail:
+            prev_tail_ar = tail[-3:]
+
+    chk = check_skill_workspace(pipeline, workdir)
+    patch_file: Path | None = None
+    if chk["flags"]:
+        flagged = "\n".join(f"- {f['id']} [{f['code']}]: {f['detail']}" for f in chk["flags"])
+        flagged_src = "\n".join(input_by_id.get(f["id"], f["id"]) for f in chk["flags"])
+        full_ctx = (workdir / "context.md").read_text(encoding="utf-8")
+        presp = writer_provider.complete(
+            [
+                LLMMessage(
+                    role="user",
+                    content=(
+                        'Fix ONLY these flagged paragraph IDs. Return NDJSON lines: ["P001", "Arabic"] '
+                        "with no commentary or fences.\n\n"
+                        f"Flags:\n{flagged}\n\nSources:\n{flagged_src}\n\nContext:\n{full_ctx}"
+                    ),
+                )
+            ]
+        )
+        patch_lines = [
+            ln for ln in presp.content.splitlines() if ln.strip() and not ln.strip().startswith("```")
+        ]
+        patch_file = workdir / "fixes.ndjson"
+        patch_file.write_text("\n".join(patch_lines).strip() + "\n", encoding="utf-8")
+
+    fin = finish_skill_workspace(
+        pipeline, workdir, out_path, patch_path=patch_file, allow_flags=True
+    )
+    return {
+        "out_path": str(out_path),
+        "batches": len(batches),
+        "total_expected": fin["total_expected"],
+        "total_translated": fin["total_translated"],
+        "patched": fin["patched"],
+        "remaining_flags": len(fin["flags"]),
+        "typography_fixes": fin["typography_fixes"],
+        "glossary_warnings": fin["glossary_warnings"],
+    }
