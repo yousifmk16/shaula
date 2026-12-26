@@ -293,3 +293,33 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 
 ### Verdict & Strategic Takeaway
 **SCRAPPED** — `--reuse-drafts-from` paid for itself immediately! Even though **MQM rose on 4/4 patched slices (`+1.48` avg)**, isolated paragraph patching lost **`0W-3T-2L` (`0%` WR)** in blind pairwise comparison and dropped `QA` (`-3.17`) and `Craft` (`-5.22`). **Key lesson:** invest optimization upstream in the **Pre-Translation Brief & Pass 2 context** (where `exp05-neon-brief` won `+8.22` dev and `100%` held-out WR!) rather than isolated post-hoc line rewriting.
+
+---
+
+## Experiment #8 — Diagnostic Director Brief (`brief-v2`) vs `brief-v1` (`SCRAPPED`)
+- **Date:** 2026-12-26
+- **Baseline:** `exp05-neon-brief` (`brief-v1`, direct concise Arabic glosses)
+- **Candidate:** `exp08-brief-v2` (Diagnostic Director prompt: no ghostwriting, stricter abstract directives)
+- **Suite:** `dev` (5 slices)
+
+### Results
+| Metric | `exp05-neon-brief` (`brief-v1`) | `exp08-brief-v2` | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | PASS (5/5) | Tie |
+| **GEMBA-MQM (35%)** | `83.96` | **`84.62`** | **`+0.66`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`20.0` (1W-0T-4L, `20%` WR)** | **`-30.0`** |
+| **LiTransProQA (20%)** | **`75.67`** | `74.67` | `-1.00` |
+| **Qalam Craft (15%)** | **`83.62`** | `80.22` | `-3.40` |
+| **Weighted Composite (4-axis symmetric)** | **`72.06`** | `62.58` | **`-9.48`** |
+
+### Per-Slice Breakdown
+- `dev_01_opening_gender`: MQM `85.93 → 86.10` | QA `70.0 → 57.5` | Craft `72.9 → 71.6` | Pairwise **LOSS 0-2**
+- `dev_02_beatrice_voice`: MQM `84.90 → 86.15` | QA `53.33 → 60.0` | Craft `74.6 → 81.8` | Pairwise **LOSS 0-2**
+- `dev_03_action_climax`: MQM `79.92 → 86.83` | QA `83.33 → 83.33` | Craft `94.7 → 86.5` | Pairwise **LOSS 0-2**
+- `dev_04_psych_monologue`: MQM `83.76 → 77.51` | QA `86.67 → 80.0` | Craft `86.0 → 69.6` | Pairwise **LOSS 0-2**
+- `dev_05_out_of_domain`: MQM `85.31 → 86.53` | QA **`85.0 → 92.5`** | Craft `89.9 → 91.6` | Pairwise **WIN 2-0** (`92.5`!)
+
+### Verdict
+**SCRAPPED & REVERTED** (`src/qalam/skill_harness.py` restored to `5a24dd7` `brief-v1`).
+- Failed 3 gates: Composite delta **`-9.48`**, Pairwise WR **`20%`** (lost `0-2` on all 4 Re:Zero slices!), Craft **`-3.40`**.
+- **Consistent empirical law across Exp #1–#8:** Minimal, concrete, *positive* examples (`v0.2` + `brief-v1`) consistently beat bloated abstract prohibitions (`exp03`, `exp04`, `exp08`). `exp05-neon-brief` (`SKILL.md v0.2` + `brief-v1`) remains the undisputed champion.

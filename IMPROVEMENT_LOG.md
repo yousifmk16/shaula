@@ -693,3 +693,12 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - Hard Gate: PASS (5/5) | MQM `83.96 → 85.44` (**`+1.48`**, up on 4/4 patched!) | QA `75.67 → 72.50` (`-3.17`) | Craft `83.62 → 78.40` (`-5.22`) | Pairwise **`0%` WR (`0W-3T-2L`)** | Composite Delta: **`-6.89`**.
 - **Verdict:** **SCRAPPED** (skipped Step 4 held-out check). Proves isolated post-hoc paragraph patching breaks prose fluidity; upstream Pre-Translation Brief (`exp05-neon-brief`: `+8.22` dev, `100%` held-out WR) remains the undisputed champion architecture.
 - **Claude 5h Quota:** `16.0%` used / `95%` ceiling (7-day: `13.0%` used).
+
+---
+
+## Iteration 33 — Experiment #8 (`SCRAPPED & REVERTED`): Diagnostic Director Brief (`brief-v2`) vs `brief-v1`
+- **Date:** 2026-12-26
+- **Results (`exp08-brief-v2` vs `exp05-neon-brief`):**
+  - Hard Gate: PASS (5/5) | MQM `83.96 → 84.62` (`+0.66`) | QA `75.67 → 74.67` (`-1.00`) | Craft `83.62 → 80.22` (`-3.40`) | Pairwise **`20%` WR (`1W-0T-4L`, lost 0-2 on all 4 Re:Zero slices; won `dev_05_out_of_domain` `92.5`)** | Composite Delta: **`-9.48`**.
+- **Verdict:** **SCRAPPED & REVERTED** `src/qalam/skill_harness.py` to `5a24dd7` (`brief-v1`). Skipped Step 3 held-out check.
+- **Claude 5h Quota:** `18.0%` used / `95%` ceiling (7-day: `14.0%` used).
