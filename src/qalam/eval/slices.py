@@ -36,16 +36,70 @@ At last, Tariq reached inside his jacket and laid a brass key on the damp wood.
 “Take it,” he whispered. “And whatever you find down there, don't breathe a word until morning.”"""
 
 
+_SCRIPT_SRT_SAMPLE = """1
+00:00:01,200 --> 00:00:03,800
+<i>This was supposed to be a simple delivery.</i>
+
+2
+00:00:04,100 --> 00:00:06,900
+- Cut me some slack, will you?
+- Not tonight.
+
+3
+00:00:07,200 --> 00:00:10,400
+The gate closes in five minutes.
+If we miss it, we walk.
+
+4
+00:00:11,000 --> 00:00:13,700
+By the way, did you lock the cellar door?
+
+5
+00:00:14,100 --> 00:00:16,500
+<i>Wait… I can hear footsteps overhead.</i>
+
+6
+00:00:17,000 --> 00:00:19,800
+Don't breathe. Just follow my lead."""
+
+_SCRIPT_VN_SAMPLE = """[ARIA] Welcome back, {player_name}!\\NYou kept me waiting for %d minutes.
+[KAEL] Cut it out, Aria. The storm took out the bridge!
+[ARIA] {\\i1}Hmph. Still making excuses, I see.{\\i0}
+[KAEL] Wait—did you find the sealed letter from the captain?
+[ARIA] Here. Take it before the guards spot us, {player_name}.
+[KAEL] She trusted me with this? No turning back now.
+[ARIA] Keep your voice down! Are you trying to get us caught?
+[KAEL] Fine, fine. Lead the way, Commander."""
+
+_SCRIPT_SCREENPLAY_SAMPLE = """INT. ARCHIVE VAULT - NIGHT
+
+Rain ticks against the stained glass above rows of silent shelves.
+
+MAYA (whispering)
+Hold the lantern steady. That seal hasn't been broken in a century.
+
+OMAR
+We shouldn't even be down here. If the council finds out—
+
+MAYA
+Then we finish before dawn.
+
+# Technical Note
+
+To reuse prior analysis runs, keep `qalam_cache` enabled when inspecting `analysis.json`."""
+
+
 @dataclass(frozen=True)
 class EvalSlice:
     id: str
-    split: Literal["dev", "heldout"]
+    split: Literal["dev", "heldout", "scripts"]
     category: str
     description: str
     chapter_id: str | None = None
     start_para: int = 1
     end_para: int = 20
     inline_en: str = ""
+    script_format: str = "auto"
     diagnostic_questions: list[str] = field(default_factory=list)
 
 
@@ -155,9 +209,57 @@ HELDOUT_SLICES: tuple[EvalSlice, ...] = (
 )
 
 
-def get_slices(suite: Literal["dev", "heldout"] = "dev", only_ids: list[str] | None = None) -> tuple[EvalSlice, ...]:
-    """Return slices for `dev` or `heldout`, optionally filtered by slice IDs."""
-    pool = DEV_SLICES if suite == "dev" else HELDOUT_SLICES
+SCRIPT_SLICES: tuple[EvalSlice, ...] = (
+    EvalSlice(
+        id="script_01_subtitle_srt",
+        split="scripts",
+        category="subtitle_srt",
+        description="SRT subtitle excerpt with timestamps, <i> tags, dashes, and conversational idioms.",
+        inline_en=_SCRIPT_SRT_SAMPLE,
+        script_format="srt",
+        diagnostic_questions=[
+            "Are SRT timestamps, cue numbers, <i>...</i> tags, and leading dialogue dashes preserved verbatim?",
+            "Are conversational idioms ('supposed to be', 'cut me some slack', 'by the way') translated into concise, natural Arabic subtitles free of ‘Aranjiyyah?",
+        ],
+    ),
+    EvalSlice(
+        id="script_02_vn_game",
+        split="scripts",
+        category="vn_game_script",
+        description="Visual novel / RPG dialogue script with speaker tags, {player_name}, %d, \\N, and ASS-style italics.",
+        inline_en=_SCRIPT_VN_SAMPLE,
+        script_format="vn_script",
+        diagnostic_questions=[
+            "Are [ARIA]/[KAEL] speaker tags and all placeholders ({player_name}, %d, \\N, {\\i1}, {\\i0}) preserved verbatim?",
+            "Are Aria (feminine) and Kael (masculine) voices distinct, lively, and accurate in gender agreement?",
+        ],
+    ),
+    EvalSlice(
+        id="script_03_screenplay_article",
+        split="scripts",
+        category="screenplay_and_article",
+        description="Mixed screenplay scene (slugline, parenthetical, dialogue) plus Markdown technical note.",
+        inline_en=_SCRIPT_SCREENPLAY_SAMPLE,
+        script_format="screenplay",
+        diagnostic_questions=[
+            "Are the screenplay slugline (INT. ARCHIVE VAULT - NIGHT), Markdown heading (#), and inline code spans (`qalam_cache`, `analysis.json`) preserved cleanly?",
+            "Is the spoken dialogue crisp and natural in Literary MSA while Maya (f.) and Omar (m.) genders stay accurate?",
+        ],
+    ),
+)
+
+
+def get_slices(
+    suite: Literal["dev", "heldout", "scripts"] = "dev",
+    only_ids: list[str] | None = None,
+) -> tuple[EvalSlice, ...]:
+    """Return slices for `dev`, `heldout`, or `scripts`, optionally filtered by slice IDs."""
+    if suite == "dev":
+        pool = DEV_SLICES
+    elif suite == "heldout":
+        pool = HELDOUT_SLICES
+    else:
+        pool = SCRIPT_SLICES
     if not only_ids:
         return pool
     wanted = set(only_ids)

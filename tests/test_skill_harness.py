@@ -117,3 +117,66 @@ def test_skill_cli_roundtrip(tmp_path: Path) -> None:
     )
     assert r2.exit_code == 0, r2.output
     assert out_md.exists()
+
+
+def test_strict_style_guards_flag_calques_and_slang(tmp_path: Path) -> None:
+    pipe = _setup_project(tmp_path)
+    work = tmp_path / "strict_work"
+    prepare_skill_workspace(pipe, "ch01", work)
+    (work / "batch_001.txt").write_text(
+        "P001 | أُسقطت القلعة من قِبل العدو في برج المراقبة.\n"
+        "P002 | فقالت: «خلّونا نرتّب الأمور».\n"
+        "P003 | هبّت الريحُ العليلة في صمت.\n",
+        encoding="utf-8",
+    )
+    chk_off = check_skill_workspace(pipe, work, strict_style_guards=False)
+    assert chk_off["ok"] is True
+
+    chk_on = check_skill_workspace(pipe, work, strict_style_guards=True)
+    assert chk_on["ok"] is False
+    codes = {(f["id"], f["code"]) for f in chk_on["flags"]}
+    assert ("P001", "aranjiyyah-high") in codes
+    assert ("P002", "colloquial-slang") in codes
+    assert not any(f["id"] == "P003" for f in chk_on["flags"])
+
+
+def test_prepare_with_brief_and_address_map(tmp_path: Path) -> None:
+    from qalam.models import LLMResponse
+
+    class _FakeBrief:
+        def complete(self, *args, **kwargs) -> LLMResponse:
+            return LLMResponse(content="- Keep Rem feminine.\n- Avoid English calques.", provider="m", model="m")
+
+    pipe = _setup_project(tmp_path)
+    chars = pipe.load_characters()
+    chars.characters[0].address_map = {"Subaru": "سوبارو-كن"}
+    pipe.save_characters(chars)
+    work = tmp_path / "brief_work"
+    prepare_skill_workspace(pipe, "ch01", work, brief_provider=_FakeBrief())
+    assert (work / "brief.md").exists()
+    ctx = (work / "context.md").read_text(encoding="utf-8")
+    assert "Address map: Subaru: سوبارو-كن" in ctx
+    assert "## Pre-Translation Literary Brief" in ctx
+
+
+def test_critic_flag_paragraphs_caps_and_filters(tmp_path: Path) -> None:
+    from qalam.models import LLMResponse
+    from qalam.skill_harness import critic_flag_paragraphs
+
+    class _FakeCritic:
+        def complete(self, *args, **kwargs) -> LLMResponse:
+            payload = {
+                "flags": [
+                    {"id": "P001", "code": "critic-major", "detail": "d1"},
+                    {"id": "P999", "code": "critic-major", "detail": "invalid"},
+                    {"id": "P002", "code": "critic-major", "detail": "d2"},
+                    {"id": "P003", "code": "critic-major", "detail": "d3"},
+                    {"id": "P004", "code": "critic-major", "detail": "d4"},
+                    {"id": "P005", "code": "critic-major", "detail": "d5"},
+                ]
+            }
+            return LLMResponse(content=json.dumps(payload), provider="m", model="m")
+
+    rows = {f"P{i:03d}": f"نص {i}" for i in range(1, 6)}
+    flags = critic_flag_paragraphs("src", rows, "ctx", _FakeCritic(), max_flags=4)
+    assert [f["id"] for f in flags] == ["P001", "P002", "P003", "P004"]

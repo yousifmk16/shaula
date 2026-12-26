@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import re
 
-# Match inline code spans, URLs, or Markdown links to skip safely
-_PROTECTED_RE = re.compile(r"(`[^`]+`|https?://\S+|\[[^\]]+\]\([^)]+\))")
+from qalam.formats import PROTECTED_TOKEN_RE
+
+# Match inline code spans, URLs, Markdown links, HTML/ASS tags, placeholders, and timestamps
+_PROTECTED_RE = PROTECTED_TOKEN_RE
 _AR_CHAR = r"[\u0621-\u064A\u064B-\u0652]"
 
 _LATIN_COMMA_RE = re.compile(rf"({_AR_CHAR}),")

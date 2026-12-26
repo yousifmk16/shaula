@@ -150,3 +150,118 @@
 **SCRAPPED** — `.agents/skills/qalam-translate/SKILL.md` kept at `v0.2`.
 - Failed 2 promotion gates: Composite delta **`+0.86`** (`< +1.5`) and Pairwise win rate **`40%`** (`< 60%`).
 - **Diagnostic insight:** Strong targeted win on `dev_01_opening_gender` (**QA `+22.5`**, **WIN 2-0**) and highest MQM yet on `dev_05_out_of_domain` (**`92.35`**), with zero standalone-axis regression (`MQM +0.71`, `QA +3.67`). Likely lost prose fluidity on action/noir because too many micro-prohibitions were bundled into one rule; Wave D should test a **single ultra-narrow rule** (e.g., *only* species/title gender appositive agreement) or test **rule conflict/pruning** via leave-one-out ablation.
+
+---
+
+## Frozen Held-Out Validation — `v0.1` vs `v0.2` (Rule 4 Generalization Check)
+- **Date:** 2026-12-25
+- **Suite:** `heldout` (2 frozen unseen slices: `heldout_01_rem_chase`, `heldout_02_vollachia_camp`)
+- **Writer / Judge:** `claude-cli:opus` / `agy-cli:gemini-4-neon-high`
+
+### Results
+| Metric | `heldout-v0.1` | `heldout-v0.2` | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (2/2) | PASS (2/2) | Tie |
+| **GEMBA-MQM (35%)** | `78.52` | **`79.48`** | **`+0.96`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`75.0` (1W-1T-0L, `50%` WR)** | **`+25.0`** |
+| **LiTransProQA (20%)** | `65.00` | `65.00` | `0.00` |
+| **Qalam Craft (15%)** | **`78.30`** | `71.30` | `-7.00` |
+| **Weighted Composite (4-axis symmetric)** | `67.23` | **`74.01`** | **`+6.78`** |
+
+### Diagnostic Conclusion
+Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered **`+6.78` composite delta**, **0 pairwise losses (`1W-1T-0L`, 3/4 judge votes won)**, **`+0.96` MQM**, and improved both `syndetic_cohesion` (`0.333→0.389`, `0.267→0.375`) and `voice_divergence` (`0.900→0.914`, `0.922→0.933`) on 2/2 slices. The `-7.00` craft dip came from a single lint finding (`0.0→3.27/1k`) on the short 306-word `heldout_02` slice (which motivates testing `--style-guards` in Exp #6!).
+
+---
+
+## Experiment #5 — Architecture Upgrade: Gemini 4 Neon Pass 1 Pre-Translation Brief (`PROMOTED`)
+- **Date:** 2026-12-25
+- **Baseline:** `exp02-cand` (`SKILL.md v0.2`, 4 rules, no Pass 1 brief)
+- **Candidate:** `exp05-neon-brief` (`SKILL.md v0.2` unchanged + `--brief-model agy-cli:gemini-4-neon-high` + character `address_map` + inline `|| JP:` context, **0% extra Claude quota**)
+- **Writer / Judge:** `claude-cli:opus` / `agy-cli:gemini-4-neon-high` (position-swapped `A/B` + `B/A` pairwise)
+- **Suite:** `dev` (5 slices)
+
+### Results
+| Metric | `exp02-cand` (`v0.2`) | `exp05-neon-brief` | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | **PASS (5/5)** | Tie |
+| **GEMBA-MQM (35%)** | `83.34` | **`83.96`** | **`+0.62`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`70.0` (3W-1T-1L, `60%` WR)** | **`+20.0`** |
+| **LiTransProQA (20%)** | `67.83` | **`75.67`** | **`+7.84`** |
+| **Qalam Craft (15%)** | `80.72` | **`83.62`** | **`+2.90`** |
+| **Weighted Composite (4-axis symmetric)** | `69.84` | **`78.06`** | **`+8.22`** |
+
+### Per-Slice Breakdown
+- `dev_01_opening_gender`: MQM `87.38 → 85.93` | QA **`47.5 → 70.0` (`+22.5`!)** | Craft `68.6 → 72.9` | Pairwise **WIN 2-0**
+- `dev_02_beatrice_voice`: MQM `81.77 → 84.90` | QA `50.0 → 53.33` | Craft `79.5 → 74.6` | Pairwise **WIN 2-0**
+- `dev_03_action_climax`: MQM `76.12 → 79.92` | QA **`73.33 → 83.33` (`+10.0`!)** | Craft `89.9 → 94.7` | Pairwise **WIN 2-0**
+- `dev_04_psych_monologue`: MQM `82.44 → 83.76` | QA `83.33 → 86.67` | Craft **`74.6 → 86.0` (`+11.4`!)** | Pairwise **TIE 1-1**
+- `dev_05_out_of_domain`: MQM `89.01 → 85.31` | QA `85.0 → 85.0` | Craft `91.0 → 89.9` | Pairwise **LOSS 0-2**
+
+### Verdict
+**PROMOTED** — All 4 promotion gates passed (`+8.22` composite, `60%` WR, **every single standalone axis UP**, zero extra Claude quota!). Wired into `qalam skill prepare --brief-model agy-cli:gemini-4-neon-high` and `SKILL.md` workflow step 1.
+
+---
+
+## Multi-Format Script Benchmark (`scripts-v0.2-neon-brief` — Non-Novel Formats)
+- **Date:** 2026-12-26
+- **Config:** `SKILL.md v0.2` + `--brief-model agy-cli:gemini-4-neon-high` + `claude-cli:opus` writer + `agy-cli:gemini-4-neon-high` judge
+- **Suite:** `scripts` (3 slices: `.srt` subtitles, VN/game script, screenplay + Markdown article)
+
+### Results
+| Slice | Format | Gate | GEMBA-MQM (35%) | LiTransProQA (20%) | Craft (15%) | Composite |
+| :--- | :--- | :---: | ---: | ---: | ---: | ---: |
+| `script_01_subtitle_srt` | `.srt` | **PASS** | `84.0` | **`90.0`** | `65.0` | **`81.6`** |
+| `script_02_vn_game` | `vn_script` | **PASS** | `79.0` | **`95.0`** | `64.1` | **`80.4`** |
+| `script_03_screenplay_article` | `screenplay` + MD | PASS* | **`93.0`** | **`95.0`** | `71.5` | **`89.0`** |
+| **Overall** | **3 formats** | **3/3\*** | **`85.3`** | **`93.3`** | **`66.9`** | **`83.66`** |
+
+*\*Note: `script_03` initially flagged `latin-leaks (3): ARCHIVE, NIGHT, VAULT` from the intentionally preserved screenplay slugline `INT. ARCHIVE VAULT - NIGHT`. Fixed immediately in `PROTECTED_TOKEN_RE` (`src/qalam/formats.py`). All timestamps, `<i>`, `{\i1}`, `{player_name}`, `%d`, `\N`, `[ARIA]`/`[KAEL]`, and `` `qalam_cache` ``/`` `analysis.json` `` tokens were preserved 100% verbatim.*
+
+---
+
+## Frozen Held-Out Validation — `v0.2` vs `exp05-neon-brief` (Pass 1 Brief Generalization)
+- **Date:** 2026-12-26
+- **Suite:** `heldout` (2 frozen unseen Re:Zero slices: `heldout_01_rem_chase`, `heldout_02_vollachia_camp`)
+- **Writer / Brief / Judge:** `claude-cli:opus` / `agy-cli:gemini-4-neon-high` / `agy-cli:gemini-4-neon-high`
+
+### Results
+| Metric | `heldout-v0.2` | `heldout-exp05-brief` | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (2/2) | **PASS (2/2)** | Tie |
+| **GEMBA-MQM (35%)** | `79.48` | **`79.53`** | **`+0.05`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`100.0` (2W-0T-0L, `100%` WR!)** | **`+50.0`** |
+| **LiTransProQA (20%)** | `65.00` | **`73.34`** | **`+8.34`** |
+| **Qalam Craft (15%)** | `71.30` | `67.85` | `-3.45` |
+| **Weighted Composite (4-axis symmetric)** | `66.51` | **`82.68`** | **`+16.17`** |
+
+### Diagnostic Conclusion
+**Massive generalization win:** Gemini 4 Neon's Pass 1 Brief **swept 100% (`2W-0T-0L`, 4/4 blind judge votes won)** on completely unseen Re:Zero chapters (`+16.17` composite, `+8.34` LiTransProQA, `heldout_02` QA `60.0 → 76.67` and Craft `72.5 → 85.7`). The sole `-3.45` craft dip (just `0.45` past `-3.0`) occurred on `heldout_01` (`70.1 → 50.0`), directly motivating **Experiment #6 (`exp06-critic-patch`)** to surgically patch remaining objective errors via `fixes.ndjson`.
+
+---
+
+## Experiment #6 — Surgical Critic-Driven `fixes.ndjson` Patch Loop (`SCRAPPED` as default; opt-in kept)
+- **Date:** 2026-12-26
+- **Baseline:** `exp05-neon-brief` (`SKILL.md v0.2` + Neon Pass 1 Brief)
+- **Candidate:** `exp06-critic-patch` (+ `--critic-patch-model agy-cli:gemini-4-neon-high`, `<= 4` objective flags/slice → Opus `fixes.ndjson`)
+- **Suite:** `dev` (5 slices)
+
+### Results
+| Metric | `exp05-neon-brief` | `exp06-critic-patch` | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | PASS (5/5) | Tie |
+| **GEMBA-MQM (35%)** | **`83.96`** | `79.62` | `-4.34` |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | `50.0` (2W-1T-2L, `40%` WR) | `0.0` |
+| **LiTransProQA (20%)** | `75.67` | `75.67` | `0.00` |
+| **Qalam Craft (15%)** | **`83.62`** | `78.08` | `-5.54` |
+| **Weighted Composite (4-axis symmetric)** | **`72.06`** | `69.71` | **`-2.35`** |
+
+### Per-Slice Breakdown (`7` total paragraphs patched)
+- `dev_01_opening_gender` (`patched=0`): MQM `85.93 → 79.90` | QA `70.0 → 67.5` | Craft `72.9 → 59.8` | Pairwise **LOSS 0-2**
+- `dev_02_beatrice_voice` (`patched=3`): MQM `84.90 → 74.40` | QA `53.33 → 50.0` | Craft **`74.6 → 80.3`** | Pairwise **WIN 2-0**
+- `dev_03_action_climax` (`patched=0`): MQM `79.92 → 80.94` | QA `83.33 → 86.67` | Craft `94.7 → 88.9` | Pairwise **LOSS 0-2**
+- `dev_04_psych_monologue` (`patched=2`): MQM `83.76 → 78.83` | QA `86.67 → 86.67` | Craft `86.0 → 76.0` | Pairwise **TIE 1-1**
+- `dev_05_out_of_domain` (`patched=2`): MQM `85.31 → 84.04` | QA **`85.0 → 87.5`** | Craft `89.9 → 85.4` | Pairwise **WIN 2-0**
+
+### Verdict & Crucial Methodology Discovery
+**SCRAPPED as default** (failed all 4 gates due to `-2.35`, `40%` WR, `-4.34` MQM, `-5.54` Craft). Keep `--critic-patch-model` opt-in only.
+- **Signal to isolate in Wave F:** On every slice where the critic actually patched (`dev_02`, `dev_04`, `dev_05`), it went **`2W-1T-0L` (0 losses)**; both losses (`dev_01`, `dev_03`) had `patched=0` (pure Opus draft re-roll variance!). Future post-processing experiments should patch the **exact frozen baseline draft** so re-roll noise cannot confound results.

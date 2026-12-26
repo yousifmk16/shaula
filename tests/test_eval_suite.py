@@ -10,6 +10,7 @@ from qalam.eval import (
     DEV_SLICES,
     EVAL_WEIGHTS,
     HELDOUT_SLICES,
+    SCRIPT_SLICES,
     compute_mqm_score,
     decide_promotion,
     evaluate_pairwise_swapped,
@@ -169,3 +170,62 @@ def test_run_skill_eval_and_cli_mock(tmp_path: Path) -> None:
         )
     assert r_cli.exit_code == 0, r_cli.output
     assert "QalamEval Summary" in r_cli.output
+
+
+def test_run_skill_eval_rich_context_brief_and_style_guards(tmp_path: Path) -> None:
+    pipe = TranslationPipeline("ev-brief", projects_dir=tmp_path)
+    pipe.save_config(ProjectConfig(slug="ev-brief", title="Eval Brief"))
+
+    with patch("qalam.eval.runner.run_hard_gate", return_value={"passed": True, "reasons": [], "glossary_warnings": []}):
+        res = run_skill_eval(
+            pipe,
+            run_name="mock-brief",
+            suite="dev",
+            only_ids=["dev_05_out_of_domain"],
+            brief_spec="mock:mock-v1",
+            strict_style_guards=True,
+            output_root=tmp_path / "evals",
+            provider_override="mock",
+        )
+    assert res["hard_gate_passed"] is True
+    assert res["brief_model"] == "mock:mock-v1"
+    assert res["strict_style_guards"] is True
+    work_dir = tmp_path / "evals" / "mock-brief" / "dev_05_out_of_domain" / "work"
+    assert (work_dir / "brief.md").exists()
+    assert "## Pre-Translation Literary Brief" in (work_dir / "context.md").read_text(encoding="utf-8")
+
+
+def test_run_skill_eval_records_critic_patch_model(tmp_path: Path) -> None:
+    pipe = TranslationPipeline("ev-critic", projects_dir=tmp_path)
+    pipe.save_config(ProjectConfig(slug="ev-critic", title="Eval Critic"))
+
+    with patch("qalam.eval.runner.run_hard_gate", return_value={"passed": True, "reasons": [], "glossary_warnings": []}):
+        res = run_skill_eval(
+            pipe,
+            run_name="mock-critic",
+            suite="dev",
+            only_ids=["dev_05_out_of_domain"],
+            critic_patch_spec="mock:mock-v1",
+            output_root=tmp_path / "evals",
+            provider_override="mock",
+        )
+    assert res["hard_gate_passed"] is True
+    assert res["critic_patch_model"] == "mock:mock-v1"
+    assert res["patched_count"] == 0
+
+
+def test_scripts_suite_mock(tmp_path: Path) -> None:
+    assert len(SCRIPT_SLICES) == 3
+    pipe = TranslationPipeline("ev-scripts", projects_dir=tmp_path)
+    pipe.save_config(ProjectConfig(slug="ev-scripts", title="Eval Scripts"))
+
+    with patch("qalam.eval.runner.run_hard_gate", return_value={"passed": True, "reasons": [], "glossary_warnings": []}):
+        res = run_skill_eval(
+            pipe,
+            run_name="mock-scripts",
+            suite="scripts",
+            output_root=tmp_path / "evals",
+            provider_override="mock",
+        )
+    assert len(res["slices"]) == 3
+    assert res["hard_gate_passed"] is True

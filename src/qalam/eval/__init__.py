@@ -14,6 +14,7 @@ from qalam.eval.runner import run_skill_eval
 from qalam.eval.slices import (
     DEV_SLICES,
     HELDOUT_SLICES,
+    SCRIPT_SLICES,
     EvalSlice,
     get_slices,
     load_slice_sources,
@@ -23,6 +24,7 @@ __all__ = [
     "DEV_SLICES",
     "EVAL_WEIGHTS",
     "HELDOUT_SLICES",
+    "SCRIPT_SLICES",
     "EvalSlice",
     "compute_mqm_score",
     "compute_weighted_composite",

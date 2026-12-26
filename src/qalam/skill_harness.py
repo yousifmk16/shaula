@@ -12,22 +12,107 @@ import re
 from pathlib import Path
 from typing import Any
 
+from qalam.formats import (
+    PROTECTED_TOKEN_RE,
+    ParsedScript,
+    check_placeholder_parity,
+    format_guidance_note,
+    parse_script,
+    reassemble_script,
+)
+from qalam.llm.base import LLMProvider, extract_json_object
+from qalam.models import LLMMessage
 from qalam.pipeline.align import align_jp_for_en_range
 from qalam.pipeline.context_filter import filter_context_for_chunk
 from qalam.pipeline.engine import TranslationPipeline, split_paragraphs
-from qalam.style.linter import check_glossary_adherence
+from qalam.style.linter import check_glossary_adherence, lint_arabic_text
 from qalam.style.typography import normalize_arabic_typography
 from qalam.style.voice_audit import check_gender_agreement
 
 _ROW_RE = re.compile(r"^(P\d{3,})\s*\|\s*(.*)$")
-_PROTECTED_RE = re.compile(r"(`[^`]+`|https?://\S+)")
+_PROTECTED_RE = PROTECTED_TOKEN_RE
 _JP_SCRIPT_RE = re.compile(r"[\u3040-\u30FF\u4E00-\u9FFF]+")
 _LATIN_WORD_RE = re.compile(r"\b[A-Za-z]{4,}\b")
+_COLLOQUIAL_SLANG_RE = re.compile(
+    r"(?<!\w)(?:خلّونا|خلونا|ما\s+راح|سوّينا|سوينا|هالشي|إيش|ليش|عشان|علشان|كده|برضو)(?!\w)"
+)
+
+
+def generate_literary_brief(
+    en_text: str,
+    jp_text: str,
+    context_md: str,
+    brief_provider: LLMProvider,
+) -> str:
+    """Produce a concise Pass 1 literary trap brief (< 1,200 chars, NO full translation)."""
+    jp_block = f"\n\n[JAPANESE SOURCE]\n{jp_text[:3000]}" if jp_text.strip() else ""
+    prompt = (
+        "You are a senior Arabic literary translation director preparing a compact Pass 1 brief "
+        "for a literary translator (do NOT translate the full passage).\n"
+        "Output AT MOST 8 concise bullet points (under 1,200 characters total) flagging ONLY concrete "
+        "traps actually present in this excerpt:\n"
+        "1. Grammatical gender / species-title agreement traps (e.g., female characters/creatures).\n"
+        "2. Non-literal English/JP idioms or morphological pitfalls, with brief Literary Arabic equivalents.\n"
+        "3. Character voice & register cues inside cohesive Literary MSA (adapt verbal tics idiomatically; NO regional slang).\n"
+        "4. Subtle English-syntax calque warnings present in the source phrasing.\n"
+        "Never suggest banned ‘Aranjiyyah calques (e.g., حرفيًا، كان يُفترض أن، أخذ على محمل الجد، بحق السماء/الجحيم) in your Arabic examples.\n"
+        f"\n[CONTEXT]\n{context_md[:1500]}\n\n[ENGLISH SOURCE]\n{en_text[:3800]}{jp_block}"
+    )
+    resp = brief_provider.complete([LLMMessage(role="user", content=prompt)])
+    brief = resp.content.strip()
+    return brief[:1200].strip()
 
 
 def row_hash(text: str) -> str:
     """Return a stable 6-char SHA-256 fingerprint for a paragraph string."""
     return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:6]
+
+
+def critic_flag_paragraphs(
+    input_txt: str,
+    rows: dict[str, str],
+    context_md: str,
+    critic_provider: LLMProvider,
+    *,
+    max_flags: int = 4,
+) -> list[dict[str, str]]:
+    """Ask a critic model to flag <= max_flags paragraph IDs with objective critical/major defects only."""
+    ar_lines = "\n".join(f"{pid} | {rows[pid]}" for pid in rows if rows[pid].strip())
+    prompt = (
+        "You are a surgical Arabic literary translation QA critic.\n"
+        f"Compare the indexed source and Arabic draft and flag AT MOST {max_flags} paragraph IDs "
+        "that contain OBJECTIVE critical or major defects ONLY:\n"
+        "- (a) grammatical gender or morphology error (e.g., wrong participle or masc/fem clash)\n"
+        "- (b) mistranslated idiom, wrong referent, or factual omission\n"
+        "- (c) blatant ‘Aranjiyyah calque (e.g., كان يُفترض أن، أخذ على محمل الجد، بحق السماء، حتى لو...فـ)\n"
+        "- (d) jarring colloquial slang leak in Literary MSA\n"
+        'Return {"flags": []} if all paragraphs are clean. NEVER flag stylistic preferences.\n'
+        'Return ONLY raw JSON: {"flags": [{"id": "P001", "code": "critic-major", "detail": "..."}]}'
+        f"\n\n[CONTEXT]\n{context_md[:1800]}\n\n[SOURCE]\n{input_txt[:4200]}\n\n[ARABIC DRAFT]\n{ar_lines[:4800]}"
+    )
+    resp = critic_provider.complete([LLMMessage(role="user", content=prompt)], json_mode=True)
+    data = extract_json_object(resp.content)
+    out: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for item in list(data.get("flags") or []):
+        if not isinstance(item, dict):
+            continue
+        pid = str(item.get("id", "")).strip()
+        if pid not in rows or pid in seen:
+            continue
+        seen.add(pid)
+        detail = str(item.get("detail", "")).strip() or "Objective major defect flagged by critic."
+        out.append(
+            {
+                "id": pid,
+                "token": f"{pid}@{row_hash(rows[pid])}",
+                "code": str(item.get("code", "critic-major")).strip() or "critic-major",
+                "detail": detail,
+            }
+        )
+        if len(out) >= max_flags:
+            break
+    return out
 
 
 def prepare_skill_workspace(
@@ -37,18 +122,22 @@ def prepare_skill_workspace(
     *,
     max_paragraphs: int | None = None,
     batch_size: int = 120,
+    brief_provider: LLMProvider | None = None,
+    script_format: str = "auto",
 ) -> dict[str, Any]:
     """Prepare compact `context.md`, indexed `input.txt`, and `meta.json` for skill-driven translation."""
     source_en, source_jp = pipeline._load_sources(chapter_id)
     glossary = pipeline.load_glossary()
     characters = pipeline.load_characters()
 
-    en_paras = split_paragraphs(source_en) if source_en.strip() else []
+    parsed_en = parse_script(source_en, fmt=script_format) if source_en.strip() else None
+    en_paras = parsed_en.units if parsed_en else []
     jp_paras = split_paragraphs(source_jp) if source_jp.strip() else []
+    detected_fmt = parsed_en.format if parsed_en else "novel"
 
     if en_paras:
         selected_en = en_paras[:max_paragraphs] if max_paragraphs else en_paras
-        if jp_paras:
+        if jp_paras and detected_fmt == "novel":
             selected_jp = align_jp_for_en_range(en_paras, jp_paras, 0, len(selected_en))
         else:
             selected_jp = []
@@ -66,11 +155,17 @@ def prepare_skill_workspace(
 
     # Compact context.md (only terms/characters appearing in this slice)
     ctx_lines = [f"# Qalam Context — {chapter_id}", ""]
+    fmt_note = format_guidance_note(detected_fmt)
+    if fmt_note:
+        ctx_lines.extend(["## Format Guidance", f"- {fmt_note}", ""])
     if f_chars.characters:
         ctx_lines.append("## Characters")
         for c in f_chars.characters:
             voice = f" — {c.voice_notes}" if c.voice_notes else ""
             ctx_lines.append(f"- {c.name_en} → **{c.name_ar}** ({c.gender}){voice}")
+            if c.address_map:
+                addr_str = "; ".join(f"{k}: {v}" for k, v in list(c.address_map.items())[:6])
+                ctx_lines.append(f"  - Address map: {addr_str}")
         ctx_lines.append("")
     if f_glossary.entries:
         ctx_lines.append("## Glossary")
@@ -78,7 +173,12 @@ def prepare_skill_workspace(
             jp_part = f" | {e.jp}" if e.jp else ""
             ctx_lines.append(f"- {e.en}{jp_part} → **{e.ar}**")
         ctx_lines.append("")
-    (workdir / "context.md").write_text("\n".join(ctx_lines).strip() + "\n", encoding="utf-8")
+    context_md = "\n".join(ctx_lines).strip() + "\n"
+    if brief_provider is not None:
+        brief = generate_literary_brief(slice_en, slice_jp, context_md, brief_provider)
+        (workdir / "brief.md").write_text(brief + "\n", encoding="utf-8")
+        context_md = context_md.rstrip() + f"\n\n## Pre-Translation Literary Brief\n{brief}\n"
+    (workdir / "context.md").write_text(context_md, encoding="utf-8")
 
     # Indexed input.txt: P001 | <source> (plus aligned JP reference when concise & matched)
     use_inline_jp = bool(selected_en and selected_jp and len(selected_jp) == len(selected_en))
@@ -97,8 +197,11 @@ def prepare_skill_workspace(
 
     meta = {
         "chapter_id": chapter_id,
+        "script_format": detected_fmt,
         "total_paragraphs": len(expected_ids),
         "expected_ids": expected_ids,
+        "source_units": list(primary),
+        "skeleton": parsed_en.skeleton if (parsed_en and detected_fmt != "novel" and not max_paragraphs) else {},
         "batch_size": batch_size,
         "source_en": slice_en,
         "source_jp": slice_jp,
@@ -137,9 +240,12 @@ def apply_ndjson_patch(rows: dict[str, str], patch_path: Path | None) -> int:
     applied = 0
     for raw_line in patch_path.read_text(encoding="utf-8").splitlines():
         line = raw_line.strip()
-        if not line:
+        if not line or line.startswith("```"):
             continue
-        obj = json.loads(line)
+        try:
+            obj = json.loads(line)
+        except json.JSONDecodeError:
+            continue
         if isinstance(obj, list) and len(obj) >= 2:
             pid, text = str(obj[0]).strip(), str(obj[1]).strip()
         elif isinstance(obj, dict) and "id" in obj and "text" in obj:
@@ -157,11 +263,16 @@ def check_skill_workspace(
     *,
     patch_path: Path | None = None,
     keep_tokens: tuple[str, ...] = (),
+    strict_style_guards: bool = False,
 ) -> dict[str, Any]:
     """Run minimal, high-precision deterministic guards on indexed `batch_*.txt` rows."""
     meta = json.loads((workdir / "meta.json").read_text(encoding="utf-8"))
     expected_ids: list[str] = list(meta["expected_ids"])
     expected_set = set(expected_ids)
+    source_units: list[str] = list(meta.get("source_units") or [])
+    src_by_id = {
+        pid: source_units[i] for i, pid in enumerate(expected_ids) if i < len(source_units)
+    }
     kept = set(keep_tokens)
 
     rows = parse_batch_files(workdir)
@@ -189,6 +300,22 @@ def check_skill_workspace(
             continue
 
         cleaned = _PROTECTED_RE.sub("", ar)
+        if pid in src_by_id:
+            missing_toks, extra_toks = check_placeholder_parity(src_by_id[pid], ar)
+            if missing_toks or extra_toks:
+                parts = []
+                if missing_toks:
+                    parts.append(f"missing {', '.join(missing_toks[:4])}")
+                if extra_toks:
+                    parts.append(f"extra {', '.join(extra_toks[:4])}")
+                flags.append(
+                    {
+                        "id": pid,
+                        "token": tok,
+                        "code": "placeholder-mismatch",
+                        "detail": "; ".join(parts),
+                    }
+                )
         jp_hits = _JP_SCRIPT_RE.findall(cleaned)
         if jp_hits:
             flags.append(
@@ -227,6 +354,28 @@ def check_skill_workspace(
                     "detail": f"«{gm['verb']} {gm['character']}» (expected {gm['expected_gender']})",
                 }
             )
+        if strict_style_guards:
+            lint_res = lint_arabic_text(ar)
+            for f in lint_res.findings:
+                if f.severity == "high":
+                    flags.append(
+                        {
+                            "id": pid,
+                            "token": tok,
+                            "code": "aranjiyyah-high",
+                            "detail": f"«{f.matched_text}» — {f.suggestion}",
+                        }
+                    )
+            slang_hits = sorted(set(_COLLOQUIAL_SLANG_RE.findall(cleaned)))
+            if slang_hits:
+                flags.append(
+                    {
+                        "id": pid,
+                        "token": tok,
+                        "code": "colloquial-slang",
+                        "detail": f"Regional slang in MSA prose: {', '.join(slang_hits[:3])}",
+                    }
+                )
 
     for pid in sorted(set(rows) - expected_set):
         flags.append(
@@ -260,10 +409,15 @@ def finish_skill_workspace(
     patch_path: Path | None = None,
     keep_tokens: tuple[str, ...] = (),
     allow_flags: bool = False,
+    strict_style_guards: bool = False,
 ) -> dict[str, Any]:
     """Assemble verified `P001..PNNN` paragraphs into normalized Arabic Markdown."""
     report = check_skill_workspace(
-        pipeline, workdir, patch_path=patch_path, keep_tokens=keep_tokens
+        pipeline,
+        workdir,
+        patch_path=patch_path,
+        keep_tokens=keep_tokens,
+        strict_style_guards=strict_style_guards,
     )
     if not report["ok"] and not allow_flags:
         return {**report, "written": False, "output": str(out_path)}
@@ -272,7 +426,17 @@ def finish_skill_workspace(
     rows = parse_batch_files(workdir)
     apply_ndjson_patch(rows, patch_path)
 
-    assembled = "\n\n".join(rows[pid] for pid in meta["expected_ids"] if pid in rows and rows[pid].strip())
+    fmt = meta.get("script_format", "novel")
+    skeleton = meta.get("skeleton") or {}
+    if fmt != "novel" and skeleton:
+        parsed = ParsedScript(
+            format=fmt,
+            units=list(meta.get("source_units") or []),
+            skeleton=skeleton,
+        )
+        assembled = reassemble_script(parsed, rows, meta["expected_ids"])
+    else:
+        assembled = "\n\n".join(rows[pid] for pid in meta["expected_ids"] if pid in rows and rows[pid].strip())
     normalized, typo_fixes = normalize_arabic_typography(assembled.strip() + "\n")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(normalized, encoding="utf-8")

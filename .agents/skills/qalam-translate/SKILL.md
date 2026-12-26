@@ -10,7 +10,7 @@ metadata:
 Only proven rules live here. Do not add stylistic rules unless they win a controlled blind A/B test in `EXPERIMENTS.md`.
 
 ## Workflow
-1. **Prepare:** `uv run qalam skill prepare <slug> -c <chapter> --workdir <W>`
+1. **Prepare:** `uv run qalam skill prepare <slug> -c <chapter> --workdir <W> [--brief-model agy-cli:gemini-4-neon-high]`
 2. **Read** `<W>/context.md` (filtered characters, gender, glossary) and `<W>/input.txt` (`P001 | source`).
 3. **Translate** into `<W>/batch_001.txt` (one line per ID: `P001 | Arabic`). Keep every ID in exact order.
 4. **Check:** `uv run qalam skill check <slug> --workdir <W>`

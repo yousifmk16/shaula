@@ -16,6 +16,7 @@ from qalam.eval.metrics import (
     run_hard_gate,
 )
 from qalam.eval.slices import EvalSlice, get_slices, load_slice_sources
+from qalam.formats import format_guidance_note, parse_script
 from qalam.llm.base import LLMProvider
 from qalam.llm.factory import create_provider
 from qalam.models import CharacterStore, GlossaryStore, LLMMessage
@@ -24,7 +25,9 @@ from qalam.pipeline.engine import TranslationPipeline
 from qalam.skill_harness import (
     apply_ndjson_patch,
     check_skill_workspace,
+    critic_flag_paragraphs,
     finish_skill_workspace,
+    generate_literary_brief,
     parse_batch_files,
 )
 
@@ -40,8 +43,15 @@ def _prepare_slice_workspace(
     pipeline: TranslationPipeline,
     eval_slice: EvalSlice,
     workdir: Path,
+    *,
+    brief_provider: LLMProvider | None = None,
+    include_rich_context: bool = False,
+    is_mock: bool = False,
 ) -> tuple[str, str, list[str], GlossaryStore, CharacterStore]:
     source_en, source_jp, en_paras = load_slice_sources(pipeline, eval_slice)
+    parsed = parse_script(source_en, fmt=eval_slice.script_format) if eval_slice.script_format != "auto" else None
+    detected_fmt = parsed.format if parsed else "novel"
+    unit_list = parsed.units if parsed else en_paras
     glossary = pipeline.load_glossary()
     characters = pipeline.load_characters()
     if eval_slice.inline_en:
@@ -51,11 +61,17 @@ def _prepare_slice_workspace(
 
     workdir.mkdir(parents=True, exist_ok=True)
     ctx_lines = [f"# Qalam Context — {eval_slice.id}", ""]
+    fmt_note = format_guidance_note(detected_fmt)
+    if fmt_note:
+        ctx_lines.extend(["## Format Guidance", f"- {fmt_note}", ""])
     if f_chars.characters:
         ctx_lines.append("## Characters")
         for c in f_chars.characters:
             voice = f" — {c.voice_notes}" if c.voice_notes else ""
             ctx_lines.append(f"- {c.name_en} → **{c.name_ar}** ({c.gender}){voice}")
+            if include_rich_context and c.address_map:
+                addr_str = "; ".join(f"{k}: {v}" for k, v in list(c.address_map.items())[:6])
+                ctx_lines.append(f"  - Address map: {addr_str}")
         ctx_lines.append("")
     if f_glossary.entries:
         ctx_lines.append("## Glossary")
@@ -63,19 +79,41 @@ def _prepare_slice_workspace(
             jp_part = f" | {e.jp}" if e.jp else ""
             ctx_lines.append(f"- {e.en}{jp_part} → **{e.ar}**")
         ctx_lines.append("")
-    (workdir / "context.md").write_text("\n".join(ctx_lines).strip() + "\n", encoding="utf-8")
+    context_md = "\n".join(ctx_lines).strip() + "\n"
 
+    if include_rich_context and brief_provider is not None:
+        if is_mock:
+            brief = "- Keep character genders consistent.\n- Avoid literal English calques."
+        else:
+            brief = generate_literary_brief(source_en, source_jp, context_md, brief_provider)
+        (workdir / "brief.md").write_text(brief + "\n", encoding="utf-8")
+        context_md = context_md.rstrip() + f"\n\n## Pre-Translation Literary Brief\n{brief}\n"
+
+    (workdir / "context.md").write_text(context_md, encoding="utf-8")
+
+    jp_paras = source_jp.split("\n\n") if source_jp.strip() else []
+    use_inline_jp = bool(
+        include_rich_context and detected_fmt == "novel" and unit_list and jp_paras and len(jp_paras) == len(unit_list)
+    )
     expected_ids: list[str] = []
     input_lines: list[str] = []
-    for idx, text in enumerate(en_paras, start=1):
+    for idx, text in enumerate(unit_list, start=1):
         pid = f"P{idx:03d}"
         expected_ids.append(pid)
-        input_lines.append(f"{pid} | {text.replace(chr(10), ' ')}")
+        line = f"{pid} | {text.replace(chr(10), ' ')}"
+        if use_inline_jp:
+            jp_line = jp_paras[idx - 1].replace("\n", " ")
+            if len(jp_line) <= 260:
+                line += f" || JP: {jp_line}"
+        input_lines.append(line)
     (workdir / "input.txt").write_text("\n".join(input_lines) + "\n", encoding="utf-8")
     meta = {
         "chapter_id": eval_slice.chapter_id or eval_slice.id,
+        "script_format": detected_fmt,
         "total_paragraphs": len(expected_ids),
         "expected_ids": expected_ids,
+        "source_units": list(unit_list),
+        "skeleton": parsed.skeleton if (parsed and detected_fmt != "novel") else {},
         "batch_size": max(len(expected_ids), 1),
         "source_en": source_en,
         "source_jp": source_jp,
@@ -92,6 +130,8 @@ def _translate_slice_with_skill(
     out_path: Path,
     *,
     is_mock: bool = False,
+    strict_style_guards: bool = False,
+    critic_provider: LLMProvider | None = None,
 ) -> tuple[str, dict[str, str], dict[str, Any]]:
     meta = json.loads((workdir / "meta.json").read_text(encoding="utf-8"))
     context_md = (workdir / "context.md").read_text(encoding="utf-8")
@@ -120,12 +160,24 @@ def _translate_slice_with_skill(
         batch_text = resp.content.strip() + "\n"
 
     (workdir / "batch_001.txt").write_text(batch_text, encoding="utf-8")
-    chk = check_skill_workspace(pipeline, workdir)
+    chk = check_skill_workspace(pipeline, workdir, strict_style_guards=strict_style_guards)
+    all_flags = list(chk["flags"])
+    if critic_provider is not None and not is_mock:
+        cur_rows = parse_batch_files(workdir)
+        c_flags = critic_flag_paragraphs(input_txt, cur_rows, context_md, critic_provider, max_flags=4)
+        (workdir / "critic_flags.json").write_text(
+            json.dumps(c_flags, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        seen_ids = {f["id"] for f in all_flags}
+        for cf in c_flags:
+            if cf["id"] not in seen_ids:
+                all_flags.append(cf)
+                seen_ids.add(cf["id"])
     patch_file: Path | None = None
-    if chk["flags"] and not is_mock:
-        flagged = "\n".join(f"- {f['id']} [{f['code']}]: {f['detail']}" for f in chk["flags"])
+    if all_flags and not is_mock:
+        flagged = "\n".join(f"- {f['id']} [{f['code']}]: {f['detail']}" for f in all_flags)
         src_map = {ln.split("|", 1)[0].strip(): ln for ln in input_txt.splitlines() if "|" in ln}
-        flagged_src = "\n".join(src_map.get(f["id"], f["id"]) for f in chk["flags"])
+        flagged_src = "\n".join(src_map.get(f["id"], f["id"]) for f in all_flags)
         presp = writer.complete(
             [
                 LLMMessage(
@@ -138,11 +190,19 @@ def _translate_slice_with_skill(
                 )
             ]
         )
+        patch_lines = [
+            ln for ln in presp.content.splitlines() if ln.strip() and not ln.strip().startswith("```")
+        ]
         patch_file = workdir / "fixes.ndjson"
-        patch_file.write_text(presp.content.strip() + "\n", encoding="utf-8")
+        patch_file.write_text("\n".join(patch_lines).strip() + "\n", encoding="utf-8")
 
     fin = finish_skill_workspace(
-        pipeline, workdir, out_path, patch_path=patch_file, allow_flags=True
+        pipeline,
+        workdir,
+        out_path,
+        patch_path=patch_file,
+        allow_flags=True,
+        strict_style_guards=strict_style_guards,
     )
     rows = parse_batch_files(workdir)
     apply_ndjson_patch(rows, patch_file)
@@ -161,25 +221,40 @@ def run_skill_eval(
     pipeline: TranslationPipeline,
     *,
     run_name: str,
-    suite: Literal["dev", "heldout"] = "dev",
+    suite: Literal["dev", "heldout", "scripts"] = "dev",
     skill_path: Path = Path(".agents/skills/qalam-translate/SKILL.md"),
     baseline_dir: Path | None = None,
     writer_spec: str = "claude-cli:opus",
     judge_spec: str = "agy-cli:gemini-4-neon-high",
+    brief_spec: str | None = None,
+    critic_patch_spec: str | None = None,
+    strict_style_guards: bool = False,
     output_root: Path = Path("exports/evals"),
     only_ids: list[str] | None = None,
     provider_override: str | None = None,
 ) -> dict[str, Any]:
     """Run the full weighted multi-test `QalamEval` suite and persist outputs + JSON report."""
     is_mock = provider_override == "mock"
+    brief_provider: LLMProvider | None = None
+    critic_provider: LLMProvider | None = None
     if is_mock:
         writer = create_provider("mock", "mock-v1")
         judge = create_provider("mock", "mock-v1")
+        if brief_spec:
+            brief_provider = create_provider("mock", "mock-v1")
+        if critic_patch_spec:
+            critic_provider = create_provider("mock", "mock-v1")
     else:
         wp, wm = _split_spec(writer_spec)
         jp, jm = _split_spec(judge_spec)
         writer = create_provider(wp, wm)
         judge = create_provider(jp, jm)
+        if brief_spec:
+            bp, bm = _split_spec(brief_spec)
+            brief_provider = create_provider(bp, bm)
+        if critic_patch_spec:
+            cp, cm = _split_spec(critic_patch_spec)
+            critic_provider = create_provider(cp, cm)
 
     skill_text = skill_path.read_text(encoding="utf-8") if skill_path.exists() else ""
     run_dir = output_root / run_name
@@ -192,14 +267,34 @@ def run_skill_eval(
         work = sdir / "work"
         out_md = sdir / "out.md"
         en_text, jp_text, expected_ids, f_glossary, f_chars = _prepare_slice_workspace(
-            pipeline, sl, work
+            pipeline,
+            sl,
+            work,
+            brief_provider=brief_provider,
+            include_rich_context=bool(brief_spec),
+            is_mock=is_mock,
         )
-        ar_text, rows, _fin = _translate_slice_with_skill(
-            writer, pipeline, skill_text, work, out_md, is_mock=is_mock
+        ar_text, rows, fin = _translate_slice_with_skill(
+            writer,
+            pipeline,
+            skill_text,
+            work,
+            out_md,
+            is_mock=is_mock,
+            strict_style_guards=strict_style_guards,
+            critic_provider=critic_provider,
         )
 
+        meta_slice = json.loads((work / "meta.json").read_text(encoding="utf-8"))
         hard_gate = run_hard_gate(
-            ar_text, expected_ids, rows, en_text, jp_text, f_glossary, f_chars
+            ar_text,
+            expected_ids,
+            rows,
+            en_text,
+            jp_text,
+            f_glossary,
+            f_chars,
+            source_units=list(meta_slice.get("source_units") or []) if meta_slice.get("script_format") != "novel" else None,
         )
         craft = evaluate_craft_axis(ar_text)
         if is_mock:
@@ -239,6 +334,7 @@ def run_skill_eval(
                 "litransproqa": qa,
                 "craft": craft,
                 "pairwise": pairwise,
+                "patched_count": int(fin.get("patched", 0)),
             }
         )
 
@@ -263,6 +359,10 @@ def run_skill_eval(
         "skill_path": str(skill_path),
         "writer": writer_spec,
         "judge": judge_spec,
+        "brief_model": brief_spec,
+        "critic_patch_model": critic_patch_spec,
+        "strict_style_guards": strict_style_guards,
+        "patched_count": sum(int(r.get("patched_count", 0)) for r in slice_results),
         "hard_gate_passed": all_passed,
         "axes": avg_axes,
         "weighted_composite": avg_comp,

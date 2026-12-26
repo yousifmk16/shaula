@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from qalam.formats import PROTECTED_TOKEN_RE, check_placeholder_parity
 from qalam.llm.base import LLMProvider, extract_json_object
 from qalam.models import CharacterStore, GlossaryStore, LLMMessage
 from qalam.pipeline.dedup import detect_chapter_duplicates
@@ -34,7 +35,7 @@ _MQM_SEVERITY_WEIGHTS: dict[str, float] = {
     "minor": 1.0,
 }
 
-_PROTECTED_RE = re.compile(r"(`[^`]+`|https?://\S+)")
+_PROTECTED_RE = PROTECTED_TOKEN_RE
 _JP_SCRIPT_RE = re.compile(r"[\u3040-\u30FF\u4E00-\u9FFF]+")
 _LATIN_WORD_RE = re.compile(r"\b[A-Za-z]{4,}\b")
 
@@ -47,6 +48,8 @@ def run_hard_gate(
     source_jp: str,
     glossary: GlossaryStore,
     characters: CharacterStore,
+    *,
+    source_units: list[str] | None = None,
 ) -> dict[str, Any]:
     """Deterministic zero-cost hard gate checked before trusting any score."""
     reasons: list[str] = []
@@ -65,6 +68,16 @@ def run_hard_gate(
     if lat_leaks:
         reasons.append(f"latin-leaks ({len(lat_leaks)}): {', '.join(lat_leaks[:3])}")
 
+    placeholder_errors = 0
+    if source_units:
+        for i, pid in enumerate(expected_ids):
+            if i < len(source_units) and pid in rows:
+                m_toks, e_toks = check_placeholder_parity(source_units[i], rows[pid])
+                if m_toks or e_toks:
+                    placeholder_errors += 1
+        if placeholder_errors:
+            reasons.append(f"placeholder-mismatch ({placeholder_errors})")
+
     unbalanced = check_guillemet_balance(ar_text)
     if unbalanced:
         reasons.append(f"unbalanced-quotes ({len(unbalanced)})")
@@ -77,8 +90,9 @@ def run_hard_gate(
     if dups:
         reasons.append(f"duplicates ({len(dups)})")
 
-    en_words = len(source_en.split()) if source_en.strip() else 0
-    ar_words = len(re.findall(r"[\u0621-\u064A]+", ar_text))
+    clean_en = _PROTECTED_RE.sub("", source_en)
+    en_words = len(re.findall(r"[A-Za-z]+", clean_en)) if clean_en.strip() else 0
+    ar_words = len(re.findall(r"[\u0621-\u064A]+", cleaned))
     ratio: float | None = None
     if en_words >= 40:
         ratio = round(ar_words / en_words, 3)
@@ -92,6 +106,7 @@ def run_hard_gate(
         "missing_ids": len(missing_ids),
         "extra_ids": len(extra_ids),
         "script_leaks": len(jp_leaks) + len(lat_leaks),
+        "placeholder_mismatches": placeholder_errors,
         "unbalanced_quotes": len(unbalanced),
         "gender_mismatches": len(gender_mismatches),
         "duplicates": len(dups),

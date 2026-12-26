@@ -27,7 +27,7 @@ from qalam.io.ingest import (
 from qalam.io.syosetsu import fetch_syosetsu_episodes
 from qalam.io.workbench import generate_workbench_html, serve_workbench
 from qalam.llm.base import ClaudeQuotaLimitError
-from qalam.llm.factory import check_provider_statuses
+from qalam.llm.factory import check_provider_statuses, create_provider
 from qalam.llm.providers import DEFAULT_MAX_5H_UTILIZATION, load_claude_quota
 from qalam.models import (
     CharacterProfile,
@@ -1051,12 +1051,24 @@ def skill_prepare(
     workdir: Path = typer.Option(..., "--workdir", "-w", help="Working directory for skill files."),
     max_paragraphs: int | None = typer.Option(None, "--max-paragraphs", help="Optional slice limit."),
     batch_size: int = typer.Option(120, "--batch-size", help="Paragraphs per batch."),
+    brief_model: str | None = typer.Option(
+        None, "--brief-model", help="Optional Pass 1 literary brief model spec (e.g. agy-cli:gemini-4-neon-high)."
+    ),
     projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
     """Prepare compact `context.md`, indexed `input.txt`, and `meta.json`."""
     pipe = _pipe(slug, projects_dir)
+    brief_provider = None
+    if brief_model:
+        bp, bm = brief_model.split(":", 1) if ":" in brief_model else (brief_model, "")
+        brief_provider = create_provider(bp.strip(), bm.strip())
     res = prepare_skill_workspace(
-        pipe, chapter, workdir, max_paragraphs=max_paragraphs, batch_size=batch_size
+        pipe,
+        chapter,
+        workdir,
+        max_paragraphs=max_paragraphs,
+        batch_size=batch_size,
+        brief_provider=brief_provider,
     )
     console.print(
         Panel(
@@ -1122,7 +1134,7 @@ def skill_finish(
 @app.command("eval-skill")
 def eval_skill_cmd(
     slug: str = typer.Argument(..., help="Project slug."),
-    suite: Literal["dev", "heldout"] = typer.Option("dev", "--suite", help="Eval split: dev or heldout."),
+    suite: Literal["dev", "heldout", "scripts"] = typer.Option("dev", "--suite", help="Eval split: dev, heldout, or scripts."),
     run_name: str = typer.Option("baseline-v0.1", "--run-name", help="Output folder name under --output-root."),
     skill_path: Path = typer.Option(
         Path(".agents/skills/qalam-translate/SKILL.md"), "--skill-path", help="Skill file to evaluate."
@@ -1132,6 +1144,15 @@ def eval_skill_cmd(
     ),
     writer: str = typer.Option("claude-cli:opus", "--writer", help="Writer model spec as provider:model."),
     judge: str = typer.Option("agy-cli:gemini-4-neon-high", "--judge", help="Judge model spec as provider:model."),
+    brief_model: str | None = typer.Option(
+        None, "--brief-model", help="Optional Pass 1 literary brief model spec (e.g. agy-cli:gemini-4-neon-high)."
+    ),
+    critic_patch_model: str | None = typer.Option(
+        None, "--critic-patch-model", help="Optional surgical critic model spec for <=4 fixes.ndjson flags."
+    ),
+    style_guards: bool = typer.Option(
+        False, "--style-guards", help="Enable high-precision ‘Aranjiyyah & colloquial-slang surgical patch guards."
+    ),
     slices: str = typer.Option("", "--slices", help="Optional comma-separated slice IDs."),
     output_root: Path = typer.Option(Path("exports/evals"), "--output-root", help="Root dir for eval outputs."),
     provider_override: str | None = typer.Option(None, "--provider-override", help="Override with mock for offline test."),
@@ -1148,6 +1169,9 @@ def eval_skill_cmd(
         baseline_dir=baseline_dir,
         writer_spec=writer,
         judge_spec=judge,
+        brief_spec=brief_model,
+        critic_patch_spec=critic_patch_model,
+        strict_style_guards=style_guards,
         output_root=output_root,
         only_ids=only_ids,
         provider_override=provider_override,
