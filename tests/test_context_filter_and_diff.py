@@ -3,8 +3,8 @@
 import json
 from pathlib import Path
 
-from qalam.io.diff_report import generate_diff_html
-from qalam.models import (
+from shaula.io.diff_report import generate_diff_html
+from shaula.models import (
     ChapterAnalysis,
     CharacterProfile,
     CharacterStore,
@@ -13,9 +13,9 @@ from qalam.models import (
     ProjectConfig,
     SceneBrief,
 )
-from qalam.pipeline.context_filter import filter_context_for_chunk
-from qalam.pipeline.engine import TranslationPipeline
-from qalam.pipeline.prompts import build_writer_messages
+from shaula.pipeline.context_filter import filter_context_for_chunk
+from shaula.pipeline.engine import TranslationPipeline
+from shaula.pipeline.prompts import build_writer_messages
 
 
 def test_dynamic_context_filter_and_address_matrix_prompt() -> None:

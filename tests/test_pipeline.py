@@ -4,15 +4,15 @@ import json
 import zipfile
 from pathlib import Path
 
-from qalam.io.export import export_epub, export_html, export_markdown
-from qalam.models import (
+from shaula.io.export import export_epub, export_html, export_markdown
+from shaula.models import (
     CharacterProfile,
     CharacterStore,
     GlossaryEntry,
     GlossaryStore,
     ProjectConfig,
 )
-from qalam.pipeline.engine import TranslationPipeline
+from shaula.pipeline.engine import TranslationPipeline
 
 
 def _seed_temp_project(tmp_path: Path) -> TranslationPipeline:

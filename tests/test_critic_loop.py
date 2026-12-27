@@ -6,17 +6,17 @@ from unittest.mock import patch
 
 from typer.testing import CliRunner
 
-from qalam.cli import app
-from qalam.models import (
+from shaula.cli import app
+from shaula.models import (
     ChapterAnalysis,
     CharacterStore,
     GlossaryStore,
     LLMResponse,
     ProjectConfig,
 )
-from qalam.pipeline.engine import TranslationPipeline
-from qalam.pipeline.prompts import build_critic_polish_messages, build_editor_messages
-from qalam.style.linter import lint_arabic_text
+from shaula.pipeline.engine import TranslationPipeline
+from shaula.pipeline.prompts import build_critic_polish_messages, build_editor_messages
+from shaula.style.linter import lint_arabic_text
 
 runner = CliRunner()
 
@@ -105,7 +105,7 @@ def test_critic_polish_chapter_skip_and_apply(tmp_path: Path) -> None:
         provider="mock",
         model="mock-v1",
     )
-    with patch("qalam.llm.providers.MockProvider.complete", return_value=fake_resp):
+    with patch("shaula.llm.providers.MockProvider.complete", return_value=fake_resp):
         res_apply = pipe.critic_polish_chapter("ch01", target_score=90, provider_override="mock")
     assert res_apply["polished"] is True
     assert len(res_apply["applied_fixes"]) == 1

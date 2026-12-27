@@ -6,21 +6,21 @@ from unittest.mock import MagicMock, patch
 
 from pypdf import PdfWriter
 
-from qalam.io.ingest import (
+from shaula.io.ingest import (
     _clean_pdf_pages_to_text,
     extract_epub_chapter,
     extract_pdf_chapter,
     list_epub_chapters,
     list_pdf_chapters,
 )
-from qalam.models import (
+from shaula.models import (
     CharacterProfile,
     CharacterStore,
     GlossaryEntry,
     GlossaryStore,
     ProjectConfig,
 )
-from qalam.pipeline.engine import TranslationPipeline
+from shaula.pipeline.engine import TranslationPipeline
 
 
 def test_clean_pdf_pages_reflows_and_strips_headers_and_page_numbers() -> None:
@@ -54,7 +54,7 @@ def test_list_and_extract_pdf_chapters_with_mocked_reader(tmp_path: Path) -> Non
     mock_reader.pages = [page1, page2]
     mock_reader.outline = []
 
-    with patch("qalam.io.ingest.PdfReader", return_value=mock_reader):
+    with patch("shaula.io.ingest.PdfReader", return_value=mock_reader):
         chapters = list_pdf_chapters(pdf_path)
         assert len(chapters) == 2
         assert chapters[0]["title"] == "Chapter 1 – Initiation"

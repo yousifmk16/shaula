@@ -4,7 +4,7 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from qalam.cli import app
+from shaula.cli import app
 
 runner = CliRunner()
 

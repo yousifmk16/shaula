@@ -10,17 +10,17 @@ from unittest.mock import patch
 import httpx
 from typer.testing import CliRunner
 
-from qalam.cli import app
-from qalam.drop import (
+from shaula.cli import app
+from shaula.drop import (
     auto_detect_project,
     default_output_path,
     translate_file,
     watch_drop_folder,
 )
-from qalam.io.dropzone import create_dropzone_server, get_dropzone_html
-from qalam.llm.base import ClaudeQuotaLimitError
-from qalam.models import ProjectConfig
-from qalam.pipeline.engine import TranslationPipeline
+from shaula.io.dropzone import create_dropzone_server, get_dropzone_html
+from shaula.llm.base import ClaudeQuotaLimitError
+from shaula.models import ProjectConfig
+from shaula.pipeline.engine import TranslationPipeline
 
 runner = CliRunner()
 
@@ -87,7 +87,7 @@ def test_watch_drop_folder_once_and_quota_pause(tmp_path: Path) -> None:
     # Quota limit leaves file untouched in inbox/
     src2 = inbox / "paused.txt"
     src2.write_text("Second note waiting for reset.", encoding="utf-8")
-    with patch("qalam.drop.translate_file", side_effect=ClaudeQuotaLimitError(0.95, 1798333800)):
+    with patch("shaula.drop.translate_file", side_effect=ClaudeQuotaLimitError(0.95, 1798333800)):
         ev2 = watch_drop_folder(
             inbox, outbox, done, failed, once=True, provider_override="mock", projects_dir=tmp_path
         )
@@ -163,7 +163,7 @@ def test_dropzone_linear_precision_tokens_and_http_api(tmp_path: Path) -> None:
 
 
 def test_auditor_ignores_srt_timestamps_and_html_tags() -> None:
-    from qalam.style.auditor import audit_translation_text
+    from shaula.style.auditor import audit_translation_text
 
     en_srt = (
         "1\n00:00:01,500 --> 00:00:04,200\n<i>This was supposed to be an easy escort mission.</i>\n\n"

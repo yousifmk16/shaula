@@ -5,12 +5,12 @@ from unittest.mock import patch
 
 from typer.testing import CliRunner
 
-from qalam.cli import app
-from qalam.llm.base import ClaudeQuotaLimitError
-from qalam.llm.cache import DiskLLMCache
-from qalam.models import LLMMessage, LLMResponse, ProjectConfig
-from qalam.pipeline.engine import TranslationPipeline
-from qalam.pipeline.usage import append_usage_record, summarize_usage
+from shaula.cli import app
+from shaula.llm.base import ClaudeQuotaLimitError
+from shaula.llm.cache import DiskLLMCache
+from shaula.models import LLMMessage, LLMResponse, ProjectConfig
+from shaula.pipeline.engine import TranslationPipeline
+from shaula.pipeline.usage import append_usage_record, summarize_usage
 
 runner = CliRunner()
 

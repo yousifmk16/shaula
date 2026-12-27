@@ -1,13 +1,13 @@
-"""Tests for deterministic chapter auto-repair (qalam repair)."""
+"""Tests for deterministic chapter auto-repair (shaula repair)."""
 
 from pathlib import Path
 
 from typer.testing import CliRunner
 
-from qalam.cli import app
-from qalam.models import ProjectConfig
-from qalam.pipeline.dedup import repair_chapter_text
-from qalam.pipeline.engine import TranslationPipeline
+from shaula.cli import app
+from shaula.models import ProjectConfig
+from shaula.pipeline.dedup import repair_chapter_text
+from shaula.pipeline.engine import TranslationPipeline
 
 runner = CliRunner()
 

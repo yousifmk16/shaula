@@ -1,7 +1,7 @@
 """Tests for the deterministic Anti-‘Aranjiyyah linter and glossary checker."""
 
-from qalam.models import CharacterProfile, CharacterStore, GlossaryEntry, GlossaryStore
-from qalam.style.linter import check_glossary_adherence, lint_arabic_text
+from shaula.models import CharacterProfile, CharacterStore, GlossaryEntry, GlossaryStore
+from shaula.style.linter import check_glossary_adherence, lint_arabic_text
 
 
 def test_detects_aranjiyyah_across_categories() -> None:

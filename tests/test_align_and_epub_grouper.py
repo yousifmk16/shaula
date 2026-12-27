@@ -3,8 +3,8 @@
 import zipfile
 from pathlib import Path
 
-from qalam.io.ingest import extract_epub_chapter, list_epub_chapters
-from qalam.pipeline.align import (
+from shaula.io.ingest import extract_epub_chapter, list_epub_chapters
+from shaula.pipeline.align import (
     align_jp_for_en_range,
     analyze_alignment,
     is_scene_break,

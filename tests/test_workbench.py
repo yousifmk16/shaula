@@ -4,10 +4,10 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from qalam.cli import app
-from qalam.io.workbench import build_workbench_payload, generate_workbench_html
-from qalam.models import CharacterProfile, GlossaryEntry, ProjectConfig
-from qalam.pipeline.engine import TranslationPipeline
+from shaula.cli import app
+from shaula.io.workbench import build_workbench_payload, generate_workbench_html
+from shaula.models import CharacterProfile, GlossaryEntry, ProjectConfig
+from shaula.pipeline.engine import TranslationPipeline
 
 runner = CliRunner()
 

@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
-from qalam.models import (
+from shaula.models import (
     ChapterAnalysis,
     CharacterStore,
     ChunkPlan,
@@ -13,8 +13,8 @@ from qalam.models import (
     LLMResponse,
     ProjectConfig,
 )
-from qalam.pipeline.engine import TranslationPipeline, enforce_chunk_word_limit
-from qalam.style.linter import check_glossary_adherence, lint_arabic_text
+from shaula.pipeline.engine import TranslationPipeline, enforce_chunk_word_limit
+from shaula.style.linter import check_glossary_adherence, lint_arabic_text
 
 
 def test_glossary_masks_compound_terms_longest_first() -> None:
@@ -91,7 +91,7 @@ def test_draft_and_chunked_qa_resume_from_checkpoints(tmp_path: Path) -> None:
 
 
 def test_export_hf_dataset_writes_sft_and_dpo_jsonl(tmp_path: Path) -> None:
-    from qalam.io.dataset_export import export_hf_dataset
+    from shaula.io.dataset_export import export_hf_dataset
 
     pipe = TranslationPipeline("hf-demo", projects_dir=tmp_path)
     pipe.save_config(ProjectConfig(slug="hf-demo", title="HF Demo"))

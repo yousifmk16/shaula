@@ -1,4 +1,4 @@
-# Qalam (`qalam`) — قلم
+# Shaula (`shaula`) — قلم
 
 Automated novel-to-Arabic CLI translation pipeline powered by a hybrid **Gemini (Long-Context Orchestrator) + Claude (Literary Writer)** architecture, with an **Anti-‘Aranjiyyah (مكافحة العرنجية)** engine based on Ahmad Al-Ghamdi's *العرنجية: بلسان عربي هجين* at its core.
 
@@ -33,41 +33,41 @@ Copy-Item .env.example .env
 # Edit .env with your keys
 
 # 3. Inspect provider status & pre-seeded Re:Zero Arc 7 project
-uv run qalam providers
-uv run qalam status rezero-arc7
-uv run qalam glossary list rezero-arc7
+uv run shaula providers
+uv run shaula status rezero-arc7
+uv run shaula glossary list rezero-arc7
 
 # 4. Import Arc 7 Chapter 1 (local .txt/.md, URL, or EPUB)
-uv run qalam import rezero-arc7 --chapter arc7-ch01 --en path\to\ch1_en.txt --jp path\to\ch1_jp.txt --title "Initiation"
+uv run shaula import rezero-arc7 --chapter arc7-ch01 --en path\to\ch1_en.txt --jp path\to\ch1_jp.txt --title "Initiation"
 
 # 5. Run the 3-pass pipeline (add --auto to auto-approve new terms)
-uv run qalam translate rezero-arc7 --chapter arc7-ch01
+uv run shaula translate rezero-arc7 --chapter arc7-ch01
 
 # Dry-run without API keys
-uv run qalam translate rezero-arc7 --chapter arc7-ch01 --provider-override mock --auto
+uv run shaula translate rezero-arc7 --chapter arc7-ch01 --provider-override mock --auto
 
 # 6. Lint any Arabic file for ‘Aranjiyyah calques
-uv run qalam lint projects\rezero-arc7\chapters\arc7-ch01\final.md
+uv run shaula lint projects\rezero-arc7\chapters\arc7-ch01\final.md
 
 # 7. Export to Markdown, standalone RTL HTML, or RTL EPUB 3
-uv run qalam export rezero-arc7 --format epub
+uv run shaula export rezero-arc7 --format epub
 ```
 
 ## Common Commands
 
 | Command | Description |
 | --- | --- |
-| `qalam init <slug> --title "..."` | Create a new novel project |
-| `qalam import <slug> --chapter <id> --en ... [--jp ...]` | Import chapter from `.txt`/`.md` or URL |
-| `qalam import-epub <slug> <file.epub> [--list \| --chapters 1-5]` | Import chapters from an EPUB |
-| `qalam analyze <slug> --chapter <id>` | Run Pass 1 (analysis + term extraction) |
-| `qalam translate <slug> --chapter <id> [--from-stage qa]` | Run/resume full 3-pass translation |
-| `qalam glossary list\|approve\|add <slug>` | Manage locked & pending terminology |
-| `qalam characters list\|approve\|add <slug>` | Manage character genders & voices |
-| `qalam lint <file>` | Run deterministic Anti-‘Aranjiyyah linter |
-| `qalam export <slug> --format md\|html\|epub` | Export translated chapters |
-| `qalam providers` | Check configured LLM provider status |
-| `qalam status <slug>` | Show project progress and artifacts |
+| `shaula init <slug> --title "..."` | Create a new novel project |
+| `shaula import <slug> --chapter <id> --en ... [--jp ...]` | Import chapter from `.txt`/`.md` or URL |
+| `shaula import-epub <slug> <file.epub> [--list \| --chapters 1-5]` | Import chapters from an EPUB |
+| `shaula analyze <slug> --chapter <id>` | Run Pass 1 (analysis + term extraction) |
+| `shaula translate <slug> --chapter <id> [--from-stage qa]` | Run/resume full 3-pass translation |
+| `shaula glossary list\|approve\|add <slug>` | Manage locked & pending terminology |
+| `shaula characters list\|approve\|add <slug>` | Manage character genders & voices |
+| `shaula lint <file>` | Run deterministic Anti-‘Aranjiyyah linter |
+| `shaula export <slug> --format md\|html\|epub` | Export translated chapters |
+| `shaula providers` | Check configured LLM provider status |
+| `shaula status <slug>` | Show project progress and artifacts |
 
 ## Running Tests
 

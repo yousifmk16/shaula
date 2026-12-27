@@ -1,10 +1,10 @@
 """Tests for Light10 Arabic morphological glossary matcher, boundary dedup, and typography dash fixes."""
 
-from qalam.models import CharacterStore, GlossaryEntry, GlossaryStore
-from qalam.pipeline.dedup import deduplicate_boundary, detect_chapter_duplicates
-from qalam.style.arabic_morph import light10_stem, phrase_matches_morphologically
-from qalam.style.linter import check_glossary_adherence, lint_arabic_text
-from qalam.style.typography import normalize_arabic_typography
+from shaula.models import CharacterStore, GlossaryEntry, GlossaryStore
+from shaula.pipeline.dedup import deduplicate_boundary, detect_chapter_duplicates
+from shaula.style.arabic_morph import light10_stem, phrase_matches_morphologically
+from shaula.style.linter import check_glossary_adherence, lint_arabic_text
+from shaula.style.typography import normalize_arabic_typography
 
 
 def test_light10_stem_and_morphological_glossary_matching() -> None:
