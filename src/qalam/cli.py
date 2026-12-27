@@ -1205,6 +1205,9 @@ def eval_skill_cmd(
     critic_patch_model: str | None = typer.Option(
         None, "--critic-patch-model", help="Optional surgical critic model spec for <=4 fixes.ndjson flags."
     ),
+    scene_polish_model: str | None = typer.Option(
+        None, "--scene-polish-model", help="Optional whole-scene defect-diagnostician model spec."
+    ),
     style_guards: bool = typer.Option(
         False, "--style-guards", help="Enable high-precision ‘Aranjiyyah & colloquial-slang surgical patch guards."
     ),
@@ -1229,6 +1232,7 @@ def eval_skill_cmd(
         judge_spec=judge,
         brief_spec=brief_model,
         critic_patch_spec=critic_patch_model,
+        scene_polish_spec=scene_polish_model,
         strict_style_guards=style_guards,
         reuse_drafts_from=reuse_drafts_from,
         output_root=output_root,

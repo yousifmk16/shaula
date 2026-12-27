@@ -749,3 +749,25 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - **`Anti-‘Aranjiyyah: 100/100` (`0.0` calques/1k) | `Units: 7/7` | `Remaining flags: 0` | `Patched: 0`**
   - `100%` cue numbers, timestamps, `<i>` tags, and dialogue dashes preserved verbatim.
   - Minor follow-up note for Wave J: `audit_translation_text()` included raw SRT timestamps when computing `AR/EN=0.465` — strip `PROTECTED_TOKEN_RE` in `auditor.py`!
+
+---
+
+## Iteration 37–38 — Multi-Format Audit Fix, Scene-Polish Hooks & Frozen Held-Out Validation of Exp #9
+- **Date:** 2026-12-27
+- **Changes Made:**
+  - `src/qalam/style/auditor.py`: Replaced local regex with `PROTECTED_TOKEN_RE` and stripped protected tokens from both `source_en` and `ar_text` when computing `AR/EN` ratio (`96/96` pytest passing, ruff clean).
+  - Implemented opt-in whole-scene polish hooks (`diagnose_scene_defects`, `polish_scene_with_notes`, `--scene-polish-model`) across `skill_harness.py`, `eval/runner.py`, and `cli.py`.
+- **Frozen Held-Out Validation (`heldout-exp09-all6` vs `heldout-exp05-brief`):**
+  - Hard Gate: PASS (2/2) | Craft **`67.85 → 73.40` (`+5.55`!)** | MQM `79.53 → 75.91` (`-3.62`) | QA `73.34 → 65.00` (`-8.34`) | Pairwise `0W-1T-1L` (`0%` WR) | Composite **`-9.60` (`SCRAP`)**.
+  - Flagged concrete root causes: `Witch's Miasma` glossary entry `عبق الساحرة` (perfume vs noxious aura), word-order calque `أن يحمي مُحسِنه في سريرته`. Handing back for planner review.
+
+---
+
+## Iteration 39 — Experiment #10 (`PROMOTED`): Paired Whole-Scene Neon-Directed Opus Polish (`+5.81`, `60%` WR)
+- **Date:** 2026-12-27
+- **Results (`exp10-scene-polish` vs frozen `exp09-all6-fixes`, zero re-roll noise, `1%` Claude quota):**
+  - **Verdict: `PROMOTE`** — All 4 gates passed!
+  - Hard Gate: PASS (5/5) | **MQM `82.92 → 83.98` (`+1.06`, up on 4/5 slices!)** | QA `80.17 → 79.17` (`-1.00`) | Craft `88.22 → 85.80` (`-2.42`) | **Pairwise `70.0` (`3W-1T-1L`, `60%` WR)** | **Composite Delta: `+5.81` (`79.10`)**.
+  - **Crucial comparison vs Exp #7:** Isolated paragraph patching LOST `0%` WR (`-6.89`), whereas **whole-scene cohesive polish** WON `60%` WR (`+5.81`), scoring `89.7` (`dev_03`), `91.7` (`dev_04`), and `90.2` (`dev_05`)!
+- **Claude 5h Quota:** `2.0%` used / `95%` ceiling (7-day: `15.0%` used).
+- **Status:** Paused after push per user request to walk through the entire Qalam project.

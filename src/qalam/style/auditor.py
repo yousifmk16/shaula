@@ -6,13 +6,14 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from qalam.formats import PROTECTED_TOKEN_RE
 from qalam.models import CharacterStore, GlossaryStore
 from qalam.pipeline.dedup import detect_chapter_duplicates
 from qalam.pipeline.engine import TranslationPipeline, split_paragraphs
 from qalam.style.linter import check_glossary_adherence, lint_arabic_text
 from qalam.style.voice_audit import audit_voice_consistency
 
-_PROTECTED_RE = re.compile(r"(`[^`]+`|https?://\S+|\[[^\]]+\]\([^)]+\))")
+_PROTECTED_RE = PROTECTED_TOKEN_RE
 _JP_SCRIPT_RE = re.compile(r"[\u3040-\u30FF\u4E00-\u9FFF]+")
 _LATIN_WORD_RE = re.compile(r"\b[A-Za-z]{4,}\b")
 
@@ -93,8 +94,9 @@ def audit_translation_text(
             f"تكرار فقرات أو إعادة ترجمة عند حدود المقاطع ({len(duplicates)} حالة)"
         )
 
-    en_words = len(source_en.split()) if source_en.strip() else 0
-    ar_words = lint.total_words
+    clean_en = _PROTECTED_RE.sub("", source_en)
+    en_words = len(re.findall(r"[A-Za-z]+", clean_en)) if clean_en.strip() else 0
+    ar_words = len(re.findall(r"[\u0621-\u064A]+", cleaned))
     ratio: float | None = None
     if en_words >= 50:
         ratio = round(ar_words / en_words, 3)

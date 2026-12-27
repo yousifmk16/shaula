@@ -160,3 +160,28 @@ def test_dropzone_linear_precision_tokens_and_http_api(tmp_path: Path) -> None:
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_auditor_ignores_srt_timestamps_and_html_tags() -> None:
+    from qalam.style.auditor import audit_translation_text
+
+    en_srt = (
+        "1\n00:00:01,500 --> 00:00:04,200\n<i>This was supposed to be an easy escort mission.</i>\n\n"
+        "2\n00:00:04,500 --> 00:00:07,100\n- Keep your head down, rookie.\n- Easier said than done!\n\n"
+        "3\n00:00:07,600 --> 00:00:10,800\nBy the way, where did the captain go?\n\n"
+        "4\n00:00:11,200 --> 00:00:14,000\n<i>Hold on footsteps on the roof now.</i>\n\n"
+        "5\n00:00:14,400 --> 00:00:17,200\nDo not breathe a word until I give the signal to move.\n\n"
+        "6\n00:00:17,800 --> 00:00:20,500\nUnderstood. Let us move right now before they spot us!\n"
+    )
+    ar_srt = (
+        "1\n00:00:01,500 --> 00:00:04,200\n<i>حسبناها مهمة مرافقة يسيرة للغاية.</i>\n\n"
+        "2\n00:00:04,500 --> 00:00:07,100\n- اخفض رأسك أيها المستجد الآن.\n- ما أسهل الكلام عند الخطر!\n\n"
+        "3\n00:00:07,600 --> 00:00:10,800\nبالمناسبة إلى أين مضى القائد اليوم؟\n\n"
+        "4\n00:00:11,200 --> 00:00:14,000\n<i>تمهّل وقع أقدام فوق السطح الآن.</i>\n\n"
+        "5\n00:00:14,400 --> 00:00:17,200\nلا تنطق بحرف واحد حتى أعطيك إشارة التحرك.\n\n"
+        "6\n00:00:17,800 --> 00:00:20,500\nمفهوم هيا نتحرك بسرعة قبل أن يلمحونا!\n"
+    )
+    rep = audit_translation_text("sample.srt", ar_srt, source_en=en_srt)
+    assert rep.latin_leaks == []
+    assert rep.ar_en_ratio is not None and rep.ar_en_ratio >= 0.55
+    assert rep.score >= 95

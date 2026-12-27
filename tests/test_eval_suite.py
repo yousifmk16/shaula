@@ -259,3 +259,39 @@ def test_run_skill_eval_reuse_drafts_short_circuit(tmp_path: Path) -> None:
     assert res["slices"][0]["pairwise"]["score"] == 50.0
     assert res["promotion"]["composite_delta"] == 0.0
     assert res["reuse_drafts_from"] == str(evals_root / "base-freeze")
+
+
+def test_scene_polish_helpers_and_eval_flag(tmp_path: Path) -> None:
+    from qalam.skill_harness import diagnose_scene_defects, polish_scene_with_notes
+
+    class _FakeCritic:
+        def complete(self, *args, **kwargs) -> LLMResponse:
+            return LLMResponse(content="- P001: fix morphology error.", provider="m", model="m")
+
+    class _FakePolisher:
+        def complete(self, *args, **kwargs) -> LLMResponse:
+            # Deliberately drop P002 to verify 1:1 fallback keeps original row!
+            return LLMResponse(content="P001 | سطر مصحح بدقة.", provider="m", model="m")
+
+    rows = {"P001": "سطر خاطئ.", "P002": "سطر سليم."}
+    notes = diagnose_scene_defects("P001 | a\nP002 | b", rows, "ctx", _FakeCritic())
+    assert "P001" in notes
+    polished = polish_scene_with_notes(
+        "P001 | a\nP002 | b", rows, ["P001", "P002"], "ctx", notes, "skill", _FakePolisher()
+    )
+    assert polished["P001"] == "سطر مصحح بدقة."
+    assert polished["P002"] == "سطر سليم."
+
+    pipe = TranslationPipeline("ev-sp", projects_dir=tmp_path)
+    pipe.save_config(ProjectConfig(slug="ev-sp", title="Eval Scene Polish"))
+    with patch("qalam.eval.runner.run_hard_gate", return_value={"passed": True, "reasons": [], "glossary_warnings": []}):
+        res = run_skill_eval(
+            pipe,
+            run_name="mock-sp",
+            suite="dev",
+            only_ids=["dev_05_out_of_domain"],
+            scene_polish_spec="mock:mock-v1",
+            output_root=tmp_path / "evals",
+            provider_override="mock",
+        )
+    assert res["scene_polish_model"] == "mock:mock-v1"

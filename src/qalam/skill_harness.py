@@ -125,6 +125,66 @@ def generate_literary_brief(
     return brief[:1350].strip()
 
 
+def diagnose_scene_defects(
+    input_txt: str,
+    rows: dict[str, str],
+    context_md: str,
+    critic_provider: LLMProvider,
+) -> str:
+    """Read the full scene and return <= 6 objective defect bullets, or exact `CLEAN`."""
+    ar_lines = "\n".join(f"{pid} | {rows[pid]}" for pid in rows if rows[pid].strip())
+    prompt = (
+        "You are a strict senior Arabic literary editor reviewing a COMPLETE translated scene.\n"
+        "Output AT MOST 6 crisp, objective defect bullet points naming the paragraph ID (`P00X`) for each concrete error ONLY:\n"
+        "- Arabic morphology/derivation mistakes (e.g., `فكّه المندوب`, `إصبع عجولة`)\n"
+        "- Verb/number/gender agreement slips (e.g., singular verb for dual/compound antecedent, wrong pronoun gender)\n"
+        "- Classical syntax errors (e.g., `لولا... لربما`, `أيضًا`/`كذلك` after negation)\n"
+        "- Transitive/preposition errors (e.g., `نادى اسمها` → `نادى باسمها`)\n"
+        "- Blatant ‘Aranjiyyah/bureaucratic calques (e.g., `تشكيل الكلمات`, `إنجاز أي شيء`, `تكمن مواطن`, `يمكن أن ينتظر`, `ترك انطباع`)\n"
+        "- Omitted meaning or modal (e.g., dropped obligation like 'had to')\n"
+        "If there are NO concrete objective defects, output ONLY the single word: CLEAN\n"
+        "Do NOT rewrite the scene and do NOT list subjective stylistic preferences.\n"
+        f"\n[CONTEXT]\n{context_md[:1800]}\n\n[SOURCE]\n{input_txt[:4500]}\n\n[ARABIC SCENE]\n{ar_lines[:5500]}"
+    )
+    resp = critic_provider.complete([LLMMessage(role="user", content=prompt)])
+    return resp.content.strip()
+
+
+def polish_scene_with_notes(
+    input_txt: str,
+    rows: dict[str, str],
+    expected_ids: list[str],
+    context_md: str,
+    defect_notes: str,
+    skill_text: str,
+    writer_provider: LLMProvider,
+) -> dict[str, str]:
+    """Revise the full scene cohesively to fix listed objective defects while keeping 1:1 IDs."""
+    ar_lines = "\n".join(
+        f"{pid} | {rows.get(pid, '')}" for pid in expected_ids if rows.get(pid, "").strip()
+    )
+    user_prompt = (
+        "Revise the indexed Arabic scene below to fix ONLY the objective defects listed in the editor notes.\n"
+        "Keep every clean paragraph verbatim, preserve whole-scene literary rhythm and character voice contrast, "
+        "and return ALL paragraph IDs in exact order as `P001 | Arabic` lines with no commentary.\n\n"
+        f"[EDITOR NOTES]\n{defect_notes}\n\n"
+        f"[SOURCE]\n{input_txt}\n\n"
+        f"[ARABIC DRAFT]\n{ar_lines}"
+    )
+    resp = writer_provider.complete(
+        [
+            LLMMessage(role="system", content=f"{skill_text}\n\n{context_md}"),
+            LLMMessage(role="user", content=user_prompt),
+        ]
+    )
+    parsed = _parse_rows_text(resp.content)
+    merged: dict[str, str] = {}
+    for pid in expected_ids:
+        cand = parsed.get(pid, "").strip()
+        merged[pid] = cand if cand else rows.get(pid, "")
+    return merged
+
+
 def row_hash(text: str) -> str:
     """Return a stable 6-char SHA-256 fingerprint for a paragraph string."""
     return hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:6]

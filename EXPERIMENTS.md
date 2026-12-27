@@ -351,3 +351,51 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 
 ### Verdict
 **PROMOTED** — All 4 gates passed (**`+10.23` composite, `0` losses across 5 slices, `LiTransProQA 80.17` [`+20.0` since `v0.1`!], `Qalam Craft 88.22` [`+11.5` since `v0.1`!]**). Proceeding to full `arc7-ch06` v2 re-translation & blind v1-vs-v2 verification!
+
+---
+
+## Frozen Held-Out Validation — `exp05-neon-brief` vs `exp09-all6-fixes`
+- **Date:** 2026-12-27
+- **Suite:** `heldout` (2 frozen unseen Re:Zero slices: `heldout_01_rem_chase`, `heldout_02_vollachia_camp`)
+- **Writer / Brief / Judge:** `claude-cli:opus` / `agy-cli:gemini-4-neon-high` / `agy-cli:gemini-4-neon-high`
+
+### Results
+| Metric | `heldout-exp05-brief` | `heldout-exp09-all6` | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (2/2) | PASS (2/2) | Tie |
+| **GEMBA-MQM (35%)** | **`79.53`** | `75.91` | `-3.62` |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`25.0` (0W-1T-1L, `0%` WR)** | **`-25.0`** |
+| **LiTransProQA (20%)** | **`73.34`** | `65.00` | `-8.34` |
+| **Qalam Craft (15%)** | `67.85` | **`73.40`** | **`+5.55`** |
+| **Weighted Composite (4-axis symmetric)** | **`67.68`** | `58.08` | **`-9.60`** |
+
+### Diagnostic Finding
+On frozen unseen slices, `Qalam Craft` rose **`+5.55`** (`heldout_01`: `50.0 → 61.4`), yet `MQM` (`-3.62`), `QA` (`-8.34`), and `Pairwise` (`0W-1T-1L`) regressed. Concrete causes flagged: `Witch's Miasma` glossary entry `عبق الساحرة` (positive perfume connotation vs noxious miasma), English word-order calque `أن يحمي مُحسِنه في سريرته` (`heldout_02`), and unidiomatic `فإن ... أفلا ...` (`heldout_01`). Pausing for Wave K planner review before running Exp #10.
+
+---
+
+## Experiment #10 — Paired Whole-Scene Neon-Directed Opus Polish (`PROMOTED`)
+- **Date:** 2026-12-27
+- **Baseline:** `exp09-all6-fixes` (frozen drafts reused via `--reuse-drafts-from`)
+- **Candidate:** `exp10-scene-polish` (`--scene-polish-model agy-cli:gemini-4-neon-high`, full-scene defect notes → cohesive Opus revision, **only `1%` extra Claude 5h quota**)
+- **Suite:** `dev` (5 slices, zero draft re-roll confounding)
+
+### Results
+| Metric | `exp09-all6-fixes` | `exp10-scene-polish` | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | **PASS (5/5)** | Tie |
+| **GEMBA-MQM (35%)** | `82.92` | **`83.98`** | **`+1.06`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`70.0` (3W-1T-1L, `60%` WR)** | **`+20.0`** |
+| **LiTransProQA (20%)** | **`80.17`** | `79.17` | `-1.00` |
+| **Qalam Craft (15%)** | **`88.22`** | `85.80` | `-2.42` |
+| **Weighted Composite (4-axis symmetric)** | `73.29` | **`79.10`** | **`+5.81`** |
+
+### Per-Slice Breakdown
+- `dev_01_opening_gender`: MQM **`84.33 → 85.96`** | QA `72.5 → 67.5` | Craft `86.5 → 75.5` | Pairwise **TIE 1-1**
+- `dev_02_beatrice_voice`: MQM `81.99 → 77.61` | QA `73.33 → 70.0` | Craft `86.7 → 85.5` | Pairwise **LOSS 0-2**
+- `dev_03_action_climax`: MQM **`80.38 → 83.01`** | QA **`83.33 → 86.67`** | Craft **`88.5 → 88.7`** | Pairwise **WIN 2-0 (`89.7`)**
+- `dev_04_psych_monologue`: MQM **`84.83 → 87.78`** | QA `86.67 → 86.67` | Craft **`89.7 → 90.7`** | Pairwise **WIN 2-0 (`91.7`)**
+- `dev_05_out_of_domain`: MQM **`83.05 → 85.56`** | QA `85.0 → 85.0` | Craft `89.7 → 88.6` | Pairwise **WIN 2-0 (`90.2`)**
+
+### Verdict
+**PROMOTED** — All 4 gates passed (**`+5.81` composite, `60%` WR, `MQM +1.06`, only `1%` Claude quota!**). Unlike isolated line patching (Exp #7: `0%` WR, `-6.89`), **whole-scene cohesive polish** preserved rhythm and swept action (`89.7`), monologue (`91.7`), and out-of-domain noir (`90.2`) **`2-0`**!

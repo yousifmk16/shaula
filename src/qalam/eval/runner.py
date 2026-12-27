@@ -28,9 +28,11 @@ from qalam.skill_harness import (
     apply_ndjson_patch,
     check_skill_workspace,
     critic_flag_paragraphs,
+    diagnose_scene_defects,
     finish_skill_workspace,
     generate_literary_brief,
     parse_batch_files,
+    polish_scene_with_notes,
 )
 
 
@@ -144,6 +146,7 @@ def _translate_slice_with_skill(
     is_mock: bool = False,
     strict_style_guards: bool = False,
     critic_provider: LLMProvider | None = None,
+    scene_polish_provider: LLMProvider | None = None,
     source_batch_path: Path | None = None,
 ) -> tuple[str, dict[str, str], dict[str, Any]]:
     meta = json.loads((workdir / "meta.json").read_text(encoding="utf-8"))
@@ -175,6 +178,24 @@ def _translate_slice_with_skill(
         batch_text = resp.content.strip() + "\n"
 
     (workdir / "batch_001.txt").write_text(batch_text, encoding="utf-8")
+    if scene_polish_provider is not None and not is_mock:
+        cur_rows = parse_batch_files(workdir)
+        notes = diagnose_scene_defects(input_txt, cur_rows, context_md, scene_polish_provider)
+        (workdir / "scene_notes.md").write_text(notes + "\n", encoding="utf-8")
+        if notes.strip() and notes.strip().upper() != "CLEAN":
+            polished = polish_scene_with_notes(
+                input_txt,
+                cur_rows,
+                list(meta["expected_ids"]),
+                context_md,
+                notes,
+                skill_text,
+                writer,
+            )
+            polished_txt = "\n".join(
+                f"{pid} | {polished[pid]}" for pid in meta["expected_ids"] if polished.get(pid, "").strip()
+            )
+            (workdir / "batch_001.txt").write_text(polished_txt + "\n", encoding="utf-8")
     chk = check_skill_workspace(pipeline, workdir, strict_style_guards=strict_style_guards)
     all_flags = list(chk["flags"])
     if critic_provider is not None and not is_mock:
@@ -243,6 +264,7 @@ def run_skill_eval(
     judge_spec: str = "agy-cli:gemini-4-neon-high",
     brief_spec: str | None = None,
     critic_patch_spec: str | None = None,
+    scene_polish_spec: str | None = None,
     strict_style_guards: bool = False,
     reuse_drafts_from: Path | None = None,
     output_root: Path = Path("exports/evals"),
@@ -253,6 +275,7 @@ def run_skill_eval(
     is_mock = provider_override == "mock"
     brief_provider: LLMProvider | None = None
     critic_provider: LLMProvider | None = None
+    scene_polish_provider: LLMProvider | None = None
     if is_mock:
         writer = create_provider("mock", "mock-v1")
         judge = create_provider("mock", "mock-v1")
@@ -260,6 +283,8 @@ def run_skill_eval(
             brief_provider = create_provider("mock", "mock-v1")
         if critic_patch_spec:
             critic_provider = create_provider("mock", "mock-v1")
+        if scene_polish_spec:
+            scene_polish_provider = create_provider("mock", "mock-v1")
     else:
         wp, wm = _split_spec(writer_spec)
         jp, jm = _split_spec(judge_spec)
@@ -271,6 +296,9 @@ def run_skill_eval(
         if critic_patch_spec:
             cp, cm = _split_spec(critic_patch_spec)
             critic_provider = create_provider(cp, cm)
+        if scene_polish_spec:
+            sp, sm = _split_spec(scene_polish_spec)
+            scene_polish_provider = create_provider(sp, sm)
 
     skill_text = skill_path.read_text(encoding="utf-8") if skill_path.exists() else ""
     run_dir = output_root / run_name
@@ -326,6 +354,7 @@ def run_skill_eval(
             is_mock=is_mock,
             strict_style_guards=strict_style_guards,
             critic_provider=critic_provider,
+            scene_polish_provider=scene_polish_provider,
             source_batch_path=reused_batch,
         )
 
@@ -415,6 +444,7 @@ def run_skill_eval(
         "judge": judge_spec,
         "brief_model": brief_spec,
         "critic_patch_model": critic_patch_spec,
+        "scene_polish_model": scene_polish_spec,
         "reuse_drafts_from": str(reuse_drafts_from) if reuse_drafts_from else None,
         "strict_style_guards": strict_style_guards,
         "patched_count": sum(int(r.get("patched_count", 0)) for r in slice_results),
