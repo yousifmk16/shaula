@@ -111,7 +111,7 @@ def test_typography_and_placeholder_parity_guard(tmp_path: Path) -> None:
     work = tmp_path / "work"
     prepare_skill_workspace(pipe, "vn01", work)
     ctx = (work / "context.md").read_text(encoding="utf-8")
-    assert "## Format Guidance" in ctx
+    assert "## Format & Style Policy" in ctx
 
     # Drop {player_name} -> must trigger placeholder-mismatch flag
     (work / "batch_001.txt").write_text(

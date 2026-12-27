@@ -702,3 +702,33 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - Hard Gate: PASS (5/5) | MQM `83.96 → 84.62` (`+0.66`) | QA `75.67 → 74.67` (`-1.00`) | Craft `83.62 → 80.22` (`-3.40`) | Pairwise **`20%` WR (`1W-0T-4L`, lost 0-2 on all 4 Re:Zero slices; won `dev_05_out_of_domain` `92.5`)** | Composite Delta: **`-9.48`**.
 - **Verdict:** **SCRAPPED & REVERTED** `src/qalam/skill_harness.py` to `5a24dd7` (`brief-v1`). Skipped Step 3 held-out check.
 - **Claude 5h Quota:** `18.0%` used / `95%` ceiling (7-day: `14.0%` used).
+
+---
+
+## Iteration 34 — Experiment #9 (`PROMOTED`): All 6 `arc7-ch06` Root-Cause Fixes (`+10.23`, `3W-2T-0L`)
+- **Date:** 2026-12-26
+- **Changes Made:**
+  - `projects/rezero-arc7/characters.yaml`: Fixed Emilia→Patrasche (`عزيزتي باتراش`), refined Subaru/Todd `voice_notes`, added approved `Otto Suwen`, `Garfiel Tinsel`, `Frufoo`.
+  - `src/qalam/skill_harness.py` & `src/qalam/eval/runner.py`: Added `_build_style_policy_lines()` (`honorifics_policy: localize`, authentic novel prose without `الاسم:` prefixes), `brief-v1` bullet #5 (voice/tag-questions/repetition), `extract_batch_terms()` + resumable `running_terms.json`, and `strict_style_guards=True` at end of `run_skill_chapter()`. Tests: `89/89` passing, ruff clean.
+- **Results (`exp09-all6-fixes` vs `exp05-neon-brief`):**
+  - **Verdict: `PROMOTE`** — All 4 gates passed!
+  - Hard Gate: PASS (5/5) | MQM `83.96 → 82.92` (`-1.04`) | **QA `75.67 → 80.17` (`+4.50`, `+20.0` vs `v0.1`!)** | **Craft `83.62 → 88.22` (`+4.60`, `+11.5` vs `v0.1`!)** | **Pairwise `80.0` (`3W-2T-0L`, `0` losses!)** | **Composite Delta: `+10.23` (`82.29`)**.
+- **Claude 5h Quota:** `24.0%` used / `95%` ceiling (7-day: `14.0%` used).
+
+---
+
+## Iteration 35 — Full `arc7-ch06` v2 Re-Translation with Exp #9 Champion Stack
+- **Date:** 2026-12-27
+- **Run:** `qalam skill translate rezero-arc7 -c arc7-ch06` (`6` batches, `351/351` IDs, `15m20s`, `Patched: 1`, `Remaining flags: 0`, `Glossary warnings: 0`, `Typo fixes: 39`).
+- **Before (`v1`) → After (`v2`) Diagnostics:**
+  - Audit Grade: `A+ (95/100)` → **`A+ (95/100)`** (`351/351`, `0` leaks, `0` dups, `0` gender errors, `0` glossary warnings)
+  - Screenplay prefixes (`الاسم: «`): `177` → **`12`** (`-93.2%`)
+  - Raw JP suffixes (`-سان/-تشان`): `2` → **`0`** (`-100%`)
+  - High-severity ‘Aranjiyyah (`جعلني أشعر`): `1` → **`0`** (`-100%`)
+  - `أليس كذلك؟` repetitions: `7` → **`1`** (`-85.7%`)
+  - `الفارس الأوّل` → `الوحيد`: `1` (wrong) → **`0` (`الوحيد`: `2`)**
+  - Cross-batch term lock (`running_terms.json`): `0` → **`26` locked terms**
+  - Syndetic Cohesion: `0.252` → **`0.452`** (`+79.4%`)
+  - `MATTR-100`: `0.785` → **`0.806`** | Craft Score: `80.3` → **`82.5`** (`+2.2`)
+- **Blind Pairwise Checks (3 excerpts, v1 vs v2):** Opening `tie (1-1)`, Vollachia Reveal `tie (1-1)`, Closing `loss (0-2)`.
+- **Claude 5h Quota:** `29.0%` used / `95%` ceiling (7-day: `15.0%` used).

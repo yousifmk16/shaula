@@ -21,7 +21,7 @@ from qalam.formats import (
     reassemble_script,
 )
 from qalam.llm.base import LLMProvider, extract_json_object
-from qalam.models import LLMMessage
+from qalam.models import LLMMessage, ProjectConfig
 from qalam.pipeline.align import align_jp_for_en_range
 from qalam.pipeline.context_filter import filter_context_for_chunk
 from qalam.pipeline.engine import TranslationPipeline, split_paragraphs
@@ -36,6 +36,65 @@ _LATIN_WORD_RE = re.compile(r"\b[A-Za-z]{4,}\b")
 _COLLOQUIAL_SLANG_RE = re.compile(
     r"(?<!\w)(?:خلّونا|خلونا|ما\s+راح|سوّينا|سوينا|هالشي|إيش|ليش|عشان|علشان|كده|برضو)(?!\w)"
 )
+_FAN_TL_SPEAKER_RE = re.compile(r"^[A-Za-z0-9?.\s'-]{2,25}:\s*[“\"«]")
+
+
+def _build_style_policy_lines(
+    config: ProjectConfig,
+    units: list[str],
+    detected_fmt: str,
+    *,
+    is_jp_novel: bool = True,
+) -> list[str]:
+    """Emit crisp project honorific & novel-dialogue-format lines for `context.md`."""
+    lines: list[str] = []
+    if is_jp_novel and config.honorifics_policy == "localize":
+        lines.append(
+            "- Honorifics (localize): adapt Japanese suffixes naturally into Arabic "
+            "(-san → السيد/يا, -sama → مولاتي/سيدي, -chan → عزيزتي NOT الصغيرة, -bro/兄ィ → أخي) "
+            "with ZERO raw hyphenated suffixes like «ناتسوكي-سان»."
+        )
+    if detected_fmt == "novel" and units:
+        prefixed = sum(1 for u in units if _FAN_TL_SPEAKER_RE.match(u.strip()))
+        if prefixed / max(len(units), 1) >= 0.15:
+            lines.append(
+                "- Novel dialogue style: write authentic Arabic novel prose with «...» WITHOUT "
+                "screenplay `الاسم:` prefixes (drop the prefix when the speaker is clear from context, "
+                "or weave a brief natural Arabic beat like «قال أوتو: «...»» on speaker shifts)."
+            )
+    return lines
+
+
+def extract_batch_terms(
+    batch_en: str,
+    batch_ar: str,
+    existing_terms: dict[str, str],
+    brief_provider: LLMProvider,
+) -> dict[str, str]:
+    """Extract up to 8 newly introduced proper nouns/world terms for cross-batch consistency."""
+    known = ", ".join(list(existing_terms.keys())[:30]) or "(none)"
+    prompt = (
+        "Extract AT MOST 8 newly introduced proper nouns, character names, places, or world terms "
+        "from this English-Arabic batch pair that are NOT already in Known Terms.\n"
+        f"Known Terms: {known}\n"
+        'Return ONLY raw JSON: {"terms": {"English Term": "Arabic Equivalent"}}\n'
+        f"\n[ENGLISH]\n{batch_en[:2800]}\n\n[ARABIC]\n{batch_ar[:3200]}"
+    )
+    try:
+        resp = brief_provider.complete([LLMMessage(role="user", content=prompt)], json_mode=True)
+        data = extract_json_object(resp.content)
+        raw_terms = data.get("terms") or {}
+    except Exception:
+        return dict(existing_terms)
+
+    merged = dict(existing_terms)
+    if isinstance(raw_terms, dict):
+        for k, v in raw_terms.items():
+            en_k = str(k).strip()
+            ar_v = str(v).strip()
+            if en_k and ar_v and en_k not in merged and len(merged) < 30:
+                merged[en_k] = ar_v
+    return merged
 
 
 def generate_literary_brief(
@@ -44,23 +103,26 @@ def generate_literary_brief(
     context_md: str,
     brief_provider: LLMProvider,
 ) -> str:
-    """Produce a concise Pass 1 literary trap brief (< 1,200 chars, NO full translation)."""
+    """Produce a concise Pass 1 literary trap brief (< 1,350 chars, NO full translation)."""
     jp_block = f"\n\n[JAPANESE SOURCE]\n{jp_text[:3000]}" if jp_text.strip() else ""
     prompt = (
         "You are a senior Arabic literary translation director preparing a compact Pass 1 brief "
         "for a literary translator (do NOT translate the full passage).\n"
-        "Output AT MOST 8 concise bullet points (under 1,200 characters total) flagging ONLY concrete "
+        "Output AT MOST 8 concise bullet points (under 1,350 characters total) flagging ONLY concrete "
         "traps actually present in this excerpt:\n"
         "1. Grammatical gender / species-title agreement traps (e.g., female characters/creatures).\n"
         "2. Non-literal English/JP idioms or morphological pitfalls, with brief Literary Arabic equivalents.\n"
         "3. Character voice & register cues inside cohesive Literary MSA (adapt verbal tics idiomatically; NO regional slang).\n"
         "4. Subtle English-syntax calque warnings present in the source phrasing.\n"
+        "5. Distinct character voice & flow: keep casual/blunt speakers brisk in Literary MSA "
+        "(avoid bookish/medieval clichés like فلم يُتَح لي، أصبتَ كبد الحقيقة، أتجاذب أطراف الحديث), "
+        "vary English tag questions instead of repeating «أليس كذلك؟», and avoid repeating the same noun 3× in one sentence.\n"
         "Never suggest banned ‘Aranjiyyah calques (e.g., حرفيًا، كان يُفترض أن، أخذ على محمل الجد، بحق السماء/الجحيم) in your Arabic examples.\n"
         f"\n[CONTEXT]\n{context_md[:1500]}\n\n[ENGLISH SOURCE]\n{en_text[:3800]}{jp_block}"
     )
     resp = brief_provider.complete([LLMMessage(role="user", content=prompt)])
     brief = resp.content.strip()
-    return brief[:1200].strip()
+    return brief[:1350].strip()
 
 
 def row_hash(text: str) -> str:
@@ -156,8 +218,15 @@ def prepare_skill_workspace(
     # Compact context.md (only terms/characters appearing in this slice)
     ctx_lines = [f"# Qalam Context — {chapter_id}", ""]
     fmt_note = format_guidance_note(detected_fmt)
-    if fmt_note:
-        ctx_lines.extend(["## Format Guidance", f"- {fmt_note}", ""])
+    policy_lines = _build_style_policy_lines(
+        pipeline.load_config(), list(primary), detected_fmt
+    )
+    if fmt_note or policy_lines:
+        ctx_lines.append("## Format & Style Policy")
+        if fmt_note:
+            ctx_lines.append(f"- {fmt_note}")
+        ctx_lines.extend(policy_lines)
+        ctx_lines.append("")
     if f_chars.characters:
         ctx_lines.append("## Characters")
         for c in f_chars.characters:
@@ -493,7 +562,12 @@ def run_skill_chapter(
     skill_text = skill_path.read_text(encoding="utf-8") if skill_path.exists() else ""
     glossary = pipeline.load_glossary()
     characters = pipeline.load_characters()
+    config = pipeline.load_config()
 
+    terms_path = workdir / "running_terms.json"
+    running_terms: dict[str, str] = (
+        json.loads(terms_path.read_text(encoding="utf-8")) if terms_path.exists() else {}
+    )
     prev_tail_ar: list[str] = []
     batches = [
         expected_ids[i : i + batch_size]
@@ -501,6 +575,10 @@ def run_skill_chapter(
     ]
     for b_idx, batch_ids in enumerate(batches, start=1):
         batch_file = workdir / f"batch_{b_idx:03d}.txt"
+        start_i = (b_idx - 1) * batch_size
+        end_i = min(len(source_units), start_i + len(batch_ids))
+        batch_en_units = source_units[start_i:end_i]
+        batch_en = "\n\n".join(batch_en_units)
         if batch_file.exists():
             existing = _parse_rows_text(batch_file.read_text(encoding="utf-8"))
             if all(pid in existing and existing[pid].strip() for pid in batch_ids):
@@ -508,10 +586,6 @@ def run_skill_chapter(
                 prev_tail_ar = tail[-3:]
                 continue
 
-        start_i = (b_idx - 1) * batch_size
-        end_i = min(len(source_units), start_i + len(batch_ids))
-        batch_en_units = source_units[start_i:end_i]
-        batch_en = "\n\n".join(batch_en_units)
         batch_jp_units = (
             align_jp_for_en_range(source_units, jp_all, start_i, end_i)
             if (jp_all and detected_fmt == "novel" and source_units)
@@ -524,8 +598,18 @@ def run_skill_chapter(
         )
         ctx_lines = [f"# Qalam Context — {chapter_id} (batch {b_idx}/{len(batches)})", ""]
         fmt_note = format_guidance_note(detected_fmt)
-        if fmt_note:
-            ctx_lines.extend(["## Format Guidance", f"- {fmt_note}", ""])
+        policy_lines = _build_style_policy_lines(config, source_units, detected_fmt)
+        if fmt_note or policy_lines:
+            ctx_lines.append("## Format & Style Policy")
+            if fmt_note:
+                ctx_lines.append(f"- {fmt_note}")
+            ctx_lines.extend(policy_lines)
+            ctx_lines.append("")
+        if running_terms:
+            ctx_lines.append("## Chapter Consistency Lock (Prior Batches)")
+            for en_t, ar_t in list(running_terms.items())[:30]:
+                ctx_lines.append(f"- {en_t} → **{ar_t}**")
+            ctx_lines.append("")
         if f_chars.characters:
             ctx_lines.append("## Characters")
             for c in f_chars.characters:
@@ -575,8 +659,14 @@ def run_skill_chapter(
         tail = [parsed_rows[pid] for pid in batch_ids if pid in parsed_rows and parsed_rows[pid].strip()]
         if tail:
             prev_tail_ar = tail[-3:]
+        if brief_provider is not None and b_idx < len(batches):
+            batch_ar = "\n".join(parsed_rows[pid] for pid in batch_ids if pid in parsed_rows)
+            running_terms = extract_batch_terms(batch_en, batch_ar, running_terms, brief_provider)
+            terms_path.write_text(
+                json.dumps(running_terms, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
 
-    chk = check_skill_workspace(pipeline, workdir)
+    chk = check_skill_workspace(pipeline, workdir, strict_style_guards=True)
     patch_file: Path | None = None
     if chk["flags"]:
         flagged = "\n".join(f"- {f['id']} [{f['code']}]: {f['detail']}" for f in chk["flags"])

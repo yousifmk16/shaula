@@ -323,3 +323,31 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 **SCRAPPED & REVERTED** (`src/qalam/skill_harness.py` restored to `5a24dd7` `brief-v1`).
 - Failed 3 gates: Composite delta **`-9.48`**, Pairwise WR **`20%`** (lost `0-2` on all 4 Re:Zero slices!), Craft **`-3.40`**.
 - **Consistent empirical law across Exp #1–#8:** Minimal, concrete, *positive* examples (`v0.2` + `brief-v1`) consistently beat bloated abstract prohibitions (`exp03`, `exp04`, `exp08`). `exp05-neon-brief` (`SKILL.md v0.2` + `brief-v1`) remains the undisputed champion.
+
+---
+
+## Experiment #9 — All 6 `arc7-ch06` Root-Cause Fixes (`PROMOTED` — Undefeated `3W-2T-0L`!)
+- **Date:** 2026-12-26
+- **Baseline:** `exp05-neon-brief` (`SKILL.md v0.2` + `brief-v1`)
+- **Candidate:** `exp09-all6-fixes` (voice/character cards + `honorifics_policy: localize` + authentic novel prose without `الاسم:` prefixes + `brief-v1` bullet #5 on voice/tag-questions/repetition + cross-batch term lock + `strict_style_guards=True`)
+- **Suite:** `dev` (5 slices)
+
+### Results
+| Metric | `exp05-neon-brief` | `exp09-all6-fixes` | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | **PASS (5/5)** | Tie |
+| **GEMBA-MQM (35%)** | `83.96` | `82.92` | `-1.04` |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`80.0` (3W-2T-0L, `60%` WR, 0 losses!)** | **`+30.0`** |
+| **LiTransProQA (20%)** | `75.67` | **`80.17`** | **`+4.50`** |
+| **Qalam Craft (15%)** | `83.62` | **`88.22`** | **`+4.60`** |
+| **Weighted Composite (4-axis symmetric)** | `72.06` | **`82.29`** | **`+10.23`** |
+
+### Per-Slice Breakdown
+- `dev_01_opening_gender`: MQM `85.93 → 84.33` | QA `70.0 → 72.5` | Craft **`72.9 → 86.5` (`+13.6`!)** | Pairwise **WIN 2-0** (`87.0`)
+- `dev_02_beatrice_voice`: MQM `84.90 → 81.99` | QA **`53.33 → 73.33` (`+20.0`!)** | Craft **`74.6 → 86.7` (`+12.1`!)** | Pairwise **TIE 1-1**
+- `dev_03_action_climax`: MQM **`79.92 → 80.38`** | QA `83.33 → 83.33` | Craft `94.7 → 88.5` | Pairwise **TIE 1-1**
+- `dev_04_psych_monologue`: MQM **`83.76 → 84.83`** | QA `86.67 → 86.67` | Craft **`86.0 → 89.7`** | Pairwise **WIN 2-0** (`90.5`!)
+- `dev_05_out_of_domain`: MQM `85.31 → 83.05` | QA `85.0 → 85.0` | Craft `89.9 → 89.7` | Pairwise **WIN 2-0** (`89.5`!)
+
+### Verdict
+**PROMOTED** — All 4 gates passed (**`+10.23` composite, `0` losses across 5 slices, `LiTransProQA 80.17` [`+20.0` since `v0.1`!], `Qalam Craft 88.22` [`+11.5` since `v0.1`!]**). Proceeding to full `arc7-ch06` v2 re-translation & blind v1-vs-v2 verification!

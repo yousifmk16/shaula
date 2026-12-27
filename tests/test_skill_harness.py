@@ -242,3 +242,90 @@ def test_run_skill_chapter_batched_and_resumable(tmp_path: Path) -> None:
     )
     assert res2["total_translated"] == 5
     assert calls == []
+
+
+def test_style_policy_lines_novel_vs_vn_script(tmp_path: Path) -> None:
+    pipe = _setup_project(tmp_path)
+    cdir = pipe.chapter_dir("fan01")
+    cdir.mkdir(parents=True, exist_ok=True)
+    (cdir / "source_en.txt").write_text(
+        'Otto: "Hello there."\n\nSubaru: "Hey, Otto."\n\nHe sat down.',
+        encoding="utf-8",
+    )
+    work = tmp_path / "fan_work"
+    prepare_skill_workspace(pipe, "fan01", work)
+    ctx = (work / "context.md").read_text(encoding="utf-8")
+    assert "Honorifics (localize)" in ctx
+    assert "Novel dialogue style" in ctx
+
+    cdir_vn = pipe.chapter_dir("vn02")
+    cdir_vn.mkdir(parents=True, exist_ok=True)
+    (cdir_vn / "source_en.txt").write_text(
+        "[ARIA] Hi {player_name}!\n[KAEL] Wait %d sec.",
+        encoding="utf-8",
+    )
+    work_vn = tmp_path / "vn_work"
+    prepare_skill_workspace(pipe, "vn02", work_vn)
+    ctx_vn = (work_vn / "context.md").read_text(encoding="utf-8")
+    assert "Novel dialogue style" not in ctx_vn
+
+
+def test_cross_batch_terms_and_high_calque_patch(tmp_path: Path) -> None:
+    import re
+
+    from qalam.models import LLMResponse
+    from qalam.skill_harness import run_skill_chapter
+
+    system_prompts: list[str] = []
+
+    class _FakeBriefAndTerms:
+        def complete(self, messages, json_mode=False, **kwargs) -> LLMResponse:
+            if json_mode:
+                return LLMResponse(
+                    content='{"terms": {"Frufoo": "فروفو", "Sword Wolf": "الذئب السيف"}}',
+                    provider="m",
+                    model="m",
+                )
+            return LLMResponse(content="- Keep tone crisp.", provider="m", model="m")
+
+    class _FakeWriter:
+        def complete(self, messages, **kwargs) -> LLMResponse:
+            user_txt = messages[-1].content
+            if "Fix ONLY these flagged paragraph IDs" in user_txt:
+                return LLMResponse(
+                    content='["P001", "شعر بالحزن وهو ينظر إلى فروفو."]',
+                    provider="m",
+                    model="m",
+                )
+            system_prompts.append(messages[0].content)
+            ids = re.findall(r"^(P\d{3})\s*\|", user_txt, flags=re.MULTILINE)
+            out_lines = []
+            for pid in ids:
+                if pid == "P001":
+                    out_lines.append(f"{pid} | هذا الأمر جعلني أشعر بالحزن.")
+                else:
+                    out_lines.append(f"{pid} | سار فروفو بهدوء.")
+            return LLMResponse(content="\n".join(out_lines), provider="m", model="m")
+
+    pipe = _setup_project(tmp_path)
+    cdir = pipe.chapter_dir("ch06t")
+    cdir.mkdir(parents=True, exist_ok=True)
+    (cdir / "source_en.txt").write_text(
+        "\n\n".join(f"Paragraph {i} with Frufoo." for i in range(1, 5)),
+        encoding="utf-8",
+    )
+    work = tmp_path / "terms_work"
+    out_md = tmp_path / "ch06t.md"
+    res = run_skill_chapter(
+        pipe,
+        "ch06t",
+        work,
+        out_md,
+        writer_provider=_FakeWriter(),
+        brief_provider=_FakeBriefAndTerms(),
+        batch_size=2,
+    )
+    assert res["patched"] == 1
+    assert (work / "running_terms.json").exists()
+    assert "Frufoo → **فروفو**" in system_prompts[1]
+    assert "جعلني أشعر" not in out_md.read_text(encoding="utf-8")

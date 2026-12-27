@@ -24,6 +24,7 @@ from qalam.models import CharacterStore, GlossaryStore, LLMMessage
 from qalam.pipeline.context_filter import filter_context_for_chunk
 from qalam.pipeline.engine import TranslationPipeline
 from qalam.skill_harness import (
+    _build_style_policy_lines,
     apply_ndjson_patch,
     check_skill_workspace,
     critic_flag_paragraphs,
@@ -63,8 +64,18 @@ def _prepare_slice_workspace(
     workdir.mkdir(parents=True, exist_ok=True)
     ctx_lines = [f"# Qalam Context — {eval_slice.id}", ""]
     fmt_note = format_guidance_note(detected_fmt)
-    if fmt_note:
-        ctx_lines.extend(["## Format Guidance", f"- {fmt_note}", ""])
+    policy_lines = _build_style_policy_lines(
+        pipeline.load_config(),
+        list(unit_list),
+        detected_fmt,
+        is_jp_novel=not bool(eval_slice.inline_en),
+    )
+    if fmt_note or policy_lines:
+        ctx_lines.append("## Format & Style Policy")
+        if fmt_note:
+            ctx_lines.append(f"- {fmt_note}")
+        ctx_lines.extend(policy_lines)
+        ctx_lines.append("")
     if f_chars.characters:
         ctx_lines.append("## Characters")
         for c in f_chars.characters:
