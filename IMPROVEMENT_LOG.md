@@ -732,3 +732,20 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - `MATTR-100`: `0.785` → **`0.806`** | Craft Score: `80.3` → **`82.5`** (`+2.2`)
 - **Blind Pairwise Checks (3 excerpts, v1 vs v2):** Opening `tie (1-1)`, Vollachia Reveal `tie (1-1)`, Closing `loss (0-2)`.
 - **Claude 5h Quota:** `29.0%` used / `95%` ceiling (7-day: `15.0%` used).
+
+---
+
+## Iteration 36 — Unified Dual-Model Drop-In Pipeline (`qalam drop`, `qalam watch`, Linear Precision `qalam dropzone`)
+- **Date:** 2026-12-27
+- **User Directive:** Automate the two-model pipeline (**Gemini 4 Neon → Claude Opus**) so dropping any chapter or script produces audited Literary Arabic output without manual wiring; then continue overnight scientific improvement.
+- **Changes Made:**
+  - `src/qalam/drop.py`: Core automated engine (`auto_detect_project` for Re:Zero, sibling `.jp.txt` auto-pairing, `.txt`/`.md`/`.srt`/`.vtt`/`.ass`/`.fountain`/`.html`/`.pdf` loading, standalone ephemeral project fallback, `translate_file`, `translate_raw_text`, `watch_drop_folder` with quota-safe pause).
+  - `src/qalam/io/dropzone.py`: Zero-dependency **Linear Precision (`unslop`)** local drag-and-drop web UI (`127.0.0.1:8787`, `#08090a`/`#0f1011`/`#5e6ad2`, `tabular-nums`, `prefers-reduced-motion`, live Claude 5h quota pill, async job queue, Side-by-Side toggle, Copy/Download).
+  - `src/qalam/cli.py`: Added `qalam drop`, `qalam watch`, and `qalam dropzone` commands.
+  - `.gitignore`: Added `drop/`.
+  - `tests/test_drop_pipeline.py`: 5 unit & HTTP API tests (`94/94` total passing, ruff clean).
+- **Live End-to-End Proof (`qalam drop exports/drop-test/sample.srt`):**
+  - Duration: **`43s`** | Format: `srt` (auto-detected) | Mode: `standalone`
+  - **`Anti-‘Aranjiyyah: 100/100` (`0.0` calques/1k) | `Units: 7/7` | `Remaining flags: 0` | `Patched: 0`**
+  - `100%` cue numbers, timestamps, `<i>` tags, and dialogue dashes preserved verbatim.
+  - Minor follow-up note for Wave J: `audit_translation_text()` included raw SRT timestamps when computing `AR/EN=0.465` — strip `PROTECTED_TOKEN_RE` in `auditor.py`!

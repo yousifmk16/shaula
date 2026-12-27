@@ -13,9 +13,11 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
+from qalam.drop import translate_file, watch_drop_folder
 from qalam.eval import EVAL_WEIGHTS, run_skill_eval
 from qalam.io.dataset_export import export_hf_dataset
 from qalam.io.diff_report import generate_diff_html
+from qalam.io.dropzone import create_dropzone_server
 from qalam.io.export import export_epub, export_html, export_markdown
 from qalam.io.ingest import (
     extract_epub_chapter,
@@ -1272,3 +1274,106 @@ def eval_skill_cmd(
             title=f"QalamEval Verdict: {run_name}",
         )
     )
+
+
+@app.command("drop")
+def drop_cmd(
+    input_file: Path = typer.Argument(..., help="Chapter, subtitle (.srt/.vtt/.ass), VN/game script, screenplay, HTML, or PDF."),
+    out: Path | None = typer.Option(None, "--out", "-o", help="Optional output path (defaults to <stem>.ar<ext>)."),
+    jp: Path | None = typer.Option(None, "--jp", help="Optional Japanese reference file (auto-pairs <stem>.jp.txt)."),
+    project: str | None = typer.Option(None, "--project", "-p", help="Project slug (auto-detects Re:Zero if omitted)."),
+    script_format: str = typer.Option("auto", "--format", "-f", help="Format: auto, novel, srt, vtt, ass, vn_script, screenplay, article."),
+    batch_size: int = typer.Option(60, "--batch-size", help="Paragraphs/cues per resumable batch."),
+    brief_model: str = typer.Option("agy-cli:gemini-4-neon-high", "--brief-model", help="Pass 1 orchestrator/brief model."),
+    writer: str = typer.Option("claude-cli:opus", "--writer", help="Pass 2 Arabic literary writer model."),
+    provider_override: str | None = typer.Option(None, "--provider-override", help="Use mock for offline test."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Drop in any chapter or script and get audited Literary Arabic output (Neon + Opus)."""
+    kw: dict = {
+        "output_path": out,
+        "jp_path": jp,
+        "project_slug": project,
+        "script_format": script_format,
+        "batch_size": batch_size,
+        "brief_model": brief_model,
+        "writer_model": writer,
+        "provider_override": provider_override,
+    }
+    if projects_dir is not None:
+        kw["projects_dir"] = projects_dir
+    res = translate_file(input_file, **kw)
+    console.print(
+        Panel(
+            f"Output: [green]{res.output_path}[/green]\n"
+            f"Audit: {res.audit_path}\n"
+            f"Format: [bold]{res.script_format}[/bold] | Project: [bold]{res.attached_project or 'standalone'}[/bold] | "
+            f"Paired JP: {'yes' if res.paired_jp_path else 'no'}\n"
+            f"Grade: [bold]{res.audit_grade} ({res.audit_score}/100)[/bold] | "
+            f"Anti-‘Aranjiyyah: {res.aranjiyyah_score}/100 | Craft: {res.craft_score:.1f}\n"
+            f"Units: {res.translated_units}/{res.total_units} | Patched: {res.patched} | "
+            f"Locked terms: {res.locked_terms_count} | Remaining flags: {res.remaining_flags}",
+            title=f"Qalam Drop Complete: {input_file.name}",
+        )
+    )
+
+
+@app.command("watch")
+def watch_cmd(
+    inbox: Path = typer.Option(Path("drop/inbox"), "--inbox", help="Folder to watch for dropped chapters/scripts."),
+    outbox: Path = typer.Option(Path("drop/outbox"), "--outbox", help="Folder where Arabic outputs are written."),
+    done: Path = typer.Option(Path("drop/done"), "--done", help="Archive folder for completed sources."),
+    failed: Path = typer.Option(Path("drop/failed"), "--failed", help="Folder for failed files + error logs."),
+    once: bool = typer.Option(False, "--once", help="Process current inbox files once and exit."),
+    interval: float = typer.Option(3.0, "--interval", help="Polling interval in seconds."),
+    project: str | None = typer.Option(None, "--project", "-p", help="Optional fixed project slug."),
+    brief_model: str = typer.Option("agy-cli:gemini-4-neon-high", "--brief-model"),
+    writer: str = typer.Option("claude-cli:opus", "--writer"),
+    provider_override: str | None = typer.Option(None, "--provider-override"),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Watch `drop/inbox/` and automatically translate every dropped file to `drop/outbox/`."""
+    kw: dict = {
+        "once": once,
+        "interval": interval,
+        "project_slug": project,
+        "brief_model": brief_model,
+        "writer_model": writer,
+        "provider_override": provider_override,
+    }
+    if projects_dir is not None:
+        kw["projects_dir"] = projects_dir
+    if not once:
+        console.print(f"[cyan]Watching {inbox} → {outbox} (Ctrl+C to stop)…[/cyan]")
+    events = watch_drop_folder(inbox, outbox, done, failed, **kw)
+    for ev in events:
+        status = ev["status"]
+        color = "green" if status == "ok" else "yellow" if status == "quota_paused" else "red"
+        console.print(f"[{color}]{status.upper()}[/{color}] {ev['file']}")
+
+
+@app.command("dropzone")
+def dropzone_cmd(
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind address (local only by default)."),
+    port: int = typer.Option(8787, "--port", help="Port to serve the Linear Precision Dropzone UI."),
+    output_dir: Path = typer.Option(Path("drop/outbox"), "--output-dir", help="Output folder for translated files."),
+    brief_model: str = typer.Option("agy-cli:gemini-4-neon-high", "--brief-model"),
+    writer: str = typer.Option("claude-cli:opus", "--writer"),
+    provider_override: str | None = typer.Option(None, "--provider-override"),
+) -> None:
+    """Serve the local Linear Precision drag-and-drop Qalam Dropzone web UI."""
+    srv = create_dropzone_server(
+        host=host,
+        port=port,
+        output_dir=output_dir,
+        brief_model=brief_model,
+        writer_model=writer,
+        provider_override=provider_override,
+    )
+    console.print(f"[green]Qalam Dropzone running at http://{host}:{port}/ (Ctrl+C to stop)[/green]")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Dropzone stopped.[/yellow]")
+    finally:
+        srv.server_close()

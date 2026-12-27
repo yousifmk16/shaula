@@ -1,0 +1,162 @@
+"""Tests for the automated dual-model drop-in pipeline (`drop`, `watch`, `dropzone`)."""
+
+from __future__ import annotations
+
+import threading
+import time
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+from typer.testing import CliRunner
+
+from qalam.cli import app
+from qalam.drop import (
+    auto_detect_project,
+    default_output_path,
+    translate_file,
+    watch_drop_folder,
+)
+from qalam.io.dropzone import create_dropzone_server, get_dropzone_html
+from qalam.llm.base import ClaudeQuotaLimitError
+from qalam.models import ProjectConfig
+from qalam.pipeline.engine import TranslationPipeline
+
+runner = CliRunner()
+
+
+def _seed_rezero_project(projects_dir: Path) -> None:
+    pipe = TranslationPipeline("rezero-arc7", projects_dir=projects_dir)
+    pipe.save_config(ProjectConfig(slug="rezero-arc7", title="Re:Zero Arc 7"))
+
+
+def test_auto_detect_project_and_output_paths(tmp_path: Path) -> None:
+    _seed_rezero_project(tmp_path)
+    assert auto_detect_project("Subaru looked at Rem in Vollachia.", tmp_path) == "rezero-arc7"
+    assert auto_detect_project("Inspector Nadia unlocked the warehouse.", tmp_path) is None
+
+    assert default_output_path(Path("ep01.srt")).name == "ep01.ar.srt"
+    assert default_output_path(Path("book.pdf")).name == "book.ar.md"
+    assert default_output_path(Path("scene.ass"), Path("out")).as_posix() == "out/scene.ar.ass"
+
+
+def test_translate_file_mock_srt_and_rezero_auto_attach(tmp_path: Path) -> None:
+    _seed_rezero_project(tmp_path)
+    srt_in = tmp_path / "clip.srt"
+    srt_in.write_text(
+        "1\n00:00:01,000 --> 00:00:03,000\n<i>Hello world.</i>\n\n"
+        "2\n00:00:04,000 --> 00:00:06,000\n- Let's go.\n",
+        encoding="utf-8",
+    )
+    res_srt = translate_file(
+        srt_in,
+        projects_dir=tmp_path,
+        provider_override="mock",
+    )
+    assert res_srt.script_format == "srt"
+    assert res_srt.attached_project is None
+    assert Path(res_srt.output_path).name == "clip.ar.srt"
+    assert Path(res_srt.output_path).exists()
+    assert Path(res_srt.audit_path).exists()
+    assert "00:00:01,000 --> 00:00:03,000" in Path(res_srt.output_path).read_text(encoding="utf-8")
+
+    rz_in = tmp_path / "rz.txt"
+    rz_in.write_text("Subaru called Rem softly in the Vollachia forest.", encoding="utf-8")
+    res_rz = translate_file(rz_in, projects_dir=tmp_path, provider_override="mock")
+    assert res_rz.attached_project == "rezero-arc7"
+    assert res_rz.script_format == "novel"
+
+
+def test_watch_drop_folder_once_and_quota_pause(tmp_path: Path) -> None:
+    inbox = tmp_path / "inbox"
+    outbox = tmp_path / "outbox"
+    done = tmp_path / "done"
+    failed = tmp_path / "failed"
+    inbox.mkdir()
+    src = inbox / "note.txt"
+    src.write_text("A quiet morning by the sea.", encoding="utf-8")
+
+    events = watch_drop_folder(
+        inbox, outbox, done, failed, once=True, provider_override="mock", projects_dir=tmp_path
+    )
+    assert len(events) == 1
+    assert events[0]["status"] == "ok"
+    assert (outbox / "note.ar.txt").exists()
+    assert (done / "note.txt").exists()
+
+    # Quota limit leaves file untouched in inbox/
+    src2 = inbox / "paused.txt"
+    src2.write_text("Second note waiting for reset.", encoding="utf-8")
+    with patch("qalam.drop.translate_file", side_effect=ClaudeQuotaLimitError(0.95, 1798333800)):
+        ev2 = watch_drop_folder(
+            inbox, outbox, done, failed, once=True, provider_override="mock", projects_dir=tmp_path
+        )
+    assert ev2[0]["status"] == "quota_paused"
+    assert src2.exists()
+    assert not (failed / "paused.txt").exists()
+
+
+def test_drop_cli_command(tmp_path: Path) -> None:
+    src = tmp_path / "cli_sample.txt"
+    src.write_text("The lantern flickered in the dark room.", encoding="utf-8")
+    r = runner.invoke(
+        app,
+        [
+            "drop",
+            str(src),
+            "--provider-override",
+            "mock",
+            "--projects-dir",
+            str(tmp_path),
+        ],
+    )
+    assert r.exit_code == 0, r.output
+    assert (tmp_path / "cli_sample.ar.txt").exists()
+
+
+def test_dropzone_linear_precision_tokens_and_http_api(tmp_path: Path) -> None:
+    html = get_dropzone_html()
+    for token in ("#08090a", "#0f1011", "#5e6ad2", "tabular-nums", "prefers-reduced-motion"):
+        assert token in html
+    assert "linear-gradient" not in html
+    assert "backdrop-filter" not in html
+
+    srv = create_dropzone_server(
+        host="127.0.0.1",
+        port=0,
+        output_dir=tmp_path / "outbox",
+        provider_override="mock",
+    )
+    port = srv.server_address[1]
+    t = threading.Thread(target=srv.serve_forever, daemon=True)
+    t.start()
+    try:
+        base = f"http://127.0.0.1:{port}"
+        st = httpx.get(f"{base}/api/status", timeout=5)
+        assert st.status_code == 200
+        assert st.json()["ok"] is True
+
+        post = httpx.post(
+            f"{base}/api/jobs",
+            json={"filename": "ui.txt", "text": "Testing async dropzone.", "format": "auto"},
+            timeout=5,
+        )
+        assert post.status_code == 202
+        jid = post.json()["job_id"]
+
+        data: dict = {}
+        for _ in range(40):
+            gr = httpx.get(f"{base}/api/jobs/{jid}", timeout=5)
+            data = gr.json()
+            if data["status"] == "done":
+                break
+            time.sleep(0.05)
+        assert data["status"] == "done"
+        assert data["result"]["script_format"] == "novel"
+
+        dl = httpx.get(f"{base}/api/jobs/{jid}/download", timeout=5)
+        assert dl.status_code == 200
+        assert "attachment;" in dl.headers.get("Content-Disposition", "")
+    finally:
+        srv.shutdown()
+        srv.server_close()

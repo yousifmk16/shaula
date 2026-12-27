@@ -11,5 +11,6 @@ build/
 .qalam_cache/
 exports/
 inbox/
+drop/
 .DS_Store
 Thumbs.db
