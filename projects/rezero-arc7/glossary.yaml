@@ -4,7 +4,7 @@ entries:
   ar: العودة بالموت
   aliases: []
   category: magic
-  notes: قدرة سوبارو المحظور ذكرها؛ تثير عبق الساحرة عند محاولة البوح بها.
+  notes: قدرة سوبارو المحظور ذكرها؛ تثير أبخرة الساحرة عند محاولة البوح بها.
   status: approved
 - en: Witch Cult
   jp: 魔女教
@@ -29,7 +29,7 @@ entries:
   status: approved
 - en: Witch's Miasma
   jp: 魔女の残り香
-  ar: عبق الساحرة
+  ar: أبخرة الساحرة
   aliases: []
   category: magic
   notes: الرائحة الملعونة العالقة بسوبارو التي تنفّر ريم وتثير ريبتها.

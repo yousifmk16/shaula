@@ -796,3 +796,21 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - Try 2 (`exp13-skopos-t2`, `register_only`): **SCRAP** (`62.82` comp, `-12.25`, `0%` WR, `MQM -6.93`, `QA -4.67`).
   - Kept `--engine-skopos` opt-in only.
 - **Engine #4 (`RAG Style & Motif Memory`):** Built & unit-tested (18/18 exemplars pass Anti-‘Aranjiyyah linter with 0 findings); `exp14-rag-t1` paused immediately when `claude-cli` login expired (`claude auth login` required).
+
+---
+
+## Iteration 44 — Wave O Built: Engine #5 (Error-Trap Memory), Engine #6 (Character-State Graph) & `Witch's Miasma` Fix
+- **Date:** 2026-12-28
+- **New Code (0% Claude calls required):**
+  - `src/shaula/engines/error_traps.yaml` (16 empirically mined major/critical MQM traps from `exp02–exp13`).
+  - `src/shaula/engines/error_trap_memory.py` (`load_error_traps`, `retrieve_error_traps`, `harvest_traps_from_reports`, `save_learned_traps`).
+  - `src/shaula/engines/character_graph.py` (`extract_character_state_graph` with cross-batch state merging + graceful JSON fallback).
+  - `tests/test_engines_o.py` (5 new unit tests).
+  - Opt-in CLI/eval flags `--engine-traps`, `--engine-chargraph`, and new `shaula learn-traps` command.
+  - Fixed `projects/rezero-arc7/glossary.yaml`: `Witch's Miasma` (`عبق الساحرة` → `أبخرة الساحرة`).
+- **Verification:**
+  - `uv run ruff check src tests` → **All checks passed!**
+  - `uv run pytest -q` → **`113/113 passed`** (`3.32s`).
+  - `uv run shaula benchmark` → `66` rules, **`F1 = 1.000`** (`0` FP).
+  - Live `agy-cli:gemini-4-neon-high` smoke test passed on `dev_01` (`445 chars`) and `dev_02` (`442 chars`); Engine #5 matched exact slice traps on 5/5 `dev` slices (zero bloat on unrelated text).
+- **Status:** All **6/6 SOTA literary engines** are now built, wired, and verified. Only `claude auth login` is needed to run the remaining `ShaulaEval` benchmarks (`exp14-rag`, `exp15-traps`, `exp16-chargraph`, and final frozen `heldout`).

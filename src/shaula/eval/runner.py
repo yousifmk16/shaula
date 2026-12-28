@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Any, Literal
 
 from shaula.engines.balagha import extract_balagha_anchors
+from shaula.engines.character_graph import extract_character_state_graph
 from shaula.engines.emotion_cadence import analyze_scene_emotion_cadence
+from shaula.engines.error_trap_memory import retrieve_error_traps
 from shaula.engines.skopos import profile_genre_skopos
 from shaula.engines.style_memory import retrieve_style_exemplars
 from shaula.eval.metrics import (
@@ -58,6 +60,8 @@ def _prepare_slice_workspace(
     engine_balagha: str | None = None,
     engine_skopos: str | None = None,
     engine_rag: str | None = None,
+    engine_traps: str | None = None,
+    engine_chargraph: str | None = None,
     is_mock: bool = False,
 ) -> tuple[str, str, list[str], GlossaryStore, CharacterStore]:
     source_en, source_jp, en_paras = load_slice_sources(pipeline, eval_slice)
@@ -155,6 +159,36 @@ def _prepare_slice_workspace(
         if rag_text:
             (workdir / "style_memory.md").write_text(rag_text + "\n", encoding="utf-8")
             context_md = context_md.rstrip() + f"\n\n## Style & Motif Exemplars\n{rag_text}\n"
+
+    if engine_traps:
+        trap_mode = "minimal" if engine_traps == "minimal" else "targeted"
+        trap_text = retrieve_error_traps(
+            source_en,
+            project_dir=pipeline.project_dir,
+            mode=trap_mode,
+        )
+        if trap_text:
+            (workdir / "error_traps.md").write_text(trap_text + "\n", encoding="utf-8")
+            context_md = context_md.rstrip() + f"\n\n## Known Error Traps (Avoid)\n{trap_text}\n"
+
+    if engine_chargraph and brief_provider is not None:
+        cg_mode = "relations_only" if engine_chargraph == "relations_only" else "graph"
+        if is_mock:
+            cg_text = "- Subaru → Rem [wary]: حذر ولطف\n- Patrasche (مؤنث): صامتة وحذرة"
+            cg_state: dict[str, Any] = {
+                "present": [{"name": "Patrasche", "gender": "مؤنث", "state": "صامتة وحذرة"}],
+                "edges": [{"from": "Subaru", "to": "Rem", "stance": "wary", "register": "حذر ولطف"}],
+            }
+        else:
+            cg_text, cg_state = extract_character_state_graph(
+                source_en, source_jp, f_chars, brief_provider, mode=cg_mode
+            )
+        if cg_text:
+            (workdir / "character_graph.md").write_text(cg_text + "\n", encoding="utf-8")
+            (workdir / "character_state.json").write_text(
+                json.dumps(cg_state, ensure_ascii=False, indent=2), encoding="utf-8"
+            )
+            context_md = context_md.rstrip() + f"\n\n## Dynamic Character-State & Relationship Graph\n{cg_text}\n"
 
     (workdir / "context.md").write_text(context_md, encoding="utf-8")
 
@@ -322,6 +356,8 @@ def run_skill_eval(
     engine_balagha: str | None = None,
     engine_skopos: str | None = None,
     engine_rag: str | None = None,
+    engine_traps: str | None = None,
+    engine_chargraph: str | None = None,
     strict_style_guards: bool = False,
     reuse_drafts_from: Path | None = None,
     output_root: Path = Path("exports/evals"),
@@ -404,6 +440,8 @@ def run_skill_eval(
                 engine_balagha=engine_balagha,
                 engine_skopos=engine_skopos,
                 engine_rag=engine_rag,
+                engine_traps=engine_traps,
+                engine_chargraph=engine_chargraph,
                 is_mock=is_mock,
             )
         ar_text, rows, fin = _translate_slice_with_skill(
@@ -510,6 +548,8 @@ def run_skill_eval(
         "engine_balagha": engine_balagha,
         "engine_skopos": engine_skopos,
         "engine_rag": engine_rag,
+        "engine_traps": engine_traps,
+        "engine_chargraph": engine_chargraph,
         "reuse_drafts_from": str(reuse_drafts_from) if reuse_drafts_from else None,
         "strict_style_guards": strict_style_guards,
         "patched_count": sum(int(r.get("patched_count", 0)) for r in slice_results),

@@ -14,6 +14,10 @@ from rich.panel import Panel
 from rich.table import Table
 
 from shaula.drop import translate_file, watch_drop_folder
+from shaula.engines.error_trap_memory import (
+    harvest_traps_from_reports,
+    save_learned_traps,
+)
 from shaula.eval import EVAL_WEIGHTS, run_skill_eval
 from shaula.io.dataset_export import export_hf_dataset
 from shaula.io.diff_report import generate_diff_html
@@ -1220,6 +1224,12 @@ def eval_skill_cmd(
     engine_rag: str | None = typer.Option(
         None, "--engine-rag", help="Engine #4 RAG Style & Motif Memory mode: fewshot or motifs."
     ),
+    engine_traps: str | None = typer.Option(
+        None, "--engine-traps", help="Engine #5 Error-Trap Memory mode: targeted or minimal."
+    ),
+    engine_chargraph: str | None = typer.Option(
+        None, "--engine-chargraph", help="Engine #6 Character-State & Relationship Graph mode: graph or relations_only."
+    ),
     style_guards: bool = typer.Option(
         False, "--style-guards", help="Enable high-precision ‘Aranjiyyah & colloquial-slang surgical patch guards."
     ),
@@ -1249,6 +1259,8 @@ def eval_skill_cmd(
         engine_balagha=engine_balagha,
         engine_skopos=engine_skopos,
         engine_rag=engine_rag,
+        engine_traps=engine_traps,
+        engine_chargraph=engine_chargraph,
         strict_style_guards=style_guards,
         reuse_drafts_from=reuse_drafts_from,
         output_root=output_root,
@@ -1397,3 +1409,25 @@ def dropzone_cmd(
         console.print("\n[yellow]Dropzone stopped.[/yellow]")
     finally:
         srv.server_close()
+
+
+@app.command("learn-traps")
+def learn_traps_cmd(
+    slug: str = typer.Argument(..., help="Project slug."),
+    eval_root: Path = typer.Option(Path("exports/evals"), "--eval-root", help="Root dir of ShaulaEval reports."),
+    max_traps: int = typer.Option(20, "--max-traps", help="Maximum recurring traps to harvest."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Harvest recurring critical/major GEMBA-MQM errors into project `error_traps.yaml`."""
+    pipe = _pipe(slug, projects_dir)
+    traps = harvest_traps_from_reports(eval_root, max_traps=max_traps)
+    out_path = save_learned_traps(pipe.project_dir, traps)
+    table = Table(title=f"Harvested Error Traps → {out_path}")
+    table.add_column("ID")
+    table.add_column("Category")
+    table.add_column("Count", justify="right")
+    table.add_column("Bad Arabic Quote")
+    for t in traps[:15]:
+        table.add_row(str(t["id"]), str(t["category"]), str(t.get("count", 1)), str(t["bad_ar"])[:50])
+    console.print(table)
+    console.print(f"[green]Saved/merged {len(traps)} trap candidate(s) into {out_path}[/green]")
