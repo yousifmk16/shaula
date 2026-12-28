@@ -771,3 +771,17 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - **Crucial comparison vs Exp #7:** Isolated paragraph patching LOST `0%` WR (`-6.89`), whereas **whole-scene cohesive polish** WON `60%` WR (`+5.81`), scoring `89.7` (`dev_03`), `91.7` (`dev_04`), and `90.2` (`dev_05`)!
 - **Claude 5h Quota:** `2.0%` used / `95%` ceiling (7-day: `15.0%` used).
 - **Status:** Paused after push per user request to walk through the entire Shaula project.
+
+---
+
+## Iterations 41–42 — Wave M: Engine #1 (Emotion & Cadence) & Engine #2 (Arabic *Balāgha*)
+- **Date:** 2026-12-27 → 2026-12-28
+- **New Code:** `src/shaula/engines/__init__.py`, `src/shaula/engines/emotion_cadence.py`, `src/shaula/engines/balagha.py`, `tests/test_engines_m.py`; opt-in flags `--engine-emotion` / `--engine-balagha` in `src/shaula/eval/runner.py` and `src/shaula/cli.py`; deterministic `chunk_by_scene_beats()` wired into `run_skill_chapter()`.
+- **Iteration 41 — Engine #1 (`Emotion & Cadence`):**
+  - Try 1 (`exp11-emotion-t1`, `card`): **SCRAP** (`65.71` comp, `-7.58`, `20%` WR, `QA -8.17`).
+  - Try 2 (`exp11-emotion-t2`, `rhythm_only`): **SCRAP** (`65.50` comp, `-7.79`, `0%` WR, `MQM +1.91`, `Craft -11.04`).
+  - Kept deterministic `chunk_by_scene_beats()`, scrapped LLM emotion prompt.
+- **Iteration 42 — Engine #2 (`Arabic Balāgha & Figurative Anchors`):**
+  - Try 1 (`exp12-balagha-t1`, `anchors`): Near-promote (`82.43` comp, **`+9.14`**, **`80%` WR `4W-0T-1L`**, MQM **`86.34`**), auto-scrapped by `0.28` Craft pts (`-3.28`) from 1 calque (`في نهاية المطاف`) on `dev_04`.
+  - Try 2 (`exp12-balagha-t2`, `minimal`): **PROMOTED!** (`78.07` comp, **`+4.78`**, **`60%` WR `3W-0T-2L`**, all-time record **`GEMBA-MQM 88.11` [`+5.19`, 5/5 UP!]**, all-time record **`LiTransProQA 81.17` [`+1.00`]**, `Craft 86.66`).
+  - Wired `extract_balagha_anchors(..., mode="minimal")` into `prepare_skill_workspace()` and `run_skill_chapter()` whenever `brief_provider` is enabled.

@@ -7,6 +7,8 @@ import shutil
 from pathlib import Path
 from typing import Any, Literal
 
+from shaula.engines.balagha import extract_balagha_anchors
+from shaula.engines.emotion_cadence import analyze_scene_emotion_cadence
 from shaula.eval.metrics import (
     compute_weighted_composite,
     decide_promotion,
@@ -50,6 +52,8 @@ def _prepare_slice_workspace(
     *,
     brief_provider: LLMProvider | None = None,
     include_rich_context: bool = False,
+    engine_emotion: str | None = None,
+    engine_balagha: str | None = None,
     is_mock: bool = False,
 ) -> tuple[str, str, list[str], GlossaryStore, CharacterStore]:
     source_en, source_jp, en_paras = load_slice_sources(pipeline, eval_slice)
@@ -102,6 +106,30 @@ def _prepare_slice_workspace(
             brief = generate_literary_brief(source_en, source_jp, context_md, brief_provider)
         (workdir / "brief.md").write_text(brief + "\n", encoding="utf-8")
         context_md = context_md.rstrip() + f"\n\n## Pre-Translation Literary Brief\n{brief}\n"
+
+    if engine_emotion and brief_provider is not None:
+        emo_mode = "rhythm_only" if engine_emotion == "rhythm_only" else "card"
+        if is_mock:
+            emo_text = "- Emotional Arc: tense → sharp peak.\n- Prose Cadence: clipped verbs."
+        else:
+            emo_text = analyze_scene_emotion_cadence(
+                source_en, source_jp, brief_provider, mode=emo_mode
+            )
+        if emo_text:
+            (workdir / "emotion_cadence.md").write_text(emo_text + "\n", encoding="utf-8")
+            context_md = context_md.rstrip() + f"\n\n## Scene Emotion & Cadence\n{emo_text}\n"
+
+    if engine_balagha and brief_provider is not None:
+        bal_mode = "minimal" if engine_balagha == "minimal" else "anchors"
+        if is_mock:
+            bal_text = '- "broke the ice" → بدّد الجمود'
+        else:
+            bal_text = extract_balagha_anchors(
+                source_en, source_jp, brief_provider, mode=bal_mode
+            )
+        if bal_text:
+            (workdir / "balagha.md").write_text(bal_text + "\n", encoding="utf-8")
+            context_md = context_md.rstrip() + f"\n\n## Balagha & Figurative Anchors\n{bal_text}\n"
 
     (workdir / "context.md").write_text(context_md, encoding="utf-8")
 
@@ -265,6 +293,8 @@ def run_skill_eval(
     brief_spec: str | None = None,
     critic_patch_spec: str | None = None,
     scene_polish_spec: str | None = None,
+    engine_emotion: str | None = None,
+    engine_balagha: str | None = None,
     strict_style_guards: bool = False,
     reuse_drafts_from: Path | None = None,
     output_root: Path = Path("exports/evals"),
@@ -343,6 +373,8 @@ def run_skill_eval(
                 work,
                 brief_provider=brief_provider,
                 include_rich_context=bool(brief_spec),
+                engine_emotion=engine_emotion,
+                engine_balagha=engine_balagha,
                 is_mock=is_mock,
             )
         ar_text, rows, fin = _translate_slice_with_skill(
@@ -445,6 +477,8 @@ def run_skill_eval(
         "brief_model": brief_spec,
         "critic_patch_model": critic_patch_spec,
         "scene_polish_model": scene_polish_spec,
+        "engine_emotion": engine_emotion,
+        "engine_balagha": engine_balagha,
         "reuse_drafts_from": str(reuse_drafts_from) if reuse_drafts_from else None,
         "strict_style_guards": strict_style_guards,
         "patched_count": sum(int(r.get("patched_count", 0)) for r in slice_results),

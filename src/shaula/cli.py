@@ -1208,6 +1208,12 @@ def eval_skill_cmd(
     scene_polish_model: str | None = typer.Option(
         None, "--scene-polish-model", help="Optional whole-scene defect-diagnostician model spec."
     ),
+    engine_emotion: str | None = typer.Option(
+        None, "--engine-emotion", help="Engine #1 Emotion & Cadence mode: card or rhythm_only."
+    ),
+    engine_balagha: str | None = typer.Option(
+        None, "--engine-balagha", help="Engine #2 Arabic Balagha mode: anchors or minimal."
+    ),
     style_guards: bool = typer.Option(
         False, "--style-guards", help="Enable high-precision ‘Aranjiyyah & colloquial-slang surgical patch guards."
     ),
@@ -1233,6 +1239,8 @@ def eval_skill_cmd(
         brief_spec=brief_model,
         critic_patch_spec=critic_patch_model,
         scene_polish_spec=scene_polish_model,
+        engine_emotion=engine_emotion,
+        engine_balagha=engine_balagha,
         strict_style_guards=style_guards,
         reuse_drafts_from=reuse_drafts_from,
         output_root=output_root,

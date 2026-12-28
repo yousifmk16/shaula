@@ -399,3 +399,108 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 
 ### Verdict
 **PROMOTED** — All 4 gates passed (**`+5.81` composite, `60%` WR, `MQM +1.06`, only `1%` Claude quota!**). Unlike isolated line patching (Exp #7: `0%` WR, `-6.89`), **whole-scene cohesive polish** preserved rhythm and swept action (`89.7`), monologue (`91.7`), and out-of-domain noir (`90.2`) **`2-0`**!
+
+---
+
+## Experiment #11 (Try 1) — Engine #1: Emotion & Cadence Card (`card` mode) (`SCRAP`)
+- **Date:** 2026-12-27
+- **Baseline:** `exp09-all6-fixes` (`SKILL.md v0.2` + `brief-v1` + all 6 `arc7-ch06` fixes)
+- **Candidate:** `exp11-emotion-t1` (`--engine-emotion card`, 4-bullet Emotional Arc / Cadence / Silence / Voice Energy card)
+- **Suite:** `dev` (5 slices, `claude-cli:opus` writer, `agy-cli:gemini-4-neon-high` brief & judge)
+
+### Results
+| Metric | `exp09-all6-fixes` | `exp11-emotion-t1` (`card`) | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | PASS (5/5) | Tie |
+| **GEMBA-MQM (35%)** | `82.92` | **`83.15`** | **`+0.23`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | `30.0` (`1W-1T-3L`, `20%` WR) | `-20.0` |
+| **LiTransProQA (20%)** | **`80.17`** | `72.00` | `-8.17` |
+| **Shaula Craft (15%)** | **`88.22`** | `88.04` | `-0.18` |
+| **Weighted Composite (4-axis symmetric)** | **`73.29`** | `65.71` | **`-7.58`** |
+
+### Per-Slice Breakdown
+- `dev_01_opening_gender`: MQM **`84.33 → 89.95`** | QA `72.5 → 72.5` | Craft `86.5 → 86.2` | Pairwise **WIN 2-0 (`88.9`)**
+- `dev_02_beatrice_voice`: MQM **`81.99 → 82.04`** | QA `73.33 → 46.67` | Craft **`86.7 → 88.2`** | Pairwise **LOSS 0-2**
+- `dev_03_action_climax`: MQM `80.38 → 69.48` | QA `83.33 → 80.0` | Craft `88.5 → 88.2` | Pairwise **LOSS 0-2**
+- `dev_04_psych_monologue`: MQM `84.83 → 78.76` | QA `86.67 → 73.33` | Craft **`89.7 → 90.9`** | Pairwise **LOSS 0-2**
+- `dev_05_out_of_domain`: MQM **`83.05 → 95.51`** (highest yet!) | QA **`85.0 → 87.5`** | Craft `89.7 → 86.7` | Pairwise **TIE 1-1**
+
+### Verdict
+**SCRAP (Try 1)** — Strong gains on `dev_01` (**WIN 2-0**, MQM `89.95`) and `dev_05` (MQM **`95.51`**), but regressed on `dev_02/03/04` (`litransproqa -8.17`, `20%` WR). Running **Try 2 (`exp11-emotion-t2`)** with leaner `rhythm_only` mode (3 lines, `< 300 chars`) per the 2–3 distinct tries policy.
+
+---
+
+## Experiment #11 (Try 2) — Engine #1: Emotion & Cadence (`rhythm_only` mode) (`SCRAP`)
+- **Date:** 2026-12-27
+- **Baseline:** `exp09-all6-fixes`
+- **Candidate:** `exp11-emotion-t2` (`--engine-emotion rhythm_only`, <= 3 lines, `< 300 chars`)
+- **Suite:** `dev` (5 slices, `claude-cli:opus` writer, `agy-cli:gemini-4-neon-high` brief & judge)
+
+### Results
+| Metric | `exp09-all6-fixes` | `exp11-emotion-t2` (`rhythm_only`) | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | PASS (5/5) | Tie |
+| **GEMBA-MQM (35%)** | `82.92` | **`84.83`** | **`+1.91`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | `30.0` (`0W-3T-2L`, `0%` WR) | `-20.0` |
+| **LiTransProQA (20%)** | **`80.17`** | `76.17` | `-4.00` |
+| **Shaula Craft (15%)** | **`88.22`** | `77.18` | `-11.04` |
+| **Weighted Composite (4-axis symmetric)** | **`73.29`** | `65.50` | **`-7.79`** |
+
+### Verdict (Engine #1 Final)
+**SCRAP LLM prompt** (both `card` `-7.58` / `20%` WR and `rhythm_only` `-7.79` / `0%` WR lost on `dev`), while keeping the zero-cost deterministic `chunk_by_scene_beats()` splitter in `run_skill_chapter()`. Interesting side observation: `GEMBA-MQM` rose on Try 2 (`+1.91`, `dev_05` `92.82`, `dev_04` `88.02`), and `dev_05` jumped on both tries (`95.51`, `92.82`), showing abstract pacing cues compete with concrete trap bullets on Re:Zero dialogue but help clean noir MQM.
+
+---
+
+## Experiment #12 (Try 1) — Engine #2: Arabic *Balāgha* & Figurative Engine (`anchors` mode) (`NEAR-PROMOTE / CRAFT -3.28`)
+- **Date:** 2026-12-27
+- **Baseline:** `exp09-all6-fixes`
+- **Candidate:** `exp12-balagha-t1` (`--engine-balagha anchors`, up to 5 concrete figurative/idiomatic equivalents in `< 600 chars`)
+- **Suite:** `dev` (5 slices, `claude-cli:opus` writer, `agy-cli:gemini-4-neon-high` brief & judge)
+
+### Results
+| Metric | `exp09-all6-fixes` | `exp12-balagha-t1` (`anchors`) | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | **PASS (5/5)** | Tie |
+| **GEMBA-MQM (35%)** | `82.92` | **`86.34`** (ALL-TIME HIGH, 5/5 UP!) | **`+3.42`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`80.0` (`4W-0T-1L`, `80%` WR!)** | **`+30.0`** |
+| **LiTransProQA (20%)** | **`80.17`** | `77.33` | `-2.84` |
+| **Shaula Craft (15%)** | **`88.22`** | `84.94` | `-3.28` (`0.28` past `-3.0`!) |
+| **Weighted Composite (4-axis symmetric)** | `73.29` | **`82.43`** | **`+9.14`** |
+
+### Per-Slice Breakdown
+- `dev_01_opening_gender`: MQM **`84.33 → 85.57`** | QA `72.5 → 72.5` | Craft **`86.5 → 89.2`** (`0.0` calques) | Pairwise **WIN 2-0 (`87.8`)**
+- `dev_02_beatrice_voice`: MQM **`81.99 → 83.19`** | QA `73.33 → 60.0` | Craft `86.7 → 84.2` (`0.0` calques) | Pairwise **LOSS 0-2**
+- `dev_03_action_climax`: MQM **`80.38 → 85.10`** | QA `83.33 → 83.33` | Craft `88.5 → 87.3` (`0.0` calques) | Pairwise **WIN 2-0 (`89.5`)**
+- `dev_04_psych_monologue`: MQM **`84.83 → 85.61`** | QA `86.67 → 83.33` | Craft `89.7 → 79.6` (**1 single calque**: `2.53/1k`) | Pairwise **WIN 2-0 (`88.6`)**
+- `dev_05_out_of_domain`: MQM **`83.05 → 92.23`** | QA **`85.0 → 87.5`** | Craft `89.7 → 84.4` (`0.0` calques) | Pairwise **WIN 2-0 (`92.4`)**
+
+### Verdict
+**Auto-SCRAP on strict `-3.0` Craft gate (`-3.28`), massive signal!** `4W-0T-1L` (`80%` WR), `+9.14` composite, **all-time high MQM `86.34` (up on 5/5 slices!)**, `0.0` calques/1k on 4/5 slices — missed promotion by **`0.28` Craft points** from 1 single calque on `dev_04`. Running **Try 2 (`exp12-balagha-t2`, `--engine-balagha minimal`)** to see if leaner `source -> Arabic` pairs pass all 4 gates cleanly!
+
+---
+
+## Experiment #12 (Try 2) — Engine #2: Arabic *Balāgha* (`minimal` mode) (`PROMOTED`!)
+- **Date:** 2026-12-28
+- **Baseline:** `exp09-all6-fixes`
+- **Candidate:** `exp12-balagha-t2` (`--engine-balagha minimal`, up to 4 concise `"source" → Literary Arabic` figurative pairs in `<= 350 chars`)
+- **Suite:** `dev` (5 slices, `claude-cli:opus` writer, `agy-cli:gemini-4-neon-high` brief & judge)
+
+### Results
+| Metric | `exp09-all6-fixes` | `exp12-balagha-t2` (`minimal`) | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | **PASS (5/5)** | Tie |
+| **GEMBA-MQM (35%)** | `82.92` | **`88.11`** (ALL-TIME RECORD, 5/5 UP!) | **`+5.19`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`60.0` (`3W-0T-2L`, `60%` WR)** | **`+10.0`** |
+| **LiTransProQA (20%)** | `80.17` | **`81.17`** (ALL-TIME RECORD, `+21.0` vs `v0.1`!) | **`+1.00`** |
+| **Shaula Craft (15%)** | **`88.22`** | `86.66` | `-1.56` |
+| **Weighted Composite (4-axis symmetric)** | `73.29` | **`78.07`** | **`+4.78`** |
+
+### Per-Slice Breakdown
+- `dev_01_opening_gender`: MQM **`84.33 → 85.54`** | QA **`72.5 → 75.0`** | Craft `86.5 → 72.7` | Pairwise **WIN 2-0 (`85.8`)**
+- `dev_02_beatrice_voice`: MQM **`81.99 → 87.74`** | QA `73.33 → 73.33` | Craft **`86.7 → 87.8`** | Pairwise **WIN 2-0 (`88.5`)**
+- `dev_03_action_climax`: MQM **`80.38 → 87.68`** | QA `83.33 → 83.33` | Craft **`88.5 → 91.5`** | Pairwise **WIN 2-0 (`91.1`)**
+- `dev_04_psych_monologue`: MQM **`84.83 → 85.79`** | QA `86.67 → 86.67` | Craft **`89.7 → 91.2`** | Pairwise **LOSS 0-2**
+- `dev_05_out_of_domain`: MQM **`83.05 → 93.79`** | QA **`85.0 → 87.5`** | Craft **`89.7 → 90.1`** | Pairwise **LOSS 0-2**
+
+### Verdict
+**PROMOTED!** All 4 gates passed (`+4.78` composite, `60%` WR, **all-time record `GEMBA-MQM 88.11` [`+5.19`, up 5/5 slices!]**, **all-time record `LiTransProQA 81.17` [`+1.00`]**, `Craft 86.66`). The 2-try policy paid off immediately: leaner `minimal` figurative pairs eliminated the bloat from Try 1 while lifting both accuracy and elegance. Wired `extract_balagha_anchors(..., mode="minimal")` into `prepare_skill_workspace()` and `run_skill_chapter()`.

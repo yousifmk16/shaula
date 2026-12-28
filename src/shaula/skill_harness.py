@@ -12,6 +12,8 @@ import re
 from pathlib import Path
 from typing import Any
 
+from shaula.engines.balagha import extract_balagha_anchors
+from shaula.engines.emotion_cadence import chunk_by_scene_beats
 from shaula.formats import (
     PROTECTED_TOKEN_RE,
     ParsedScript,
@@ -307,6 +309,10 @@ def prepare_skill_workspace(
         brief = generate_literary_brief(slice_en, slice_jp, context_md, brief_provider)
         (workdir / "brief.md").write_text(brief + "\n", encoding="utf-8")
         context_md = context_md.rstrip() + f"\n\n## Pre-Translation Literary Brief\n{brief}\n"
+        balagha = extract_balagha_anchors(slice_en, slice_jp, brief_provider, mode="minimal")
+        if balagha:
+            (workdir / "balagha.md").write_text(balagha + "\n", encoding="utf-8")
+            context_md = context_md.rstrip() + f"\n\n## Balagha & Figurative Anchors\n{balagha}\n"
     (workdir / "context.md").write_text(context_md, encoding="utf-8")
 
     # Indexed input.txt: P001 | <source> (plus aligned JP reference when concise & matched)
@@ -629,14 +635,16 @@ def run_skill_chapter(
         json.loads(terms_path.read_text(encoding="utf-8")) if terms_path.exists() else {}
     )
     prev_tail_ar: list[str] = []
-    batches = [
-        expected_ids[i : i + batch_size]
-        for i in range(0, len(expected_ids), max(batch_size, 1))
-    ]
+    id_to_idx = {pid: i for i, pid in enumerate(expected_ids)}
+    batches = chunk_by_scene_beats(
+        expected_ids,
+        source_units,
+        target_size=max(batch_size, 1),
+    )
     for b_idx, batch_ids in enumerate(batches, start=1):
         batch_file = workdir / f"batch_{b_idx:03d}.txt"
-        start_i = (b_idx - 1) * batch_size
-        end_i = min(len(source_units), start_i + len(batch_ids))
+        start_i = id_to_idx[batch_ids[0]]
+        end_i = min(len(source_units), id_to_idx[batch_ids[-1]] + 1)
         batch_en_units = source_units[start_i:end_i]
         batch_en = "\n\n".join(batch_en_units)
         if batch_file.exists():
@@ -691,6 +699,10 @@ def run_skill_chapter(
             brief = generate_literary_brief(batch_en, batch_jp, batch_ctx, brief_provider)
             (workdir / f"brief_{b_idx:03d}.md").write_text(brief + "\n", encoding="utf-8")
             batch_ctx = batch_ctx.rstrip() + f"\n\n## Pre-Translation Literary Brief\n{brief}\n"
+            balagha = extract_balagha_anchors(batch_en, batch_jp, brief_provider, mode="minimal")
+            if balagha:
+                (workdir / f"balagha_{b_idx:03d}.md").write_text(balagha + "\n", encoding="utf-8")
+                batch_ctx = batch_ctx.rstrip() + f"\n\n## Balagha & Figurative Anchors\n{balagha}\n"
 
         batch_input_lines = [input_by_id[pid] for pid in batch_ids if pid in input_by_id]
         tail_block = ""
