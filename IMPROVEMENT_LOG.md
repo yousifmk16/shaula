@@ -785,3 +785,14 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - Try 1 (`exp12-balagha-t1`, `anchors`): Near-promote (`82.43` comp, **`+9.14`**, **`80%` WR `4W-0T-1L`**, MQM **`86.34`**), auto-scrapped by `0.28` Craft pts (`-3.28`) from 1 calque (`في نهاية المطاف`) on `dev_04`.
   - Try 2 (`exp12-balagha-t2`, `minimal`): **PROMOTED!** (`78.07` comp, **`+4.78`**, **`60%` WR `3W-0T-2L`**, all-time record **`GEMBA-MQM 88.11` [`+5.19`, 5/5 UP!]**, all-time record **`LiTransProQA 81.17` [`+1.00`]**, `Craft 86.66`).
   - Wired `extract_balagha_anchors(..., mode="minimal")` into `prepare_skill_workspace()` and `run_skill_chapter()` whenever `brief_provider` is enabled.
+
+---
+
+## Iteration 43 — Wave N: Engine #3 (Global Genre & Skopos Profiler) & Engine #4 Built
+- **Date:** 2026-12-28
+- **New Code:** `src/shaula/engines/skopos.py`, `src/shaula/engines/style_exemplars.yaml` (18 curated EN→AR exemplars, all 0 lint findings), `src/shaula/engines/style_memory.py` (zero-dependency TF-IDF / token-overlap + char-trigram retriever), `tests/test_engines_n.py`; opt-in flags `--engine-skopos` / `--engine-rag` in `src/shaula/eval/runner.py` and `src/shaula/cli.py`.
+- **Iteration 43 — Engine #3 (`Global Genre & Skopos Profiler`):**
+  - Try 1 (`exp13-skopos-t1`, `profile`): Near-promote (`76.42` comp, **`+1.35`**, **`60%` WR `3W-0T-2L`**, zero axis regressions; `dev_05` hit **`94.2`**), missed `+1.50` by `0.15`.
+  - Try 2 (`exp13-skopos-t2`, `register_only`): **SCRAP** (`62.82` comp, `-12.25`, `0%` WR, `MQM -6.93`, `QA -4.67`).
+  - Kept `--engine-skopos` opt-in only.
+- **Engine #4 (`RAG Style & Motif Memory`):** Built & unit-tested (18/18 exemplars pass Anti-‘Aranjiyyah linter with 0 findings); `exp14-rag-t1` paused immediately when `claude-cli` login expired (`claude auth login` required).

@@ -1214,6 +1214,12 @@ def eval_skill_cmd(
     engine_balagha: str | None = typer.Option(
         None, "--engine-balagha", help="Engine #2 Arabic Balagha mode: anchors or minimal."
     ),
+    engine_skopos: str | None = typer.Option(
+        None, "--engine-skopos", help="Engine #3 Genre & Skopos Profiler mode: profile or register_only."
+    ),
+    engine_rag: str | None = typer.Option(
+        None, "--engine-rag", help="Engine #4 RAG Style & Motif Memory mode: fewshot or motifs."
+    ),
     style_guards: bool = typer.Option(
         False, "--style-guards", help="Enable high-precision ‘Aranjiyyah & colloquial-slang surgical patch guards."
     ),
@@ -1241,6 +1247,8 @@ def eval_skill_cmd(
         scene_polish_spec=scene_polish_model,
         engine_emotion=engine_emotion,
         engine_balagha=engine_balagha,
+        engine_skopos=engine_skopos,
+        engine_rag=engine_rag,
         strict_style_guards=style_guards,
         reuse_drafts_from=reuse_drafts_from,
         output_root=output_root,

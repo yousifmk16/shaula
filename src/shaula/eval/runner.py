@@ -9,6 +9,8 @@ from typing import Any, Literal
 
 from shaula.engines.balagha import extract_balagha_anchors
 from shaula.engines.emotion_cadence import analyze_scene_emotion_cadence
+from shaula.engines.skopos import profile_genre_skopos
+from shaula.engines.style_memory import retrieve_style_exemplars
 from shaula.eval.metrics import (
     compute_weighted_composite,
     decide_promotion,
@@ -54,6 +56,8 @@ def _prepare_slice_workspace(
     include_rich_context: bool = False,
     engine_emotion: str | None = None,
     engine_balagha: str | None = None,
+    engine_skopos: str | None = None,
+    engine_rag: str | None = None,
     is_mock: bool = False,
 ) -> tuple[str, str, list[str], GlossaryStore, CharacterStore]:
     source_en, source_jp, en_paras = load_slice_sources(pipeline, eval_slice)
@@ -130,6 +134,27 @@ def _prepare_slice_workspace(
         if bal_text:
             (workdir / "balagha.md").write_text(bal_text + "\n", encoding="utf-8")
             context_md = context_md.rstrip() + f"\n\n## Balagha & Figurative Anchors\n{bal_text}\n"
+
+    if engine_skopos and brief_provider is not None:
+        sk_mode = "register_only" if engine_skopos == "register_only" else "profile"
+        if is_mock:
+            sk_text = "- Genre & POV: dark fantasy, 3rd person.\n- Target Register: kinetic Literary MSA."
+        else:
+            sk_text = profile_genre_skopos(source_en, source_jp, brief_provider, mode=sk_mode)
+        if sk_text:
+            (workdir / "skopos.md").write_text(sk_text + "\n", encoding="utf-8")
+            context_md = context_md.rstrip() + f"\n\n## Genre & Skopos Profile\n{sk_text}\n"
+
+    if engine_rag:
+        rag_mode = "motifs" if engine_rag == "motifs" else "fewshot"
+        rag_text = retrieve_style_exemplars(
+            source_en,
+            project_dir=pipeline.project_dir,
+            mode=rag_mode,
+        )
+        if rag_text:
+            (workdir / "style_memory.md").write_text(rag_text + "\n", encoding="utf-8")
+            context_md = context_md.rstrip() + f"\n\n## Style & Motif Exemplars\n{rag_text}\n"
 
     (workdir / "context.md").write_text(context_md, encoding="utf-8")
 
@@ -295,6 +320,8 @@ def run_skill_eval(
     scene_polish_spec: str | None = None,
     engine_emotion: str | None = None,
     engine_balagha: str | None = None,
+    engine_skopos: str | None = None,
+    engine_rag: str | None = None,
     strict_style_guards: bool = False,
     reuse_drafts_from: Path | None = None,
     output_root: Path = Path("exports/evals"),
@@ -375,6 +402,8 @@ def run_skill_eval(
                 include_rich_context=bool(brief_spec),
                 engine_emotion=engine_emotion,
                 engine_balagha=engine_balagha,
+                engine_skopos=engine_skopos,
+                engine_rag=engine_rag,
                 is_mock=is_mock,
             )
         ar_text, rows, fin = _translate_slice_with_skill(
@@ -479,6 +508,8 @@ def run_skill_eval(
         "scene_polish_model": scene_polish_spec,
         "engine_emotion": engine_emotion,
         "engine_balagha": engine_balagha,
+        "engine_skopos": engine_skopos,
+        "engine_rag": engine_rag,
         "reuse_drafts_from": str(reuse_drafts_from) if reuse_drafts_from else None,
         "strict_style_guards": strict_style_guards,
         "patched_count": sum(int(r.get("patched_count", 0)) for r in slice_results),

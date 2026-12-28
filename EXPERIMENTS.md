@@ -504,3 +504,50 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 
 ### Verdict
 **PROMOTED!** All 4 gates passed (`+4.78` composite, `60%` WR, **all-time record `GEMBA-MQM 88.11` [`+5.19`, up 5/5 slices!]**, **all-time record `LiTransProQA 81.17` [`+1.00`]**, `Craft 86.66`). The 2-try policy paid off immediately: leaner `minimal` figurative pairs eliminated the bloat from Try 1 while lifting both accuracy and elegance. Wired `extract_balagha_anchors(..., mode="minimal")` into `prepare_skill_workspace()` and `run_skill_chapter()`.
+
+---
+
+## Experiment #13 (Try 1) — Engine #3: Global Genre & Skopos Profiler (`profile` mode) (`NEAR-PROMOTE / +1.35`)
+- **Date:** 2026-12-28
+- **Baseline:** `exp12-balagha-t2` (`SKILL.md v0.2` + `brief-v1` + `Balāgha minimal`)
+- **Candidate:** `exp13-skopos-t1` (+ `--engine-skopos profile`, 3 crisp bullets: Genre/POV, Target Register, Register Guard)
+- **Suite:** `dev` (5 slices, `claude-cli:opus` writer, `agy-cli:gemini-4-neon-high` brief & judge)
+
+### Results
+| Metric | `exp12-balagha-t2` | `exp13-skopos-t1` (`profile`) | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | **PASS (5/5)** | Tie |
+| **GEMBA-MQM (35%)** | **`88.11`** | `85.38` | `-2.73` |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`60.0` (`3W-0T-2L`, `60%` WR)** | **`+10.0`** |
+| **LiTransProQA (20%)** | **`81.17`** | `79.67` | `-1.50` |
+| **Shaula Craft (15%)** | **`86.66`** | `84.06` | `-2.60` |
+| **Weighted Composite (4-axis symmetric)** | `75.07` | **`76.42`** | **`+1.35`** (`0.15` shy of `+1.50`) |
+
+### Per-Slice Highlights
+- `dev_01_opening_gender`: MQM **`85.54 → 89.38`**, Pairwise **WIN 2-0 (`86.8`)**
+- `dev_04_psych_monologue`: Craft **`91.2 → 92.9`**, Pairwise **WIN 2-0 (`90.5`)**
+- `dev_05_out_of_domain`: QA **`87.5 → 92.5`**, Pairwise **WIN 2-0 (`94.2`, highest single-slice score yet!)**
+
+### Verdict
+**Auto-SCRAP (`+1.35 < +1.50`)**, zero axis regressions, **`60%` WR**. Running **Try 2 (`exp13-skopos-t2`, `--engine-skopos register_only`)** to test the leaner 2-line register-ceiling form.
+
+---
+
+## Experiment #13 (Try 2) — Engine #3: Global Genre & Skopos Profiler (`register_only` mode) (`SCRAP`)
+- **Date:** 2026-12-28
+- **Baseline:** `exp12-balagha-t2`
+- **Candidate:** `exp13-skopos-t2` (+ `--engine-skopos register_only`, <= 2 lines)
+- **Suite:** `dev` (5 slices, `claude-cli:opus` writer, `agy-cli:gemini-4-neon-high` brief & judge)
+
+### Results
+| Metric | `exp12-balagha-t2` | `exp13-skopos-t2` (`register_only`) | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | PASS (5/5) | Tie |
+| **GEMBA-MQM (35%)** | **`88.11`** | `81.18` | `-6.93` |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | `20.0` (`0W-2T-3L`, `0%` WR) | `-30.0` |
+| **LiTransProQA (20%)** | **`81.17`** | `76.50` | `-4.67` |
+| **Shaula Craft (15%)** | `86.66` | **`87.36`** | `+0.70` |
+| **Weighted Composite (4-axis symmetric)** | **`75.07`** | `62.82` | **`-12.25`** |
+
+### Verdict (Engine #3 Final)
+**SCRAP** — Both `profile` (`+1.35`, `60%` WR) and `register_only` (`-12.25`, `0%` WR) failed promotion gates; keep `--engine-skopos` opt-in only.

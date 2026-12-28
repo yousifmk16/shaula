@@ -1,0 +1,91 @@
+exemplars:
+  - id: action_arrow_kinetic
+    tags: [action, battle, arrow, blood, dread, kinetic, fantasy]
+    motif: verb-first kinetic injury
+    en: "Stabbed through, massive quantities of blood flowed out without cease."
+    ar: "نفذ السهم فيه، فراح الدم يتدفق بغزارة لا تنقطع ولا تهدأ."
+  - id: action_pinned_bug
+    tags: [action, battle, arrow, simile, helpless]
+    motif: vivid compact simile
+    en: "The body pierced by it was pinned immobile like a bug, only to flounder unsightly."
+    ar: "الجسد الذي يخترقه يُسمَّر كحشرةٍ في لوح العينات، لا يملك إلا أن يتخبط تخبطًا مشينًا."
+  - id: action_dying_breath
+    tags: [action, death, cold, climax, dread]
+    motif: rhythmic dying cadence
+    en: "Feeling icy death draw close, he strained his throat and called her name until the end."
+    ar: "ودنوّ الموت البارد يقترب منه، فأجهد حنجرته المرتجفة ونادى باسمها حتى الرمق الأخير."
+  - id: psych_self_reproach
+    tags: [monologue, psychology, inner, self, reproach, think]
+    motif: natural Arabic self-address (no «يا أنا»)
+    en: "Think, think, think, me. Before that happens, I have to catch up."
+    ar: "«فكّر، فكّر، فكّر يا سوبارو! قبل أن يحدث ذلك لا بد أن ألحق بهما.»"
+  - id: psych_could_wait
+    tags: [monologue, psychology, defer, wait, reflection]
+    motif: avoid «يمكنه الانتظار» calque
+    en: "He wanted to watch how fast she was growing, but those things could wait."
+    ar: "كان يودّ لو يرقب سرعة نموها، غير أن ذلك كله يحتمل التأجيل."
+  - id: psych_evidence_verb
+    tags: [monologue, traps, proof, logic, deduction]
+    motif: verb-first instead of «كان وجود... دليلاً»
+    en: "The existence of the countless traps proved that she knew he was following her."
+    ar: "وتشهد الفخاخ التي لا تحصى على أنها تدرك تعقبه لها."
+  - id: psych_slap_resolve
+    tags: [monologue, resolve, pain, face, slap, determination]
+    motif: crisp physical beat
+    en: "Gnashing his teeth, he delivered a strong slap to his cheeks with both hands."
+    ar: "صرّ على أضراسه، ثم صفع وجنتيه بكلتا كفيه صفعةً قوية."
+  - id: dialogue_no_prefix
+    tags: [dialogue, novel, banter, snappy, voice]
+    motif: natural novel attribution without screenplay prefix
+    en: "Subaru: 'Are you kidding me? We barely got out alive.'"
+    ar: "«أتمزح معي؟ بالكاد نجونا بأرواحنا.»"
+  - id: dialogue_tag_variation
+    tags: [dialogue, question, tag, sarcastic, voice]
+    motif: vary English tag questions (no repeated «أليس كذلك؟»)
+    en: "You really think you can just walk away from this, don't you?"
+    ar: "أتظن حقًا أنك ستفلت من هذا بهذه السهولة؟"
+  - id: dialogue_blunt_tempo
+    tags: [dialogue, blunt, tense, argument, confrontation]
+    motif: brisk MSA without medieval clichés
+    en: "Drop the act. Tell me what you saw before I lose my patience."
+    ar: "دعك من هذا التمثيل، وأخبرني بما رأيت قبل أن ينفد صبري."
+  - id: gender_dragon_female
+    tags: [gender, female, creature, patrasche, dragon, earth, fantasy]
+    motif: feminine species/title agreement
+    en: "Patrasche, the black ground dragon, waited quietly by his side."
+    ar: "لبثت باتراش، تنينة الأرض السوداء، تنتظر إلى جانبه في صمت."
+  - id: gender_companion_female
+    tags: [gender, female, spirit, rider, watchful, silent]
+    motif: consistent feminine participles
+    en: "Watching over him with sharp eyes, the fierce beast lowered her head."
+    ar: "طأطأت الوحشة الشرسة رأسها وهي ترقبه بعينين حادتين."
+  - id: idiom_hot_on_heels
+    tags: [idiom, chase, tracking, pursuit, forest]
+    motif: figurative pursuit idiom
+    en: "She guessed that he was hot on her heels through the forest."
+    ar: "حدست أنه يقتفي أثرها عن كثب في أرجاء الغابة."
+  - id: idiom_in_the_end
+    tags: [idiom, calque, end, eventual, conclusion]
+    motif: avoid «في نهاية المطاف» journalistic cliché
+    en: "In the end, he had no choice left but to move forward."
+    ar: "آخر الأمر، لم يبق له خيار سوى المضي قدمًا."
+  - id: idiom_take_seriously
+    tags: [idiom, calque, serious, warning, trust]
+    motif: avoid «أخذ على محمل الجد» calque
+    en: "Nobody took his warning seriously until the alarm rang."
+    ar: "لم يُعر أحدٌ تحذيره اهتمامًا حتى دوّى ناقوس الخطر."
+  - id: noir_rain_office
+    tags: [noir, detective, rain, city, mystery, crime, office]
+    motif: terse atmospheric noir prose
+    en: "Rain hammered the cracked blinds while the detective flicked his cold lighter."
+    ar: "تقرع الأمطار الستارة المتصدعة، والمحقق يقدح ولاعته الباردة في صمت."
+  - id: noir_alibi_suspect
+    tags: [noir, detective, interrogation, lie, witness, crime]
+    motif: dry suspicious cadence
+    en: "His alibi sounded airtight, which was exactly why it smelled wrong."
+    ar: "بدت حجته محكمة لا ثغرة فيها، وذلك بالذات ما أثار ريبتي."
+  - id: literary_silence_tension
+    tags: [drama, silence, pause, tension, room, gaze]
+    motif: restrained sensory weight
+    en: "Neither of them spoke, and the silence between the chairs grew heavier."
+    ar: "سكت الاثنان، فثقل الصمت بينهما حتى كاد يُلمس."
