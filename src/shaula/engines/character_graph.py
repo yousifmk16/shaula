@@ -67,6 +67,7 @@ def extract_character_state_graph(
     prompt = (
         "Extract ONLY characters actually present/interacting in this scene and their dynamic "
         "state + directional relationship/Arabic address register.\n"
+        "Never emit raw Japanese suffixes (-ساما/-تشان/-سان); use localized Arabic forms (مولاتي/سيدي/عزيزتي).\n"
         f"Known Characters: {known_chars}\n{prev_hint}"
         "Return ONLY raw JSON matching this exact schema (no commentary):\n"
         '{"present": [{"name": "...", "gender": "مذكر|مؤنث", "state": "2-5 words"}], '

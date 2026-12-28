@@ -1152,7 +1152,7 @@ def skill_translate(
         "agy-cli:gemini-4-neon-high", "--brief-model", help="Pass 1 brief model spec (provider:model)."
     ),
     writer: str = typer.Option(
-        "claude-cli:opus", "--writer", help="Writer model spec (provider:model)."
+        "claude-cli:claude-opus-5-6", "--writer", help="Writer model spec (provider:model)."
     ),
     script_format: str = typer.Option("auto", "--format", help="Format: auto, novel, srt, vtt, ass, vn_script, screenplay, article."),
     projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
@@ -1201,7 +1201,7 @@ def eval_skill_cmd(
     baseline_dir: Path | None = typer.Option(
         None, "--baseline-dir", help="Optional locked champion baseline directory for pairwise A/B."
     ),
-    writer: str = typer.Option("claude-cli:opus", "--writer", help="Writer model spec as provider:model."),
+    writer: str = typer.Option("claude-cli:claude-opus-5-6", "--writer", help="Writer model spec as provider:model."),
     judge: str = typer.Option("agy-cli:gemini-4-neon-high", "--judge", help="Judge model spec as provider:model."),
     brief_model: str | None = typer.Option(
         None, "--brief-model", help="Optional Pass 1 literary brief model spec (e.g. agy-cli:gemini-4-neon-high)."
@@ -1317,7 +1317,7 @@ def drop_cmd(
     script_format: str = typer.Option("auto", "--format", "-f", help="Format: auto, novel, srt, vtt, ass, vn_script, screenplay, article."),
     batch_size: int = typer.Option(60, "--batch-size", help="Paragraphs/cues per resumable batch."),
     brief_model: str = typer.Option("agy-cli:gemini-4-neon-high", "--brief-model", help="Pass 1 orchestrator/brief model."),
-    writer: str = typer.Option("claude-cli:opus", "--writer", help="Pass 2 Arabic literary writer model."),
+    writer: str = typer.Option("claude-cli:claude-opus-5-6", "--writer", help="Pass 2 Arabic literary writer model."),
     provider_override: str | None = typer.Option(None, "--provider-override", help="Use mock for offline test."),
     projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
@@ -1360,7 +1360,7 @@ def watch_cmd(
     interval: float = typer.Option(3.0, "--interval", help="Polling interval in seconds."),
     project: str | None = typer.Option(None, "--project", "-p", help="Optional fixed project slug."),
     brief_model: str = typer.Option("agy-cli:gemini-4-neon-high", "--brief-model"),
-    writer: str = typer.Option("claude-cli:opus", "--writer"),
+    writer: str = typer.Option("claude-cli:claude-opus-5-6", "--writer"),
     provider_override: str | None = typer.Option(None, "--provider-override"),
     projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
 ) -> None:
@@ -1390,7 +1390,7 @@ def dropzone_cmd(
     port: int = typer.Option(8787, "--port", help="Port to serve the Linear Precision Dropzone UI."),
     output_dir: Path = typer.Option(Path("drop/outbox"), "--output-dir", help="Output folder for translated files."),
     brief_model: str = typer.Option("agy-cli:gemini-4-neon-high", "--brief-model"),
-    writer: str = typer.Option("claude-cli:opus", "--writer"),
+    writer: str = typer.Option("claude-cli:claude-opus-5-6", "--writer"),
     provider_override: str | None = typer.Option(None, "--provider-override"),
 ) -> None:
     """Serve the local Linear Precision drag-and-drop Shaula Dropzone web UI."""

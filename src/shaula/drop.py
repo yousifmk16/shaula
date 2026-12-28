@@ -162,7 +162,7 @@ def translate_file(
     batch_size: int = 60,
     skill_path: Path = Path(".agents/skills/shaula-translate/SKILL.md"),
     brief_model: str = "agy-cli:gemini-4-neon-high",
-    writer_model: str = "claude-cli:opus",
+    writer_model: str = "claude-cli:claude-opus-5-6",
     script_format: str = "auto",
     workdir: Path | None = None,
     provider_override: str | None = None,

@@ -475,7 +475,7 @@ def create_dropzone_server(
     *,
     output_dir: Path = Path("drop/outbox"),
     brief_model: str = "agy-cli:gemini-4-neon-high",
-    writer_model: str = "claude-cli:opus",
+    writer_model: str = "claude-cli:claude-opus-5-6",
     provider_override: str | None = None,
 ) -> ThreadingHTTPServer:
     """Create a local `ThreadingHTTPServer` serving the Shaula Dropzone UI & async job API."""

@@ -347,7 +347,7 @@ def run_skill_eval(
     suite: Literal["dev", "heldout", "scripts"] = "dev",
     skill_path: Path = Path(".agents/skills/shaula-translate/SKILL.md"),
     baseline_dir: Path | None = None,
-    writer_spec: str = "claude-cli:opus",
+    writer_spec: str = "claude-cli:claude-opus-5-6",
     judge_spec: str = "agy-cli:gemini-4-neon-high",
     brief_spec: str | None = None,
     critic_patch_spec: str | None = None,
