@@ -1,4 +1,4 @@
-# Shoula (`shoula`) — شوله
+# Shoula (`shoula`) — شولة
 
 Automated dual-model **novel & script-to-Arabic** translation pipeline combining **Gemini 4 Neon** (long-context orchestrator, pre-translation brief, *Balāgha* anchors) and **Claude Opus 5.6** (literary Arabic writer), grounded in **Anti-‘Aranjiyyah (مكافحة العرنجية)** from Ahmad Al-Ghamdi's *«العرنجية: بلسان عربي هجين»*.
 
