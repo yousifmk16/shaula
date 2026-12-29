@@ -14,6 +14,7 @@ from typing import Any
 
 from shaula.engines.balagha import extract_balagha_anchors
 from shaula.engines.emotion_cadence import chunk_by_scene_beats
+from shaula.engines.error_trap_memory import retrieve_error_traps
 from shaula.formats import (
     PROTECTED_TOKEN_RE,
     ParsedScript,
@@ -313,6 +314,10 @@ def prepare_skill_workspace(
         if balagha:
             (workdir / "balagha.md").write_text(balagha + "\n", encoding="utf-8")
             context_md = context_md.rstrip() + f"\n\n## Balagha & Figurative Anchors\n{balagha}\n"
+    traps = retrieve_error_traps(slice_en, project_dir=pipeline.project_dir, mode="targeted")
+    if traps:
+        (workdir / "error_traps.md").write_text(traps + "\n", encoding="utf-8")
+        context_md = context_md.rstrip() + f"\n\n## Known Error Traps (Avoid)\n{traps}\n"
     (workdir / "context.md").write_text(context_md, encoding="utf-8")
 
     # Indexed input.txt: P001 | <source> (plus aligned JP reference when concise & matched)
@@ -703,6 +708,10 @@ def run_skill_chapter(
             if balagha:
                 (workdir / f"balagha_{b_idx:03d}.md").write_text(balagha + "\n", encoding="utf-8")
                 batch_ctx = batch_ctx.rstrip() + f"\n\n## Balagha & Figurative Anchors\n{balagha}\n"
+        traps = retrieve_error_traps(batch_en, project_dir=pipeline.project_dir, mode="targeted")
+        if traps:
+            (workdir / f"error_traps_{b_idx:03d}.md").write_text(traps + "\n", encoding="utf-8")
+            batch_ctx = batch_ctx.rstrip() + f"\n\n## Known Error Traps (Avoid)\n{traps}\n"
 
         batch_input_lines = [input_by_id[pid] for pid in batch_ids if pid in input_by_id]
         tail_block = ""

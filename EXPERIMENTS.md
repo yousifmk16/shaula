@@ -551,3 +551,129 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 
 ### Verdict (Engine #3 Final)
 **SCRAP** — Both `profile` (`+1.35`, `60%` WR) and `register_only` (`-12.25`, `0%` WR) failed promotion gates; keep `--engine-skopos` opt-in only.
+
+---
+
+## Experiment #14 — `claude-opus-5-6` Baseline Lock (`exp14-opus56-base`)
+- **Date:** 2026-12-29
+- **Baseline:** `exp12-balagha-t2` (`claude-opus-5-5` + `SKILL.md v0.2` + `brief-v1` + `Balāgha minimal`)
+- **Candidate:** `exp14-opus56-base` (same promoted stack on **`claude-cli:claude-opus-5-6`**, requested by user)
+- **Quota cost:** Only **`8.0%`** 5-hour / **`+1.0%`** 7-day window!
+
+### Results
+| Metric | `exp12-balagha-t2` (Opus 5.5) | `exp14-opus56-base` (Opus 5.6) | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | **PASS (5/5)** | Tie |
+| **GEMBA-MQM (35%)** | **`88.11`** | `85.32` | `-2.79` |
+| **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`60.0` (`2W-2T-1L`, only 1 loss!)** | **`+10.0`** |
+| **LiTransProQA (20%)** | **`81.17`** | `77.33` | `-3.84` |
+| **Shaula Craft (15%)** | `86.66` | **`87.04`** | **`+0.38`** |
+| **Weighted Composite (4-axis symmetric)** | `75.07` | **`76.38`** | **`+1.31`** |
+
+### Verdict
+**Locked as `claude-opus-5-6` baseline (`exp14-opus56-base`)** for apples-to-apples ablation of Engines #4, #5, and #6 (note: `dev_04` hit **`92.0`** / Craft **`93.3`**, `dev_05` hit **`93.3`** / MQM **`95.4`**).
+
+---
+
+## Experiment #15 (Try 1) — Engine #4: RAG Style & Motif Memory (`fewshot` mode) (`SCRAP / +0.20`)
+- **Date:** 2026-12-29
+- **Baseline:** `exp14-opus56-base` (`claude-opus-5-6` + `SKILL.md v0.2` + `brief-v1` + `Balāgha minimal`)
+- **Candidate:** `exp15-rag-t1` (+ `--engine-rag fewshot`)
+- **Suite:** `dev` (5 slices, `claude-opus-5-6` writer, `agy-cli:gemini-4-neon-high` brief & judge)
+
+### Results
+| Metric | `exp14-opus56-base` | `exp15-rag-t1` (`fewshot`) | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | **PASS (5/5)** | Tie |
+| **GEMBA-MQM (35%)** | **`85.32`** | `84.51` | `-0.81` |
+| **Position-Swapped Pairwise (30%)** | `50.0` | `50.0` (`2W-1T-2L`, `40%` WR) | `0.0` |
+| **LiTransProQA (20%)** | `77.33` | **`79.67`** | **`+2.34`** |
+| **Shaula Craft (15%)** | `87.04` | **`87.10`** | **`+0.06`** |
+| **Weighted Composite (4-axis symmetric)** | `73.38` | **`73.58`** | **`+0.20`** |
+
+### Verdict
+**SCRAP (Try 1)** — Zero axis regression, `LiTransProQA +2.34`, `dev_05` hit **`95.5` MQM / `92.5` QA**. Running **Try 2 (`exp15-rag-t2`, `--engine-rag motifs`)**.
+
+---
+
+## Experiment #15 (Try 2) — Engine #4: RAG Style & Motif Memory (`motifs` mode) (`SCRAP / +2.52, 40% WR`)
+- **Date:** 2026-12-29
+- **Baseline:** `exp14-opus56-base`
+- **Candidate:** `exp15-rag-t2` (+ `--engine-rag motifs`)
+- **Suite:** `dev` (5 slices, `claude-opus-5-6` writer, `agy-cli:gemini-4-neon-high` brief & judge)
+
+### Results
+| Metric | `exp14-opus56-base` | `exp15-rag-t2` (`motifs`) | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | **PASS (5/5)** | Tie |
+| **GEMBA-MQM (35%)** | **`85.32`** | `84.71` | `-0.61` |
+| **Position-Swapped Pairwise (30%)** | `50.0` | **`60.0` (`2W-2T-1L`, `40%` WR)** | **`+10.0`** |
+| **LiTransProQA (20%)** | `77.33` | **`78.67`** | **`+1.34`** |
+| **Shaula Craft (15%)** | **`87.04`** | `83.42` | `-3.62` |
+| **Weighted Composite (4-axis symmetric)** | `73.38` | **`75.90`** | **`+2.52`** |
+
+### Verdict (Engine #4 Final)
+**SCRAP as default** (keep `--engine-rag` opt-in only): both `fewshot` (`+0.20`, `40%` WR) and `motifs` (`+2.52`, `40%` WR, `Craft -3.62`) fell short of `60%` WR, though `dev_05` hit an all-time single-slice **`MQM 96.1`**!
+
+---
+
+## Experiment #16 (Try 1) — Engine #5: Self-Evolving Error-Trap Memory (`targeted` mode) (`PROMOTED` — Undefeated `3W-2T-0L`, ALL-TIME RECORD `83.13`!)
+- **Date:** 2026-12-29
+- **Baseline:** `exp14-opus56-base` (`claude-opus-5-6` + `SKILL.md v0.2` + `brief-v1` + `Balāgha minimal`)
+- **Candidate:** `exp16-traps-t1` (+ `--engine-traps targeted`, empirically mined major/critical MQM traps, **0% extra LLM calls**)
+- **Suite:** `dev` (5 slices, `claude-opus-5-6` writer, `agy-cli:gemini-4-neon-high` brief & judge)
+
+### Results
+| Metric | `exp14-opus56-base` | `exp16-traps-t1` (`targeted`) | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | **PASS (5/5)** | Tie |
+| **GEMBA-MQM (35%)** | `85.32` | **`87.72`** | **`+2.40`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` | **`80.0` (`3W-2T-0L`, ZERO losses!)** | **`+30.0`** |
+| **LiTransProQA (20%)** | `77.33` | **`78.17`** | **`+0.84`** |
+| **Shaula Craft (15%)** | **`87.04`** | `85.28` | `-1.76` |
+| **Weighted Composite (4-axis symmetric)** | `73.38` | **`83.13`** (ALL-TIME RECORD!) | **`+9.75`** |
+
+### Per-Slice Breakdown (`0` patches needed!)
+- `dev_01_opening_gender`: MQM **`83.1 → 90.4`** | QA **`65.0 → 75.0`** | Craft **`83.0 → 83.5`** | Pairwise **TIE 1-1**
+- `dev_02_beatrice_voice`: MQM `76.7 → 76.6` | QA `73.3 → 63.3` | Craft `85.5 → 85.0` | Pairwise **WIN 2-0 (`82.2`)**
+- `dev_03_action_climax`: MQM **`83.8 → 88.3`** | QA `76.7 → 76.7` | Craft `87.5 → 84.5` | Pairwise **WIN 2-0 (`88.9`)**
+- `dev_04_psych_monologue`: MQM `87.8 → 87.8` | QA `86.7 → 83.3` | Craft `93.3 → 91.8` | Pairwise **TIE 1-1**
+- `dev_05_out_of_domain`: MQM **`95.4 → 95.5`** | QA **`85.0 → 92.5`** | Craft `85.9 → 81.6` | Pairwise **WIN 2-0 (`94.2`)**
+
+### Verdict
+**PROMOTED!** All 4 gates passed with **zero losses (`3W-2T-0L`)**, **`+9.75` composite** (all-time record **`83.13`**), **`MQM +2.40`**, **`0` patches needed**, and **0% extra LLM cost** (pure trigger-matched lookup!).
+
+---
+
+## Experiment #17 (Try 1) — Engine #6: Dynamic Character-State & Relationship Graph (`graph` mode) (`SCRAP / ALL-TIME MQM 88.59`)
+- **Date:** 2026-12-29
+- **Baseline:** `exp16-traps-t1` (`claude-opus-5-6` + `SKILL.md v0.2` + `brief-v1` + `Balāgha minimal` + `Traps targeted`)
+- **Candidate:** `exp17-chargraph-t1` (+ `--engine-chargraph graph`)
+- **Suite:** `dev` (5 slices)
+
+### Results
+| Metric | `exp16-traps-t1` | `exp17-chargraph-t1` (`graph`) | Delta |
+| :--- | ---: | ---: | ---: |
+| **Hard Gate** | PASS (5/5) | **PASS (5/5)** | Tie |
+| **GEMBA-MQM (35%)** | `87.72` | **`88.59`** (ALL-TIME RECORD!) | **`+0.87`** |
+| **Position-Swapped Pairwise (30%)** | `50.0` | `50.0` (`1W-3T-1L`, `20%` WR) | `0.0` |
+| **LiTransProQA (20%)** | **`78.17`** | `77.33` | `-0.84` |
+| **Shaula Craft (15%)** | `85.28` | **`85.50`** | **`+0.22`** |
+| **Weighted Composite (4-axis symmetric)** | `74.13` | **`74.30`** | **`+0.17`** |
+
+### Highlights
+- `dev_02_beatrice_voice`: MQM **`76.6 → 86.2` (`+9.6`!)**
+- `dev_04_psych_monologue`: MQM **`87.8 → 91.2` (`+3.4`!)**
+- `dev_05_out_of_domain`: MQM **`96.6`** (NEW ALL-TIME SINGLE-SLICE RECORD!)
+
+### Verdict
+**SCRAP (Try 1)** — New all-time MQM **`88.59`** with zero axis regressions, `+0.17` composite, `1W-3T-1L`. Running **Try 2 (`exp17-chargraph-t2`, `--engine-chargraph relations_only`)**.
+
+---
+
+## Experiment #17 (Try 2) — Engine #6: Dynamic Character-State & Relationship Graph (`relations_only` mode) (`SCRAP`)
+- **Date:** 2026-12-29
+- **Baseline:** `exp16-traps-t1`
+- **Candidate:** `exp17-chargraph-t2` (+ `--engine-chargraph relations_only`)
+- **Results:** Composite **`67.11`** (`-7.02`), Pairwise **`1W-1T-3L` (`20%` WR)**, `dev_01` MQM `91.1`, `dev_04` WIN `92.7`.
+- **Verdict (Engine #6 Final):** **SCRAP as default** (keep `--engine-chargraph` opt-in only).

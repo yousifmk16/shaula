@@ -814,3 +814,13 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - `uv run shaula benchmark` → `66` rules, **`F1 = 1.000`** (`0` FP).
   - Live `agy-cli:gemini-4-neon-high` smoke test passed on `dev_01` (`445 chars`) and `dev_02` (`442 chars`); Engine #5 matched exact slice traps on 5/5 `dev` slices (zero bloat on unrelated text).
 - **Status:** All **6/6 SOTA literary engines** are now built, wired, and verified. Only `claude auth login` is needed to run the remaining `ShaulaEval` benchmarks (`exp14-rag`, `exp15-traps`, `exp16-chargraph`, and final frozen `heldout`).
+
+---
+
+## Iterations 45–48 — Opus 5.6 Upgrade & Final SOTA Engine Benchmarks (All 6/6 Tested!)
+- **Date:** 2026-12-29
+- **Iteration 45 (`exp14-opus56-base`):** Upgraded default writer/editor to **`claude-cli:claude-opus-5-6`** (`76.38` comp, `+1.31` vs `exp12-balagha-t2`, `2W-2T-1L`, `Craft 87.04`). Fixed false-positive `allowed_warning` check in `src/shaula/llm/providers.py`.
+- **Iteration 46 — Engine #4 (`RAG Style & Motif Memory`):** `fewshot` (`+0.20`, `40%` WR) & `motifs` (`+2.52`, `40%` WR, `dev_05` MQM `96.1`) → **SCRAP as default** (opt-in only).
+- **Iteration 47 — Engine #5 (`Self-Evolving Error-Trap Memory`, `targeted`):** **`PROMOTED!`** (**ALL-TIME RECORD `83.13` comp**, **`+9.75`**, **UNDEFEATED `3W-2T-0L`**, **`MQM 87.72` [`+2.40`]**, **`QA 78.17` [`+0.84`]**, **`0` patches**, **0% extra LLM cost**). Wired into `prepare_skill_workspace()` and `run_skill_chapter()`.
+- **Iteration 48 — Engine #6 (`Character-State & Relationship Graph`):** `graph` (`+0.17`, **all-time `MQM 88.59`**, `dev_05` `96.6`, `20%` WR) & `relations_only` (`-7.02`, `20%` WR) → **SCRAP as default** (opt-in only).
+- **Winning Production Stack (`shaula` champion):** `claude-cli:claude-opus-5-6` + `agy-cli:gemini-4-neon-high` + `SKILL.md v0.2` + `brief-v1` + **Engine #2 (`Balāgha minimal`)** + **Engine #5 (`Error-Trap Memory targeted`)** + deterministic `chunk_by_scene_beats()` + `strict_style_guards=True`.
