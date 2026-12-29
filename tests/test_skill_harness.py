@@ -1,14 +1,14 @@
-"""Tests for the minimal AMS-inspired Shaula skill harness (`prepare` → `check` → `finish`)."""
+"""Tests for the minimal AMS-inspired Shoula skill harness (`prepare` → `check` → `finish`)."""
 
 import json
 from pathlib import Path
 
 from typer.testing import CliRunner
 
-from shaula.cli import app
-from shaula.models import CharacterProfile, GlossaryEntry, ProjectConfig
-from shaula.pipeline.engine import TranslationPipeline
-from shaula.skill_harness import (
+from shoula.cli import app
+from shoula.models import CharacterProfile, GlossaryEntry, ProjectConfig
+from shoula.pipeline.engine import TranslationPipeline
+from shoula.skill_harness import (
     check_skill_workspace,
     finish_skill_workspace,
     prepare_skill_workspace,
@@ -141,7 +141,7 @@ def test_strict_style_guards_flag_calques_and_slang(tmp_path: Path) -> None:
 
 
 def test_prepare_with_brief_and_address_map(tmp_path: Path) -> None:
-    from shaula.models import LLMResponse
+    from shoula.models import LLMResponse
 
     class _FakeBrief:
         def complete(self, *args, **kwargs) -> LLMResponse:
@@ -160,8 +160,8 @@ def test_prepare_with_brief_and_address_map(tmp_path: Path) -> None:
 
 
 def test_critic_flag_paragraphs_caps_and_filters(tmp_path: Path) -> None:
-    from shaula.models import LLMResponse
-    from shaula.skill_harness import critic_flag_paragraphs
+    from shoula.models import LLMResponse
+    from shoula.skill_harness import critic_flag_paragraphs
 
     class _FakeCritic:
         def complete(self, *args, **kwargs) -> LLMResponse:
@@ -185,8 +185,8 @@ def test_critic_flag_paragraphs_caps_and_filters(tmp_path: Path) -> None:
 def test_run_skill_chapter_batched_and_resumable(tmp_path: Path) -> None:
     import re
 
-    from shaula.models import LLMResponse
-    from shaula.skill_harness import run_skill_chapter
+    from shoula.models import LLMResponse
+    from shoula.skill_harness import run_skill_chapter
 
     calls: list[str] = []
 
@@ -273,8 +273,8 @@ def test_style_policy_lines_novel_vs_vn_script(tmp_path: Path) -> None:
 def test_cross_batch_terms_and_high_calque_patch(tmp_path: Path) -> None:
     import re
 
-    from shaula.models import LLMResponse
-    from shaula.skill_harness import run_skill_chapter
+    from shoula.models import LLMResponse
+    from shoula.skill_harness import run_skill_chapter
 
     system_prompts: list[str] = []
 

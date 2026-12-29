@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from shaula.eval.transept import (
+from shoula.eval.transept import (
     evaluate_transept_passage,
     evaluate_transept_run,
     run_transept_editor,
@@ -13,7 +13,7 @@ from shaula.eval.transept import (
     run_transept_meaning,
     run_transept_reader_mirror,
 )
-from shaula.models import LLMMessage, LLMResponse
+from shoula.models import LLMMessage, LLMResponse
 
 
 class _SequenceJudge:

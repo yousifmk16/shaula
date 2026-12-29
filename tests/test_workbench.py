@@ -4,10 +4,10 @@ from pathlib import Path
 
 from typer.testing import CliRunner
 
-from shaula.cli import app
-from shaula.io.workbench import build_workbench_payload, generate_workbench_html
-from shaula.models import CharacterProfile, GlossaryEntry, ProjectConfig
-from shaula.pipeline.engine import TranslationPipeline
+from shoula.cli import app
+from shoula.io.workbench import build_workbench_payload, generate_workbench_html
+from shoula.models import CharacterProfile, GlossaryEntry, ProjectConfig
+from shoula.pipeline.engine import TranslationPipeline
 
 runner = CliRunner()
 

@@ -9,8 +9,8 @@ from unittest.mock import patch
 import httpx
 import pytest
 
-from shaula.llm.base import ClaudeQuotaLimitError, LLMError, extract_json_object
-from shaula.llm.providers import (
+from shoula.llm.base import ClaudeQuotaLimitError, LLMError, extract_json_object
+from shoula.llm.providers import (
     AgyCLIProvider,
     AnthropicProvider,
     ClaudeCLIProvider,
@@ -22,7 +22,7 @@ from shaula.llm.providers import (
     OpenRouterProvider,
     load_claude_quota,
 )
-from shaula.models import LLMMessage
+from shoula.models import LLMMessage
 
 MSGS = [
     LLMMessage(role="system", content="You are an Arabic literary translator."),
@@ -193,8 +193,8 @@ def test_claude_cli_provider_parses_json(tmp_path: Path) -> None:
     )
     fake_proc = SimpleNamespace(returncode=0, stdout=stream_lines, stderr="")
     with (
-        patch("shaula.llm.providers.shutil.which", return_value="claude"),
-        patch("shaula.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
+        patch("shoula.llm.providers.shutil.which", return_value="claude"),
+        patch("shoula.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
     ):
         resp = ClaudeCLIProvider(model="sonnet", quota_file=quota_path).complete(MSGS)
     assert resp.content == "نهض سوبارو من فوق التراب الرطب."
@@ -226,8 +226,8 @@ def test_claude_cli_blocks_at_95_percent_until_reset(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     with (
-        patch("shaula.llm.providers.shutil.which", return_value="claude"),
-        patch("shaula.llm.providers.subprocess.run") as mock_run,
+        patch("shoula.llm.providers.shutil.which", return_value="claude"),
+        patch("shoula.llm.providers.subprocess.run") as mock_run,
         pytest.raises(ClaudeQuotaLimitError) as exc_info,
     ):
         ClaudeCLIProvider(model="sonnet", quota_file=quota_path).complete(MSGS)
@@ -254,8 +254,8 @@ def test_claude_cli_blocks_at_95_percent_until_reset(tmp_path: Path) -> None:
         stderr="",
     )
     with (
-        patch("shaula.llm.providers.shutil.which", return_value="claude"),
-        patch("shaula.llm.providers.subprocess.run", return_value=fake_proc) as mock_run2,
+        patch("shoula.llm.providers.shutil.which", return_value="claude"),
+        patch("shoula.llm.providers.subprocess.run", return_value=fake_proc) as mock_run2,
     ):
         resp = ClaudeCLIProvider(model="sonnet", quota_file=quota_path).complete(MSGS)
     assert resp.content == "تم الاستئناف"
@@ -274,8 +274,8 @@ def test_gemini_cli_provider_parses_json() -> None:
         stderr="",
     )
     with (
-        patch("shaula.llm.providers.shutil.which", return_value="gemini"),
-        patch("shaula.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
+        patch("shoula.llm.providers.shutil.which", return_value="gemini"),
+        patch("shoula.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
     ):
         resp = GeminiCLIProvider(model="gemini-2.5-pro").complete(MSGS, json_mode=True)
     assert resp.content == '{"chapter_title_ar": "المعمودية"}'
@@ -368,8 +368,8 @@ def test_agy_cli_provider_parses_stream_json_and_neon_alias() -> None:
     )
     fake_proc = SimpleNamespace(returncode=0, stdout=ndjson, stderr="")
     with (
-        patch("shaula.llm.providers.find_agy_binary", return_value="agy"),
-        patch("shaula.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
+        patch("shoula.llm.providers.find_agy_binary", return_value="agy"),
+        patch("shoula.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
     ):
         resp = AgyCLIProvider(model="neon").complete(MSGS, json_mode=True)
     assert resp.provider == "agy-cli"
@@ -393,8 +393,8 @@ def test_agy_cli_provider_effort_flag_and_missing_binary() -> None:
         stderr="",
     )
     with (
-        patch("shaula.llm.providers.find_agy_binary", return_value="agy"),
-        patch("shaula.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
+        patch("shoula.llm.providers.find_agy_binary", return_value="agy"),
+        patch("shoula.llm.providers.subprocess.run", return_value=fake_proc) as mock_run,
     ):
         resp = AgyCLIProvider(model="neon-xhigh", effort="xhigh").complete(MSGS)
     assert resp.model == "gemini-4-neon-xhigh"
@@ -402,7 +402,7 @@ def test_agy_cli_provider_effort_flag_and_missing_binary() -> None:
     assert "--effort" in cmd and "xhigh" in cmd
 
     with (
-        patch("shaula.llm.providers.find_agy_binary", return_value=None),
+        patch("shoula.llm.providers.find_agy_binary", return_value=None),
         pytest.raises(LLMError, match="install.ps1"),
     ):
         AgyCLIProvider(model="neon").complete(MSGS)

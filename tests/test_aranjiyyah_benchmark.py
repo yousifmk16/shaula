@@ -2,15 +2,15 @@
 
 from pathlib import Path
 
-from shaula.models import ProjectConfig
-from shaula.pipeline.engine import TranslationPipeline
-from shaula.style.benchmark import (
+from shoula.models import ProjectConfig
+from shoula.pipeline.engine import TranslationPipeline
+from shoula.style.benchmark import (
     evaluate_chapter_stylometrics,
     judge_chapter_literary_quality,
     run_aranjiyyah_benchmark,
 )
-from shaula.style.linter import lint_arabic_text, load_aranjiyyah_rules
-from shaula.style.typography import normalize_arabic_typography
+from shoula.style.linter import lint_arabic_text, load_aranjiyyah_rules
+from shoula.style.typography import normalize_arabic_typography
 
 
 def test_aranjiyyah_v3_rule_count() -> None:

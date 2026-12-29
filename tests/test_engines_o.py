@@ -5,16 +5,16 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from shaula.engines.character_graph import extract_character_state_graph
-from shaula.engines.error_trap_memory import (
+from shoula.engines.character_graph import extract_character_state_graph
+from shoula.engines.error_trap_memory import (
     harvest_traps_from_reports,
     load_error_traps,
     retrieve_error_traps,
     save_learned_traps,
 )
-from shaula.eval.runner import run_skill_eval
-from shaula.models import CharacterProfile, CharacterStore, LLMMessage, LLMResponse
-from shaula.pipeline.engine import TranslationPipeline
+from shoula.eval.runner import run_skill_eval
+from shoula.models import CharacterProfile, CharacterStore, LLMMessage, LLMResponse
+from shoula.pipeline.engine import TranslationPipeline
 
 
 class _JsonEchoProvider:

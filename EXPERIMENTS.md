@@ -1,19 +1,19 @@
-# Shaula Controlled Translation Experiments (`EXPERIMENTS.md`)
+# Shoula Controlled Translation Experiments (`EXPERIMENTS.md`)
 
-**Rule Promotion Policy:** No rule is added to `.agents/skills/shaula-translate/SKILL.md` unless it **wins a controlled, blind, anonymized A/B test** against the previous best version on the exact same model and source slice.
+**Rule Promotion Policy:** No rule is added to `.agents/skills/shoula-translate/SKILL.md` unless it **wins a controlled, blind, anonymized A/B test** against the previous best version on the exact same model and source slice.
 
 ---
 
-## Experiment #1 — No Skill vs Lean `shaula-translate` v0.1 + Deterministic Harness
+## Experiment #1 — No Skill vs Lean `shoula-translate` v0.1 + Deterministic Harness
 - **Date:** 2026-12-25
 - **Source Slice:** Re:Zero Arc 7, Chapter 1 (`arc7-ch01`), paragraphs `P001–P030` (~700 EN words: Ram opening, Emilia/Patrasche gender traps, Echidna dialogue, Volcanica scene).
 - **Writer Model (held constant):** `claude-cli:opus`
 - **Blind Judge (0% Claude quota):** `agy-cli:gemini-4-neon-high` with randomized labels (`X = ARM_B_SKILL`, `Y = ARM_A_NOSKILL`).
 - **Arm A (No Skill):** Bare prompt (*"Translate this English novel excerpt into Arabic..."*), no `SKILL.md`, no `context.md`, no `ID|Arabic` harness.
-- **Arm B (`shaula-translate` v0.1):** Minimal 3-rule `SKILL.md` (`< 1.5 KB`) + filtered `context.md` (5 glossary terms, 10 characters) + indexed `input.txt` (`P001 | ...`) + minimal `check` guards.
+- **Arm B (`shoula-translate` v0.1):** Minimal 3-rule `SKILL.md` (`< 1.5 KB`) + filtered `context.md` (5 glossary terms, 10 characters) + indexed `input.txt` (`P001 | ...`) + minimal `check` guards.
 
 ### Results
-| Metric | Arm A (No Skill) | Arm B (`shaula-translate` v0.1) | Delta |
+| Metric | Arm A (No Skill) | Arm B (`shoula-translate` v0.1) | Delta |
 | :--- | ---: | ---: | ---: |
 | **Blind Judge Overall** | **`54/100`** | **`77/100`** | **`+23`** |
 | Fidelity | `74` | **`85`** | `+11` |
@@ -28,7 +28,7 @@
 | Initial Harness Flags | — | `0` (`glossary_warns=1`) | — |
 
 ### Verdict
-**PROMOTED:** `shaula-translate` v0.1 + minimal `ID|Arabic` harness **decisively beat No Skill (`77` vs `54`, `+23` points)** using only 3 core rules.
+**PROMOTED:** `shoula-translate` v0.1 + minimal `ID|Arabic` harness **decisively beat No Skill (`77` vs `54`, `+23` points)** using only 3 core rules.
 
 ### Key Failure Modes Found in Arm B (Next Single-Rule Ablation Candidates)
 1. **Species/title gender agreement (`-6` vs Arm A):** Arm B wrote `تنين الأرض السوداء، باتراش، الرابضة` instead of feminine `تنينة الأرض السوداء` (Patrasche is female).
@@ -37,9 +37,9 @@
 
 ---
 
-## Champion Baseline `v0.1` — `ShaulaEval` 5-Slice Dev Suite
+## Champion Baseline `v0.1` — `ShoulaEval` 5-Slice Dev Suite
 - **Date:** 2026-12-25
-- **Skill:** `.agents/skills/shaula-translate/SKILL.md` (`v0.1`, 3 minimal rules)
+- **Skill:** `.agents/skills/shoula-translate/SKILL.md` (`v0.1`, 3 minimal rules)
 - **Writer / Judge:** `claude-cli:opus` / `agy-cli:gemini-4-neon-high`
 - **Suite:** `dev` (5 slices: `dev_01_opening_gender`, `dev_02_beatrice_voice`, `dev_03_action_climax`, `dev_04_psych_monologue`, `dev_05_out_of_domain`)
 - **Run Dir:** `exports/evals/champion-v0.1`
@@ -75,7 +75,7 @@
 | **GEMBA-MQM (35%)** | `82.13` | **`83.34`** | **`+1.21`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`90.0` (4W-1T-0L, `80%` WR)** | **`+40.0`** |
 | **LiTransProQA (20%)** | `60.17` | **`67.83`** | **`+7.66`** |
-| **Shaula Craft (15%)** | `76.72` | **`80.72`** | **`+4.00`** |
+| **Shoula Craft (15%)** | `76.72` | **`80.72`** | **`+4.00`** |
 | **Weighted Composite (4-axis symmetric)** | `67.29` | **`81.84`** | **`+14.55`** |
 
 ### Per-Slice Breakdown
@@ -86,7 +86,7 @@
 - `dev_05_out_of_domain`: MQM `72.19 → 89.01` (`+16.82`) | QA `72.5 → 85.0` (`+12.5`) | Craft `63.3 → 91.0` (`+27.7`) | Pairwise **WIN 2-0** (`major 8→3`, `minor 12→6`)
 
 ### Verdict
-**PROMOTED → `shaula-translate` `v0.2`** (All 4 gates passed: Gate PASS, `+14.55` composite delta, `80%` pairwise win rate, zero axis regression across the 3 standalone axes).
+**PROMOTED → `shoula-translate` `v0.2`** (All 4 gates passed: Gate PASS, `+14.55` composite delta, `80%` pairwise win rate, zero axis regression across the 3 standalone axes).
 - **Strongest proof of generalization:** `dev_05_out_of_domain` (completely unseen noir scene) jumped `+16.82` MQM, `+12.5` QA, and `+27.7` Craft, cutting major errors from `8 → 3`.
 
 ---
@@ -105,7 +105,7 @@
 | **GEMBA-MQM (35%)** | **`83.34`** | `81.27` | `-2.07` |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`40.0` (2W-0T-3L, `40%` WR)** | **`-10.0`** |
 | **LiTransProQA (20%)** | `67.83` | **`71.17`** | **`+3.34`** |
-| **Shaula Craft (15%)** | `80.72` | **`83.18`** | **`+2.46`** |
+| **Shoula Craft (15%)** | `80.72` | **`83.18`** | **`+2.46`** |
 | **Weighted Composite (4-axis symmetric)** | **`69.84`** | `67.15` | **`-2.69`** |
 
 ### Per-Slice Breakdown
@@ -116,7 +116,7 @@
 - `dev_05_out_of_domain`: MQM `89.01 → 90.22` | QA `85.0 → 90.0` | Craft `91.0 → 93.0` | Pairwise **LOSS 0-2**
 
 ### Verdict
-**SCRAPPED** — `.agents/skills/shaula-translate/SKILL.md` kept at `v0.2`.
+**SCRAPPED** — `.agents/skills/shoula-translate/SKILL.md` kept at `v0.2`.
 - Failed 2 promotion gates: Composite delta **`-2.69`** (`< +1.5`) and Pairwise win rate **`40%`** (`< 60%`).
 - **Diagnostic insight:** The rule **won 2-0** on both dialogue-heavy slices (`dev_01`, `dev_02`) and raised `LiTransProQA` (`+3.34`) and `Craft` (`+2.46`), but lost `0-2` on the 3 non-dialogue/action/noir slices (`dev_03`, `dev_04`, `dev_05`) and dipped `-2.07` on `GEMBA-MQM`. Note for Wave D: keep any future dialogue rule narrower/cleaner rather than bundling multiple constraints.
 
@@ -136,7 +136,7 @@
 | **GEMBA-MQM (35%)** | `83.34` | **`84.05`** | **`+0.71`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | `50.0` (2W-1T-2L, `40%` WR) | `0.0` |
 | **LiTransProQA (20%)** | `67.83` | **`71.50`** | **`+3.67`** |
-| **Shaula Craft (15%)** | **`80.72`** | `79.86` | `-0.86` |
+| **Shoula Craft (15%)** | **`80.72`** | `79.86` | `-0.86` |
 | **Weighted Composite (4-axis symmetric)** | `69.84` | **`70.70`** | **`+0.86`** |
 
 ### Per-Slice Breakdown
@@ -147,7 +147,7 @@
 - `dev_05_out_of_domain`: MQM **`89.01 → 92.35` (`+3.34`)** | QA `85.0 → 87.5` | Craft `91.0 → 83.3` | Pairwise **LOSS 0-2**
 
 ### Verdict
-**SCRAPPED** — `.agents/skills/shaula-translate/SKILL.md` kept at `v0.2`.
+**SCRAPPED** — `.agents/skills/shoula-translate/SKILL.md` kept at `v0.2`.
 - Failed 2 promotion gates: Composite delta **`+0.86`** (`< +1.5`) and Pairwise win rate **`40%`** (`< 60%`).
 - **Diagnostic insight:** Strong targeted win on `dev_01_opening_gender` (**QA `+22.5`**, **WIN 2-0**) and highest MQM yet on `dev_05_out_of_domain` (**`92.35`**), with zero standalone-axis regression (`MQM +0.71`, `QA +3.67`). Likely lost prose fluidity on action/noir because too many micro-prohibitions were bundled into one rule; Wave D should test a **single ultra-narrow rule** (e.g., *only* species/title gender appositive agreement) or test **rule conflict/pruning** via leave-one-out ablation.
 
@@ -165,7 +165,7 @@
 | **GEMBA-MQM (35%)** | `78.52` | **`79.48`** | **`+0.96`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`75.0` (1W-1T-0L, `50%` WR)** | **`+25.0`** |
 | **LiTransProQA (20%)** | `65.00` | `65.00` | `0.00` |
-| **Shaula Craft (15%)** | **`78.30`** | `71.30` | `-7.00` |
+| **Shoula Craft (15%)** | **`78.30`** | `71.30` | `-7.00` |
 | **Weighted Composite (4-axis symmetric)** | `67.23` | **`74.01`** | **`+6.78`** |
 
 ### Diagnostic Conclusion
@@ -187,7 +187,7 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 | **GEMBA-MQM (35%)** | `83.34` | **`83.96`** | **`+0.62`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`70.0` (3W-1T-1L, `60%` WR)** | **`+20.0`** |
 | **LiTransProQA (20%)** | `67.83` | **`75.67`** | **`+7.84`** |
-| **Shaula Craft (15%)** | `80.72` | **`83.62`** | **`+2.90`** |
+| **Shoula Craft (15%)** | `80.72` | **`83.62`** | **`+2.90`** |
 | **Weighted Composite (4-axis symmetric)** | `69.84` | **`78.06`** | **`+8.22`** |
 
 ### Per-Slice Breakdown
@@ -198,7 +198,7 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 - `dev_05_out_of_domain`: MQM `89.01 → 85.31` | QA `85.0 → 85.0` | Craft `91.0 → 89.9` | Pairwise **LOSS 0-2**
 
 ### Verdict
-**PROMOTED** — All 4 promotion gates passed (`+8.22` composite, `60%` WR, **every single standalone axis UP**, zero extra Claude quota!). Wired into `shaula skill prepare --brief-model agy-cli:gemini-4-neon-high` and `SKILL.md` workflow step 1.
+**PROMOTED** — All 4 promotion gates passed (`+8.22` composite, `60%` WR, **every single standalone axis UP**, zero extra Claude quota!). Wired into `shoula skill prepare --brief-model agy-cli:gemini-4-neon-high` and `SKILL.md` workflow step 1.
 
 ---
 
@@ -215,7 +215,7 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 | `script_03_screenplay_article` | `screenplay` + MD | PASS* | **`93.0`** | **`95.0`** | `71.5` | **`89.0`** |
 | **Overall** | **3 formats** | **3/3\*** | **`85.3`** | **`93.3`** | **`66.9`** | **`83.66`** |
 
-*\*Note: `script_03` initially flagged `latin-leaks (3): ARCHIVE, NIGHT, VAULT` from the intentionally preserved screenplay slugline `INT. ARCHIVE VAULT - NIGHT`. Fixed immediately in `PROTECTED_TOKEN_RE` (`src/shaula/formats.py`). All timestamps, `<i>`, `{\i1}`, `{player_name}`, `%d`, `\N`, `[ARIA]`/`[KAEL]`, and `` `shaula_cache` ``/`` `analysis.json` `` tokens were preserved 100% verbatim.*
+*\*Note: `script_03` initially flagged `latin-leaks (3): ARCHIVE, NIGHT, VAULT` from the intentionally preserved screenplay slugline `INT. ARCHIVE VAULT - NIGHT`. Fixed immediately in `PROTECTED_TOKEN_RE` (`src/shoula/formats.py`). All timestamps, `<i>`, `{\i1}`, `{player_name}`, `%d`, `\N`, `[ARIA]`/`[KAEL]`, and `` `shoula_cache` ``/`` `analysis.json` `` tokens were preserved 100% verbatim.*
 
 ---
 
@@ -231,7 +231,7 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 | **GEMBA-MQM (35%)** | `79.48` | **`79.53`** | **`+0.05`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`100.0` (2W-0T-0L, `100%` WR!)** | **`+50.0`** |
 | **LiTransProQA (20%)** | `65.00` | **`73.34`** | **`+8.34`** |
-| **Shaula Craft (15%)** | `71.30` | `67.85` | `-3.45` |
+| **Shoula Craft (15%)** | `71.30` | `67.85` | `-3.45` |
 | **Weighted Composite (4-axis symmetric)** | `66.51` | **`82.68`** | **`+16.17`** |
 
 ### Diagnostic Conclusion
@@ -252,7 +252,7 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 | **GEMBA-MQM (35%)** | **`83.96`** | `79.62` | `-4.34` |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | `50.0` (2W-1T-2L, `40%` WR) | `0.0` |
 | **LiTransProQA (20%)** | `75.67` | `75.67` | `0.00` |
-| **Shaula Craft (15%)** | **`83.62`** | `78.08` | `-5.54` |
+| **Shoula Craft (15%)** | **`83.62`** | `78.08` | `-5.54` |
 | **Weighted Composite (4-axis symmetric)** | **`72.06`** | `69.71` | **`-2.35`** |
 
 ### Per-Slice Breakdown (`7` total paragraphs patched)
@@ -281,7 +281,7 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 | **GEMBA-MQM (35%)** | `83.96` | **`85.44`** | **`+1.48`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`30.0` (0W-3T-2L, `0%` WR)** | **`-20.0`** |
 | **LiTransProQA (20%)** | **`75.67`** | `72.50` | `-3.17` |
-| **Shaula Craft (15%)** | **`83.62`** | `78.40` | `-5.22` |
+| **Shoula Craft (15%)** | **`83.62`** | `78.40` | `-5.22` |
 | **Weighted Composite (4-axis symmetric)** | **`72.06`** | `65.17` | **`-6.89`** |
 
 ### Per-Slice Breakdown (`5` total paragraphs patched)
@@ -309,7 +309,7 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 | **GEMBA-MQM (35%)** | `83.96` | **`84.62`** | **`+0.66`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`20.0` (1W-0T-4L, `20%` WR)** | **`-30.0`** |
 | **LiTransProQA (20%)** | **`75.67`** | `74.67` | `-1.00` |
-| **Shaula Craft (15%)** | **`83.62`** | `80.22` | `-3.40` |
+| **Shoula Craft (15%)** | **`83.62`** | `80.22` | `-3.40` |
 | **Weighted Composite (4-axis symmetric)** | **`72.06`** | `62.58` | **`-9.48`** |
 
 ### Per-Slice Breakdown
@@ -320,7 +320,7 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 - `dev_05_out_of_domain`: MQM `85.31 → 86.53` | QA **`85.0 → 92.5`** | Craft `89.9 → 91.6` | Pairwise **WIN 2-0** (`92.5`!)
 
 ### Verdict
-**SCRAPPED & REVERTED** (`src/shaula/skill_harness.py` restored to `5a24dd7` `brief-v1`).
+**SCRAPPED & REVERTED** (`src/shoula/skill_harness.py` restored to `5a24dd7` `brief-v1`).
 - Failed 3 gates: Composite delta **`-9.48`**, Pairwise WR **`20%`** (lost `0-2` on all 4 Re:Zero slices!), Craft **`-3.40`**.
 - **Consistent empirical law across Exp #1–#8:** Minimal, concrete, *positive* examples (`v0.2` + `brief-v1`) consistently beat bloated abstract prohibitions (`exp03`, `exp04`, `exp08`). `exp05-neon-brief` (`SKILL.md v0.2` + `brief-v1`) remains the undisputed champion.
 
@@ -339,7 +339,7 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 | **GEMBA-MQM (35%)** | `83.96` | `82.92` | `-1.04` |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`80.0` (3W-2T-0L, `60%` WR, 0 losses!)** | **`+30.0`** |
 | **LiTransProQA (20%)** | `75.67` | **`80.17`** | **`+4.50`** |
-| **Shaula Craft (15%)** | `83.62` | **`88.22`** | **`+4.60`** |
+| **Shoula Craft (15%)** | `83.62` | **`88.22`** | **`+4.60`** |
 | **Weighted Composite (4-axis symmetric)** | `72.06` | **`82.29`** | **`+10.23`** |
 
 ### Per-Slice Breakdown
@@ -350,7 +350,7 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 - `dev_05_out_of_domain`: MQM `85.31 → 83.05` | QA `85.0 → 85.0` | Craft `89.9 → 89.7` | Pairwise **WIN 2-0** (`89.5`!)
 
 ### Verdict
-**PROMOTED** — All 4 gates passed (**`+10.23` composite, `0` losses across 5 slices, `LiTransProQA 80.17` [`+20.0` since `v0.1`!], `Shaula Craft 88.22` [`+11.5` since `v0.1`!]**). Proceeding to full `arc7-ch06` v2 re-translation & blind v1-vs-v2 verification!
+**PROMOTED** — All 4 gates passed (**`+10.23` composite, `0` losses across 5 slices, `LiTransProQA 80.17` [`+20.0` since `v0.1`!], `Shoula Craft 88.22` [`+11.5` since `v0.1`!]**). Proceeding to full `arc7-ch06` v2 re-translation & blind v1-vs-v2 verification!
 
 ---
 
@@ -366,11 +366,11 @@ Rule 4 **did NOT overfit dev**: on completely frozen unseen slices it delivered 
 | **GEMBA-MQM (35%)** | **`79.53`** | `75.91` | `-3.62` |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`25.0` (0W-1T-1L, `0%` WR)** | **`-25.0`** |
 | **LiTransProQA (20%)** | **`73.34`** | `65.00` | `-8.34` |
-| **Shaula Craft (15%)** | `67.85` | **`73.40`** | **`+5.55`** |
+| **Shoula Craft (15%)** | `67.85` | **`73.40`** | **`+5.55`** |
 | **Weighted Composite (4-axis symmetric)** | **`67.68`** | `58.08` | **`-9.60`** |
 
 ### Diagnostic Finding
-On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 → 61.4`), yet `MQM` (`-3.62`), `QA` (`-8.34`), and `Pairwise` (`0W-1T-1L`) regressed. Concrete causes flagged: `Witch's Miasma` glossary entry `عبق الساحرة` (positive perfume connotation vs noxious miasma), English word-order calque `أن يحمي مُحسِنه في سريرته` (`heldout_02`), and unidiomatic `فإن ... أفلا ...` (`heldout_01`). Pausing for Wave K planner review before running Exp #10.
+On frozen unseen slices, `Shoula Craft` rose **`+5.55`** (`heldout_01`: `50.0 → 61.4`), yet `MQM` (`-3.62`), `QA` (`-8.34`), and `Pairwise` (`0W-1T-1L`) regressed. Concrete causes flagged: `Witch's Miasma` glossary entry `عبق الساحرة` (positive perfume connotation vs noxious miasma), English word-order calque `أن يحمي مُحسِنه في سريرته` (`heldout_02`), and unidiomatic `فإن ... أفلا ...` (`heldout_01`). Pausing for Wave K planner review before running Exp #10.
 
 ---
 
@@ -387,7 +387,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | `82.92` | **`83.98`** | **`+1.06`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`70.0` (3W-1T-1L, `60%` WR)** | **`+20.0`** |
 | **LiTransProQA (20%)** | **`80.17`** | `79.17` | `-1.00` |
-| **Shaula Craft (15%)** | **`88.22`** | `85.80` | `-2.42` |
+| **Shoula Craft (15%)** | **`88.22`** | `85.80` | `-2.42` |
 | **Weighted Composite (4-axis symmetric)** | `73.29` | **`79.10`** | **`+5.81`** |
 
 ### Per-Slice Breakdown
@@ -415,7 +415,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | `82.92` | **`83.15`** | **`+0.23`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | `30.0` (`1W-1T-3L`, `20%` WR) | `-20.0` |
 | **LiTransProQA (20%)** | **`80.17`** | `72.00` | `-8.17` |
-| **Shaula Craft (15%)** | **`88.22`** | `88.04` | `-0.18` |
+| **Shoula Craft (15%)** | **`88.22`** | `88.04` | `-0.18` |
 | **Weighted Composite (4-axis symmetric)** | **`73.29`** | `65.71` | **`-7.58`** |
 
 ### Per-Slice Breakdown
@@ -443,7 +443,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | `82.92` | **`84.83`** | **`+1.91`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | `30.0` (`0W-3T-2L`, `0%` WR) | `-20.0` |
 | **LiTransProQA (20%)** | **`80.17`** | `76.17` | `-4.00` |
-| **Shaula Craft (15%)** | **`88.22`** | `77.18` | `-11.04` |
+| **Shoula Craft (15%)** | **`88.22`** | `77.18` | `-11.04` |
 | **Weighted Composite (4-axis symmetric)** | **`73.29`** | `65.50` | **`-7.79`** |
 
 ### Verdict (Engine #1 Final)
@@ -464,7 +464,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | `82.92` | **`86.34`** (ALL-TIME HIGH, 5/5 UP!) | **`+3.42`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`80.0` (`4W-0T-1L`, `80%` WR!)** | **`+30.0`** |
 | **LiTransProQA (20%)** | **`80.17`** | `77.33` | `-2.84` |
-| **Shaula Craft (15%)** | **`88.22`** | `84.94` | `-3.28` (`0.28` past `-3.0`!) |
+| **Shoula Craft (15%)** | **`88.22`** | `84.94` | `-3.28` (`0.28` past `-3.0`!) |
 | **Weighted Composite (4-axis symmetric)** | `73.29` | **`82.43`** | **`+9.14`** |
 
 ### Per-Slice Breakdown
@@ -492,7 +492,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | `82.92` | **`88.11`** (ALL-TIME RECORD, 5/5 UP!) | **`+5.19`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`60.0` (`3W-0T-2L`, `60%` WR)** | **`+10.0`** |
 | **LiTransProQA (20%)** | `80.17` | **`81.17`** (ALL-TIME RECORD, `+21.0` vs `v0.1`!) | **`+1.00`** |
-| **Shaula Craft (15%)** | **`88.22`** | `86.66` | `-1.56` |
+| **Shoula Craft (15%)** | **`88.22`** | `86.66` | `-1.56` |
 | **Weighted Composite (4-axis symmetric)** | `73.29` | **`78.07`** | **`+4.78`** |
 
 ### Per-Slice Breakdown
@@ -520,7 +520,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | **`88.11`** | `85.38` | `-2.73` |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`60.0` (`3W-0T-2L`, `60%` WR)** | **`+10.0`** |
 | **LiTransProQA (20%)** | **`81.17`** | `79.67` | `-1.50` |
-| **Shaula Craft (15%)** | **`86.66`** | `84.06` | `-2.60` |
+| **Shoula Craft (15%)** | **`86.66`** | `84.06` | `-2.60` |
 | **Weighted Composite (4-axis symmetric)** | `75.07` | **`76.42`** | **`+1.35`** (`0.15` shy of `+1.50`) |
 
 ### Per-Slice Highlights
@@ -546,7 +546,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | **`88.11`** | `81.18` | `-6.93` |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | `20.0` (`0W-2T-3L`, `0%` WR) | `-30.0` |
 | **LiTransProQA (20%)** | **`81.17`** | `76.50` | `-4.67` |
-| **Shaula Craft (15%)** | `86.66` | **`87.36`** | `+0.70` |
+| **Shoula Craft (15%)** | `86.66` | **`87.36`** | `+0.70` |
 | **Weighted Composite (4-axis symmetric)** | **`75.07`** | `62.82` | **`-12.25`** |
 
 ### Verdict (Engine #3 Final)
@@ -567,7 +567,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | **`88.11`** | `85.32` | `-2.79` |
 | **Position-Swapped Pairwise (30%)** | `50.0` (tie ref) | **`60.0` (`2W-2T-1L`, only 1 loss!)** | **`+10.0`** |
 | **LiTransProQA (20%)** | **`81.17`** | `77.33` | `-3.84` |
-| **Shaula Craft (15%)** | `86.66` | **`87.04`** | **`+0.38`** |
+| **Shoula Craft (15%)** | `86.66` | **`87.04`** | **`+0.38`** |
 | **Weighted Composite (4-axis symmetric)** | `75.07` | **`76.38`** | **`+1.31`** |
 
 ### Verdict
@@ -588,7 +588,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | **`85.32`** | `84.51` | `-0.81` |
 | **Position-Swapped Pairwise (30%)** | `50.0` | `50.0` (`2W-1T-2L`, `40%` WR) | `0.0` |
 | **LiTransProQA (20%)** | `77.33` | **`79.67`** | **`+2.34`** |
-| **Shaula Craft (15%)** | `87.04` | **`87.10`** | **`+0.06`** |
+| **Shoula Craft (15%)** | `87.04` | **`87.10`** | **`+0.06`** |
 | **Weighted Composite (4-axis symmetric)** | `73.38` | **`73.58`** | **`+0.20`** |
 
 ### Verdict
@@ -609,7 +609,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | **`85.32`** | `84.71` | `-0.61` |
 | **Position-Swapped Pairwise (30%)** | `50.0` | **`60.0` (`2W-2T-1L`, `40%` WR)** | **`+10.0`** |
 | **LiTransProQA (20%)** | `77.33` | **`78.67`** | **`+1.34`** |
-| **Shaula Craft (15%)** | **`87.04`** | `83.42` | `-3.62` |
+| **Shoula Craft (15%)** | **`87.04`** | `83.42` | `-3.62` |
 | **Weighted Composite (4-axis symmetric)** | `73.38` | **`75.90`** | **`+2.52`** |
 
 ### Verdict (Engine #4 Final)
@@ -630,7 +630,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | `85.32` | **`87.72`** | **`+2.40`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` | **`80.0` (`3W-2T-0L`, ZERO losses!)** | **`+30.0`** |
 | **LiTransProQA (20%)** | `77.33` | **`78.17`** | **`+0.84`** |
-| **Shaula Craft (15%)** | **`87.04`** | `85.28` | `-1.76` |
+| **Shoula Craft (15%)** | **`87.04`** | `85.28` | `-1.76` |
 | **Weighted Composite (4-axis symmetric)** | `73.38` | **`83.13`** (ALL-TIME RECORD!) | **`+9.75`** |
 
 ### Per-Slice Breakdown (`0` patches needed!)
@@ -658,7 +658,7 @@ On frozen unseen slices, `Shaula Craft` rose **`+5.55`** (`heldout_01`: `50.0 �
 | **GEMBA-MQM (35%)** | `87.72` | **`88.59`** (ALL-TIME RECORD!) | **`+0.87`** |
 | **Position-Swapped Pairwise (30%)** | `50.0` | `50.0` (`1W-3T-1L`, `20%` WR) | `0.0` |
 | **LiTransProQA (20%)** | **`78.17`** | `77.33` | `-0.84` |
-| **Shaula Craft (15%)** | `85.28` | **`85.50`** | **`+0.22`** |
+| **Shoula Craft (15%)** | `85.28` | **`85.50`** | **`+0.22`** |
 | **Weighted Composite (4-axis symmetric)** | `74.13` | **`74.30`** | **`+0.17`** |
 
 ### Highlights

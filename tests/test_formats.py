@@ -2,20 +2,20 @@
 
 from pathlib import Path
 
-from shaula.formats import (
+from shoula.formats import (
     check_placeholder_parity,
     detect_script_format,
     parse_script,
     reassemble_script,
 )
-from shaula.models import ProjectConfig
-from shaula.pipeline.engine import TranslationPipeline
-from shaula.skill_harness import (
+from shoula.models import ProjectConfig
+from shoula.pipeline.engine import TranslationPipeline
+from shoula.skill_harness import (
     check_skill_workspace,
     finish_skill_workspace,
     prepare_skill_workspace,
 )
-from shaula.style.typography import normalize_arabic_typography
+from shoula.style.typography import normalize_arabic_typography
 
 
 def test_detect_and_roundtrip_srt() -> None:
@@ -74,10 +74,10 @@ def test_detect_and_roundtrip_vn_screenplay_article_and_novel() -> None:
     re_sp = reassemble_script(psp, {"P001": "مايا", "P002": "اثبت مكانك."}, ["P001", "P002"])
     assert "INT. VAULT - NIGHT\n\nمايا\nاثبت مكانك." in re_sp
 
-    art = "# Heading\n\nUse `shaula_cache` here.\n\n```python\nx = 1\n```"
+    art = "# Heading\n\nUse `shoula_cache` here.\n\n```python\nx = 1\n```"
     assert detect_script_format(art) == "article"
     part = parse_script(art)
-    re_art = reassemble_script(part, {"P001": "عنوان", "P002": "استعمل `shaula_cache` هنا."}, ["P001", "P002"])
+    re_art = reassemble_script(part, {"P001": "عنوان", "P002": "استعمل `shoula_cache` هنا."}, ["P001", "P002"])
     assert "# عنوان" in re_art
     assert "```python\nx = 1\n```" in re_art
 

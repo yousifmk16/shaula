@@ -7,8 +7,8 @@ dist/
 build/
 *.egg-info/
 .env
-.shaula_claude_quota.json
-.shaula_cache/
+.shoula_claude_quota.json
+.shoula_cache/
 exports/
 inbox/
 drop/

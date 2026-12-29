@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from shaula.engines.skopos import profile_genre_skopos
-from shaula.engines.style_memory import load_style_exemplars, retrieve_style_exemplars
-from shaula.eval.runner import run_skill_eval
-from shaula.models import LLMMessage, LLMResponse
-from shaula.pipeline.engine import TranslationPipeline
-from shaula.style.linter import lint_arabic_text
+from shoula.engines.skopos import profile_genre_skopos
+from shoula.engines.style_memory import load_style_exemplars, retrieve_style_exemplars
+from shoula.eval.runner import run_skill_eval
+from shoula.models import LLMMessage, LLMResponse
+from shoula.pipeline.engine import TranslationPipeline
+from shoula.style.linter import lint_arabic_text
 
 
 class _EchoProvider:

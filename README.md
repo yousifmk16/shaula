@@ -1,4 +1,4 @@
-# Shaula (`shaula`) — شاولا
+# Shoula (`shoula`) — شوله
 
 Automated dual-model **novel & script-to-Arabic** translation pipeline combining **Gemini 4 Neon** (long-context orchestrator, pre-translation brief, *Balāgha* anchors) and **Claude Opus 5.6** (literary Arabic writer), grounded in **Anti-‘Aranjiyyah (مكافحة العرنجية)** from Ahmad Al-Ghamdi's *«العرنجية: بلسان عربي هجين»*.
 
@@ -15,16 +15,16 @@ Supports **Re:Zero Arc 7** (pre-seeded project) as well as **any novel, subtitle
    - **Engine #5 — Self-Evolving Error-Trap Memory (`targeted`):** Trigger-matched lookup of empirically mined major/critical MQM traps (`error_traps.yaml`).
    - **Scene-Beat Chunking:** Splits chapters on natural scene breaks (`△▼△▼△▼△`, `***`, `---`) rather than arbitrary line counts.
    - **Cross-Batch Term Lock:** Persists newly introduced proper nouns and world terms across batches (`running_terms.json`).
-3. **Pass 2 — Literary Arabic Writer (`claude-cli:claude-opus-5-6` default):** Translates indexed `P001 | ...` units using the lean 4-rule `shaula-translate` skill (`v0.2`), enforcing a hard **95% Claude 5-hour quota guard**.
+3. **Pass 2 — Literary Arabic Writer (`claude-cli:claude-opus-5-6` default):** Translates indexed `P001 | ...` units using the lean 4-rule `shoula-translate` skill (`v0.2`), enforcing a hard **95% Claude 5-hour quota guard**.
 4. **Pass 3 — Deterministic Anti-‘Aranjiyyah QA & Typography:** Runs the 66-rule **Anti-‘Aranjiyyah Engine v3.1** (`F1 = 1.000`, `0` false positives), gender/placeholder/script-leak checks, optional surgical patching, and Arabic literary typography normalization (`، ؛ ؟ «...»`).
 
 *Optional opt-in engines (available via eval/CLI flags for experimentation):* Emotion & Cadence (`--engine-emotion`), Genre & Skopos Profiler (`--engine-skopos`), RAG Style & Motif Memory (`--engine-rag`), and Dynamic Character-State & Relationship Graph (`--engine-chargraph`).
 
 ---
 
-## Benchmark Progression (`ShaulaEval`, Zero BLEU / Zero chrF++)
+## Benchmark Progression (`ShoulaEval`, Zero BLEU / Zero chrF++)
 
-Evaluated with `GEMBA-MQM` (35%), position-swapped blind `Pairwise` (30%), `LiTransProQA` (20%), and `Shaula Craft` (15%) — plus source-blind `Transept-AI` literary reading judges (`shaula eval-transept`).
+Evaluated with `GEMBA-MQM` (35%), position-swapped blind `Pairwise` (30%), `LiTransProQA` (20%), and `Shoula Craft` (15%) — plus source-blind `Transept-AI` literary reading judges (`shoula eval-transept`).
 
 | Stage | Writer | Key Addition | MQM | QA | Craft | Composite / Outcome |
 | :--- | :--- | :--- | ---: | ---: | ---: | :--- |
@@ -38,7 +38,7 @@ Evaluated with `GEMBA-MQM` (35%), position-swapped blind `Pairwise` (30%), `LiTr
 
 ### Head-to-Head Deterministic Comparison (Same `claude-opus-5-6` Model & Glossary)
 
-| Benchmark (`dev`, 5 slices) | `TranslateBooksWithLLMs` | **Shaula Champion (`exp16-traps-t1`)** |
+| Benchmark (`dev`, 5 slices) | `TranslateBooksWithLLMs` | **Shoula Champion (`exp16-traps-t1`)** |
 | :--- | ---: | ---: |
 | **Avg Stylometric Craft** | `58.44` | **`85.28` (`+26.84`)** |
 | **Avg Calques / 1k words** | `5.90` (`10` hits) | **`0.00` (`0` hits, `100/100` on 5/5 slices)** |
@@ -56,24 +56,24 @@ Copy-Item .env.example .env
 # Edit .env, or sign in to `claude` and `agy` subscriptions
 
 # 3. Check providers & Claude Pro/Max quota guard
-uv run shaula providers
-uv run shaula quota
+uv run shoula providers
+uv run shoula quota
 
 # 4. Drop in ANY chapter or script (auto-detects format & Re:Zero project)
-uv run shaula drop path\to\chapter.txt
-uv run shaula drop path\to\episode.srt
+uv run shoula drop path\to\chapter.txt
+uv run shoula drop path\to\episode.srt
 
 # 5. Or launch the local Linear Precision Drag-and-Drop UI / folder watcher
-uv run shaula dropzone    # http://127.0.0.1:8787
-uv run shaula watch       # drop/inbox/ -> drop/outbox/
+uv run shoula dropzone    # http://127.0.0.1:8787
+uv run shoula watch       # drop/inbox/ -> drop/outbox/
 
-# 6. Translate a full chapter inside a Shaula project (resumable batches)
-uv run shaula skill translate rezero-arc7 --chapter arc7-ch07
+# 6. Translate a full chapter inside a Shoula project (resumable batches)
+uv run shoula skill translate rezero-arc7 --chapter arc7-ch07
 
 # 7. Run benchmarks & audits
-uv run shaula benchmark
-uv run shaula lint path\to\arabic.md
-uv run shaula eval-transept rezero-arc7 --suite dev --run-a exports/evals/exp16-traps-t1
+uv run shoula benchmark
+uv run shoula lint path\to\arabic.md
+uv run shoula eval-transept rezero-arc7 --suite dev --run-a exports/evals/exp16-traps-t1
 ```
 
 ## Supported Providers
@@ -92,7 +92,7 @@ uv run shaula eval-transept rezero-arc7 --suite dev --run-a exports/evals/exp16-
 ```powershell
 uv run ruff check src tests
 uv run pytest -q
-uv run shaula benchmark
+uv run shoula benchmark
 ```
 
 ## Third-Party Attributions

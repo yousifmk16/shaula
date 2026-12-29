@@ -4,15 +4,15 @@ import json
 import zipfile
 from pathlib import Path
 
-from shaula.io.export import export_epub, export_html, export_markdown
-from shaula.models import (
+from shoula.io.export import export_epub, export_html, export_markdown
+from shoula.models import (
     CharacterProfile,
     CharacterStore,
     GlossaryEntry,
     GlossaryStore,
     ProjectConfig,
 )
-from shaula.pipeline.engine import TranslationPipeline
+from shoula.pipeline.engine import TranslationPipeline
 
 
 def _seed_temp_project(tmp_path: Path) -> TranslationPipeline:

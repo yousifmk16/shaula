@@ -3,8 +3,8 @@
 import json
 from pathlib import Path
 
-from shaula.io.diff_report import generate_diff_html
-from shaula.models import (
+from shoula.io.diff_report import generate_diff_html
+from shoula.models import (
     ChapterAnalysis,
     CharacterProfile,
     CharacterStore,
@@ -13,9 +13,9 @@ from shaula.models import (
     ProjectConfig,
     SceneBrief,
 )
-from shaula.pipeline.context_filter import filter_context_for_chunk
-from shaula.pipeline.engine import TranslationPipeline
-from shaula.pipeline.prompts import build_writer_messages
+from shoula.pipeline.context_filter import filter_context_for_chunk
+from shoula.pipeline.engine import TranslationPipeline
+from shoula.pipeline.prompts import build_writer_messages
 
 
 def test_dynamic_context_filter_and_address_matrix_prompt() -> None:

@@ -1,8 +1,8 @@
 """Tests for Arabic gender-agreement, guillemet-balance, and character-voice auditor."""
 
-from shaula.models import CharacterProfile, CharacterStore
-from shaula.style.auditor import audit_translation_text
-from shaula.style.voice_audit import (
+from shoula.models import CharacterProfile, CharacterStore
+from shoula.style.auditor import audit_translation_text
+from shoula.style.voice_audit import (
     audit_voice_consistency,
     check_gender_agreement,
     check_guillemet_balance,

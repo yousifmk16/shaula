@@ -1,4 +1,4 @@
-# Shaula Continuous Improvement Log
+# Shoula Continuous Improvement Log
 
 Tracks every autonomous R&D iteration following `.agents/skills/continuous-improvement/SKILL.md`.
 
@@ -6,7 +6,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 
 ## Iteration 0 — Initial Baseline (`v0.1.0`)
 - **Date:** 2026-12-25
-- **Summary:** Built initial hybrid Gemini (Orchestrator) + Claude (Literary Writer) CLI pipeline (`shaula`) with multi-provider support (`gemini`, `anthropic`, `openrouter`, `openai`, `ollama`, `mock`), Anti-‘Aranjiyyah YAML rulebook & deterministic linter, 3 tone presets, Markdown/HTML/EPUB 3 RTL exporters, and pre-seeded `projects/rezero-arc7/` starter project.
+- **Summary:** Built initial hybrid Gemini (Orchestrator) + Claude (Literary Writer) CLI pipeline (`shoula`) with multi-provider support (`gemini`, `anthropic`, `openrouter`, `openai`, `ollama`, `mock`), Anti-‘Aranjiyyah YAML rulebook & deterministic linter, 3 tone presets, Markdown/HTML/EPUB 3 RTL exporters, and pre-seeded `projects/rezero-arc7/` starter project.
 - **Metrics:**
   - `pytest`: 13/13 passed (0.55s)
   - `ruff`: not yet installed
@@ -33,8 +33,8 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - `pyproject.toml`: added `pypdf>=5.0` and `ruff>=0.9`.
   - `.gitignore`: added `inbox/`.
   - `.agents/skills/continuous-improvement/SKILL.md`: created persistent autonomous R&D loop skill.
-  - `src/shaula/io/ingest.py`, `src/shaula/io/__init__.py`, `src/shaula/cli.py`: added `list_pdf_chapters`, `extract_pdf_chapter`, `_clean_pdf_pages_to_text`, and `shaula import-pdf`.
-  - `src/shaula/pipeline/engine.py`, `src/shaula/pipeline/prompts.py`: added `_load_sources()` and first-class support for **EN-only**, **JP-only**, and **Dual EN+JP** modes.
+  - `src/shoula/io/ingest.py`, `src/shoula/io/__init__.py`, `src/shoula/cli.py`: added `list_pdf_chapters`, `extract_pdf_chapter`, `_clean_pdf_pages_to_text`, and `shoula import-pdf`.
+  - `src/shoula/pipeline/engine.py`, `src/shoula/pipeline/prompts.py`: added `_load_sources()` and first-class support for **EN-only**, **JP-only**, and **Dual EN+JP** modes.
   - `inbox/`: staged both Arc 7 EPUB and PDF (gitignored).
   - `projects/rezero-arc7/chapters/arc7-ch01/source_en.txt`: extracted clean Arc 7 Chapter 1 – Baptism (9,914 words, 951 lines) from EPUB `index_split_004..006.html` alongside Syosetsu `source_jp.txt` (19,960 chars, 975 lines).
   - `tests/test_pdf_and_jp_only.py`: added tests for PDF reflow/header stripping, PDF chapter detection/extraction, EPUB extraction, and end-to-end JP-only translation.
@@ -54,11 +54,11 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 ## Iteration 2 — Subscription-Backed `claude-cli` & `gemini-cli` Providers
 - **Date:** 2026-12-25
 - **Inspiration / Source:** User has both Claude Pro and Gemini consumer subscriptions rather than paid API keys.
-- **Weakness Targeted:** Previously Shaula only supported API-key providers (`gemini`, `anthropic`, `openrouter`, `openai`) and local `ollama`, blocking live testing with existing consumer subscriptions.
+- **Weakness Targeted:** Previously Shoula only supported API-key providers (`gemini`, `anthropic`, `openrouter`, `openai`) and local `ollama`, blocking live testing with existing consumer subscriptions.
 - **Changes Made:**
-  - `src/shaula/models.py`: added `"claude-cli"` and `"gemini-cli"` to `ProviderName`.
-  - `src/shaula/llm/providers.py`: added `ClaudeCLIProvider` (using `claude -p --output-format json --no-session-persistence --tools "" --strict-mcp-config` with UTF-8 stdin) and `GeminiCLIProvider` (using `gemini --model ... --output-format json -p ""` with UTF-8 stdin).
-  - `src/shaula/llm/factory.py`, `src/shaula/llm/__init__.py`: registered both providers and live auth checks in `shaula providers`.
+  - `src/shoula/models.py`: added `"claude-cli"` and `"gemini-cli"` to `ProviderName`.
+  - `src/shoula/llm/providers.py`: added `ClaudeCLIProvider` (using `claude -p --output-format json --no-session-persistence --tools "" --strict-mcp-config` with UTF-8 stdin) and `GeminiCLIProvider` (using `gemini --model ... --output-format json -p ""` with UTF-8 stdin).
+  - `src/shoula/llm/factory.py`, `src/shoula/llm/__init__.py`: registered both providers and live auth checks in `shoula providers`.
   - `projects/rezero-arc7/project.yaml`: switched default `writer`/`editor` to `claude-cli:sonnet` and `analyzer` to `gemini-cli:gemini-2.5-pro`.
   - `tests/test_providers.py`: added mocked `subprocess.run` unit tests for both CLI providers.
 - **Before → After Metrics:**
@@ -80,10 +80,10 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   2. Without `--safe-mode`, `claude-cli` loaded ~320k tokens of MCP/plugin definitions per call (\$1.28 list cost equivalent for a 1-word prompt!).
   3. `gemini-cli` passed an empty `-p ""` argument which `gemini.cmd` rejected.
 - **Changes Made:**
-  - `.gitignore`: added `.shaula_claude_quota.json`.
-  - `src/shaula/llm/base.py`: added `ClaudeQuotaLimitError`.
-  - `src/shaula/llm/providers.py`: upgraded `ClaudeCLIProvider` with pre-flight 95% 5-hour check, `stream-json --verbose` `rate_limit_event` persistence, and `--safe-mode`; fixed `GeminiCLIProvider` `-p` argument.
-  - `src/shaula/llm/factory.py`, `src/shaula/llm/__init__.py`, `src/shaula/cli.py`: added `shaula quota` command and live 5h % indicator in `shaula providers`.
+  - `.gitignore`: added `.shoula_claude_quota.json`.
+  - `src/shoula/llm/base.py`: added `ClaudeQuotaLimitError`.
+  - `src/shoula/llm/providers.py`: upgraded `ClaudeCLIProvider` with pre-flight 95% 5-hour check, `stream-json --verbose` `rate_limit_event` persistence, and `--safe-mode`; fixed `GeminiCLIProvider` `-p` argument.
+  - `src/shoula/llm/factory.py`, `src/shoula/llm/__init__.py`, `src/shoula/cli.py`: added `shoula quota` command and live 5h % indicator in `shoula providers`.
   - `.agents/skills/continuous-improvement/SKILL.md`: added hard Rule #6 enforcing the 95% Claude 5-hour ceiling overnight.
   - `tests/test_providers.py`: added `stream-json` quota capture test and 95% block + post-reset resume test.
 - **Before → After Metrics:**
@@ -105,10 +105,10 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   1. `list_epub_chapters()` returned 265 generic `[WN] Re: Zero Arc 7` split files instead of logical chapters, and included WCT/Calibre metadata/illustration boilerplate in extracted text.
   2. `draft_chapter()` used naive proportional paragraph indexing instead of scene-break + cumulative character-weight alignment between EN and JP.
 - **Changes Made:**
-  - `src/shaula/io/ingest.py`: added `_strip_wn_boilerplate`, `_detect_spine_chapter_heading` (skipping ToC pages), smart grouping in `list_epub_chapters(group_chapters=True)`, and multi-file extraction in `extract_epub_chapter`.
-  - `src/shaula/pipeline/align.py`: new module with `is_scene_break`, `split_into_scenes`, `analyze_alignment`, and `align_jp_for_en_range` (exact 1-to-1 scene alignment + cumulative char-weight mapping + mismatch fallback).
-  - `src/shaula/pipeline/engine.py`: wired `align_jp_for_en_range` into `draft_chapter()`.
-  - `src/shaula/cli.py`: added `--raw-spine` flag and grouped-file display to `shaula import-epub`.
+  - `src/shoula/io/ingest.py`: added `_strip_wn_boilerplate`, `_detect_spine_chapter_heading` (skipping ToC pages), smart grouping in `list_epub_chapters(group_chapters=True)`, and multi-file extraction in `extract_epub_chapter`.
+  - `src/shoula/pipeline/align.py`: new module with `is_scene_break`, `split_into_scenes`, `analyze_alignment`, and `align_jp_for_en_range` (exact 1-to-1 scene alignment + cumulative char-weight mapping + mismatch fallback).
+  - `src/shoula/pipeline/engine.py`: wired `align_jp_for_en_range` into `draft_chapter()`.
+  - `src/shoula/cli.py`: added `--raw-spine` flag and grouped-file display to `shoula import-epub`.
   - `projects/rezero-arc7/chapters/arc7-ch01/source_en.txt`: re-extracted cleanly (9,865 words, boilerplate stripped).
   - `tests/test_align_and_epub_grouper.py`: added unit tests for Calibre grouping, boilerplate stripping, scene breaks, exact alignment, and fallback.
 - **Before → After Metrics:**
@@ -132,11 +132,11 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   3. No deterministic Arabic typography normalization after Pass 3.
   4. No repeatable golden benchmark suite to prevent false-positive regressions.
 - **Changes Made:**
-  - `src/shaula/style/aranjiyyah.yaml`: upgraded to v2.0 with **43 rules** across 5 categories (added `typography_punctuation`), 3 density checks, and subject-interleaved `lex_qam_bi`.
-  - `src/shaula/style/linter.py`: calibrated length normalization (`max(total_words / 50.0, 0.22)`).
-  - `src/shaula/style/typography.py`: new Arabic literary typography normalizer converting Latin `, ; ?` → `، ؛ ؟`, straight/curly Arabic quotes → `«...»`, and spacing cleanup while protecting URLs, inline code, and `#` headers.
-  - `src/shaula/pipeline/engine.py`: wired `normalize_arabic_typography()` into Pass 3 (`qa_chapter()`).
-  - `src/shaula/style/benchmark.py` & `src/shaula/cli.py`: added 20-passage golden benchmark suite + `shaula benchmark` CLI command.
+  - `src/shoula/style/aranjiyyah.yaml`: upgraded to v2.0 with **43 rules** across 5 categories (added `typography_punctuation`), 3 density checks, and subject-interleaved `lex_qam_bi`.
+  - `src/shoula/style/linter.py`: calibrated length normalization (`max(total_words / 50.0, 0.22)`).
+  - `src/shoula/style/typography.py`: new Arabic literary typography normalizer converting Latin `, ; ?` → `، ؛ ؟`, straight/curly Arabic quotes → `«...»`, and spacing cleanup while protecting URLs, inline code, and `#` headers.
+  - `src/shoula/pipeline/engine.py`: wired `normalize_arabic_typography()` into Pass 3 (`qa_chapter()`).
+  - `src/shoula/style/benchmark.py` & `src/shoula/cli.py`: added 20-passage golden benchmark suite + `shoula benchmark` CLI command.
   - `tests/test_aranjiyyah_benchmark.py`: added precision, separation, rule-count, and typography preservation tests.
 - **Before → After Metrics:**
   - Rules loaded: 21 → **43** (+105%)
@@ -162,16 +162,16 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   3. Writer prompt injected the entire glossary/roster on every chunk, risking prompt bloat on long novels.
   4. No visual side-by-side HTML diff report comparing Pass 2 draft vs. Pass 3 final.
 - **Changes Made:**
-  - `src/shaula/models.py`: added `CharacterProfile.address_map`, `SceneBrief.metaphor_idiom_notes`, `QAReport.mqm_scores`, and `QAReport.review_queue`.
+  - `src/shoula/models.py`: added `CharacterProfile.address_map`, `SceneBrief.metaphor_idiom_notes`, `QAReport.mqm_scores`, and `QAReport.review_queue`.
   - `projects/rezero-arc7/characters.yaml`: seeded rich Arc 7 `address_map` entries (Subaru, Rem, Emilia, Ram, Vincent, Flop).
-  - `src/shaula/pipeline/context_filter.py`: new dynamic per-chunk glossary & character filter.
-  - `src/shaula/pipeline/prompts.py`, `src/shaula/pipeline/engine.py`, `src/shaula/llm/providers.py`: upgraded Pass 3 to TEaR/MQM Estimate→Refine rubric; wired dynamic filter, `address_map`, and `metaphor_idiom_notes`.
-  - `src/shaula/io/diff_report.py`, `src/shaula/cli.py`: added dark-theme RTL HTML word-level diff report + `shaula diff` CLI command (Linear Precision dark palette).
+  - `src/shoula/pipeline/context_filter.py`: new dynamic per-chunk glossary & character filter.
+  - `src/shoula/pipeline/prompts.py`, `src/shoula/pipeline/engine.py`, `src/shoula/llm/providers.py`: upgraded Pass 3 to TEaR/MQM Estimate→Refine rubric; wired dynamic filter, `address_map`, and `metaphor_idiom_notes`.
+  - `src/shoula/io/diff_report.py`, `src/shoula/cli.py`: added dark-theme RTL HTML word-level diff report + `shoula diff` CLI command (Linear Precision dark palette).
   - `tests/test_context_filter_and_diff.py`: added tests for context filtering, address matrix prompting, MQM scores, and RTL HTML diff output.
 - **Before → After Metrics:**
   - Pass 3 QA rubric: unstructured → **5-axis MQM Estimate→Refine + `review_queue`**
   - Chunk prompt scoping: full glossary/roster → **dynamic chunk-matched filter**
-  - Visual diff review: none → **RTL HTML side-by-side word diff (`shaula diff`)**
+  - Visual diff review: none → **RTL HTML side-by-side word diff (`shoula diff`)**
   - `pytest`: 26/26 → **28/28 passed**
   - `ruff`: 0 errors
 - **Next Hypotheses:**
@@ -185,16 +185,16 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Inspiration / Source:** Glossarion / GalTransl production reliability patterns (SHA-256 disk caching, token/cost tracking, resumable multi-chapter batching) + live end-to-end validation on real Re:Zero Arc 7 Chapter 1 (`source_en.txt` 9,865 words + `source_jp.txt` 19,960 chars).
 - **Weakness Targeted:**
   1. Repeated runs re-billed identical LLM prompts with no disk cache or token/cost ledger.
-  2. No `shaula batch` runner that pauses cleanly when Claude hits the 95% 5h limit.
+  2. No `shoula batch` runner that pauses cleanly when Claude hits the 95% 5h limit.
   3. Pipeline had never yet been run end-to-end with BOTH real `gemini-3.8-flash` AND real `claude-cli:sonnet` on real Re:Zero Arc 7 text.
 - **Changes Made:**
-  - `.gitignore`: added `.shaula_cache/`.
-  - `src/shaula/llm/cache.py`: new SHA-256 `DiskLLMCache` (skips `mock`).
-  - `src/shaula/pipeline/usage.py`: new JSONL token/cost ledger (`usage_log.jsonl`) + aggregator.
-  - `src/shaula/pipeline/engine.py`, `src/shaula/cli.py`: wired cache + usage logging (`--no-cache`), added `shaula cost` and `shaula batch` (catches `ClaudeQuotaLimitError`, exits code 2 with remaining chapters).
-  - `tests/test_cache_and_batch.py`: added tests for cache roundtrip/mock-skip, ledger aggregation + `shaula cost`, and batch happy-path + quota pause.
-  - Executed **Live Test A** (`shaula analyze rezero-arc7 --chapter arc7-ch01`) with `gemini-3.8-flash` on the FULL 9,865-word EN+JP chapter!
-  - Executed **Live Test B** (`shaula translate` + `shaula diff` on `arc7-ch01-s1`) with real `gemini-3.8-flash` + `claude-cli:sonnet`!
+  - `.gitignore`: added `.shoula_cache/`.
+  - `src/shoula/llm/cache.py`: new SHA-256 `DiskLLMCache` (skips `mock`).
+  - `src/shoula/pipeline/usage.py`: new JSONL token/cost ledger (`usage_log.jsonl`) + aggregator.
+  - `src/shoula/pipeline/engine.py`, `src/shoula/cli.py`: wired cache + usage logging (`--no-cache`), added `shoula cost` and `shoula batch` (catches `ClaudeQuotaLimitError`, exits code 2 with remaining chapters).
+  - `tests/test_cache_and_batch.py`: added tests for cache roundtrip/mock-skip, ledger aggregation + `shoula cost`, and batch happy-path + quota pause.
+  - Executed **Live Test A** (`shoula analyze rezero-arc7 --chapter arc7-ch01`) with `gemini-3.8-flash` on the FULL 9,865-word EN+JP chapter!
+  - Executed **Live Test B** (`shoula translate` + `shoula diff` on `arc7-ch01-s1`) with real `gemini-3.8-flash` + `claude-cli:sonnet`!
 - **Before → After Metrics:**
   - `pytest`: 28/28 → **31/31 passed** (1.37s)
   - `ruff`: 0 errors
@@ -223,11 +223,11 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Changes Made:**
   - `.agents/skills/`: installed 18 Hugging Face skills from `huggingface-skills-1.0.46-v13.zip` (preserving `continuous-improvement`).
   - `.agents/skills/continuous-improvement/SKILL.md`: integrated `huggingface-papers`, `huggingface-datasets`, `trl-training`, and `huggingface-gradio`.
-  - `src/shaula/style/linter.py`: longest-first word-boundary masking in `check_glossary_adherence()`.
-  - `src/shaula/style/aranjiyyah.yaml`: added `lex_harfiyyan` rule (44 rules total).
+  - `src/shoula/style/linter.py`: longest-first word-boundary masking in `check_glossary_adherence()`.
+  - `src/shoula/style/aranjiyyah.yaml`: added `lex_harfiyyan` rule (44 rules total).
   - `projects/rezero-arc7/glossary.yaml` & `characters.yaml`: renamed `Dragon` → `Divine Dragon` (`神龍`), approved 8 new Arc 7 Ch1 terms and 3 new characters (`Patrasche`, `Meili Portroute`, `Echidna (White Fox)`).
-  - `src/shaula/pipeline/engine.py`: added `enforce_chunk_word_limit()`, per-chunk draft checkpoints (`chunks/draft_XX.md`), and chunked TEaR/MQM Pass 3 QA with per-chunk checkpoints (`chunks/qa_XX.json`).
-  - `src/shaula/io/dataset_export.py` & `src/shaula/cli.py`: added `export_hf_dataset()` and `shaula export-dataset` (`sft_parallel.jsonl` + `dpo_preferences.jsonl`).
+  - `src/shoula/pipeline/engine.py`: added `enforce_chunk_word_limit()`, per-chunk draft checkpoints (`chunks/draft_XX.md`), and chunked TEaR/MQM Pass 3 QA with per-chunk checkpoints (`chunks/qa_XX.json`).
+  - `src/shoula/io/dataset_export.py` & `src/shoula/cli.py`: added `export_hf_dataset()` and `shoula export-dataset` (`sft_parallel.jsonl` + `dpo_preferences.jsonl`).
   - `tests/test_long_chapter_and_glossary_fix.py`: added 5 new unit tests covering all fixes.
 - **Before → After Metrics:**
   - Anti-‘Aranjiyyah rules: 43 → **44** (clean avg **100.0/100**, 0 false positives, margin **48.4**)
@@ -241,7 +241,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 
 ## Iteration 9 — FULL Live Hybrid Translation of Re:Zero Arc 7 Chapter 1 (`arc7-ch01`) + RTL EPUB 3 & HF Dataset Export
 - **Date:** 2026-12-25
-- **Inspiration / Source:** End-to-end production proof of the complete Shaula v0.2 architecture (Gemini long-context orchestrator + Claude literary writer + chunked TEaR/MQM QA + Anti-‘Aranjiyyah v2 + Arabic typography normalizer + 95% Claude quota guard + HF dataset exporter).
+- **Inspiration / Source:** End-to-end production proof of the complete Shoula v0.2 architecture (Gemini long-context orchestrator + Claude literary writer + chunked TEaR/MQM QA + Anti-‘Aranjiyyah v2 + Arabic typography normalizer + 95% Claude quota guard + HF dataset exporter).
 - **Weakness Targeted:** Validate stability, prose quality, memory continuity, quota burn, and export fidelity on a **full 9,865-word real dual-source chapter** (not just a snippet).
 - **Changes Made:**
   - Removed temporary `projects/rezero-arc7/chapters/arc7-ch01-s1` slice.
@@ -259,7 +259,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - Claude 5-hour quota used for entire run (incl. live tests): **19.0% / 95% ceiling** (~260 min until reset; 7-day: **48.0%**)
   - Usage ledger (total list-cost equivalent): **`$2.7031`** across 18 calls (`gemini-3.8-flash`: 39,689 in / 6,294 out; `claude-cli:sonnet`: 177,830 out)
 - **Next Hypotheses (Ready for Next Session):**
-  1. Translate **Arc 7 Chapters 2–5** in one command using `shaula batch rezero-arc7 --chapters arc7-ch02,arc7-ch03,arc7-ch04,arc7-ch05` (only ~13% of Claude's 5h quota per full ~10k-word chapter!).
+  1. Translate **Arc 7 Chapters 2–5** in one command using `shoula batch rezero-arc7 --chapters arc7-ch02,arc7-ch03,arc7-ch04,arc7-ch05` (only ~13% of Claude's 5h quota per full ~10k-word chapter!).
   2. Build a **local Gradio RTL Workbench UI** (using the newly installed `huggingface-gradio` skill) reusing `TranslationPipeline`, `diff_report.py`, and `benchmark.py`.
   3. Fine-tune a small local Arabic Anti-‘Aranjiyyah refiner using the exported `dpo_preferences.jsonl` + installed `trl-training` skill once 5–10 chapters (~2,500+ DPO pairs) are accumulated!
 
@@ -275,11 +275,11 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   4. `continuous-improvement/SKILL.md` lacked an explicit multi-wave continuation rule.
 - **Changes Made:**
   - `.agents/skills/continuous-improvement/SKILL.md`: added Rule #7 (continuous multi-wave loop).
-  - `src/shaula/pipeline/dedup.py`: new `deduplicate_boundary()` and `detect_chapter_duplicates()` with Arabic stem-Jaccard guard against short prefix collisions.
-  - `src/shaula/pipeline/prompts.py`, `src/shaula/pipeline/engine.py`: hardened `<previous_context_do_not_translate>` / `<source_chunk>` XML fences and wired `deduplicate_boundary()` into both `draft_chapter()` and `qa_chapter()`.
-  - `src/shaula/style/arabic_morph.py`, `src/shaula/style/linter.py`: new pure-Python Light10 stemmer + `phrase_matches_morphologically()` wired into `check_glossary_adherence()`.
-  - `src/shaula/style/typography.py`: normalized `――`/`―` → `—` and `!?` → `؟!`.
-  - `src/shaula/style/aranjiyyah.yaml`: added `lex_awwalan_wa_qabl` (**45 rules**).
+  - `src/shoula/pipeline/dedup.py`: new `deduplicate_boundary()` and `detect_chapter_duplicates()` with Arabic stem-Jaccard guard against short prefix collisions.
+  - `src/shoula/pipeline/prompts.py`, `src/shoula/pipeline/engine.py`: hardened `<previous_context_do_not_translate>` / `<source_chunk>` XML fences and wired `deduplicate_boundary()` into both `draft_chapter()` and `qa_chapter()`.
+  - `src/shoula/style/arabic_morph.py`, `src/shoula/style/linter.py`: new pure-Python Light10 stemmer + `phrase_matches_morphologically()` wired into `check_glossary_adherence()`.
+  - `src/shoula/style/typography.py`: normalized `――`/`―` → `—` and `!?` → `؟!`.
+  - `src/shoula/style/aranjiyyah.yaml`: added `lex_awwalan_wa_qabl` (**45 rules**).
   - `projects/rezero-arc7/glossary.yaml`: added `Gluttony`, `Royal Selection`, `Picoutatte`, `Crimson Scorpion`, `Oni`.
   - `tests/test_morph_and_dedup.py`: added 4 new tests covering Light10 matching, dedup/overlap detection, dash normalization, and `lex_awwalan_wa_qabl`.
 - **Before → After Metrics:**
@@ -287,43 +287,43 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - `pytest`: 36/36 → **40/40 passed** (1.15s)
   - `ruff`: 0 errors
 - **Next Hypotheses:**
-  1. Build `shaula audit` (foreign-script leak, duplicate detector, length ratio, morphological glossary, health grade `A+`–`F`).
-  2. Build `shaula import-syosetsu` to fetch matching JP raws cleanly, sync **Arc 7 Chapters 2–3**, and verify EN↔JP alignment!
+  1. Build `shoula audit` (foreign-script leak, duplicate detector, length ratio, morphological glossary, health grade `A+`–`F`).
+  2. Build `shoula import-syosetsu` to fetch matching JP raws cleanly, sync **Arc 7 Chapters 2–3**, and verify EN↔JP alignment!
 
 ---
 
-## Iteration 11 — Automated Quality Auditor (`shaula audit`) & Syosetsu Multi-Chapter Importer
+## Iteration 11 — Automated Quality Auditor (`shoula audit`) & Syosetsu Multi-Chapter Importer
 - **Date:** 2026-12-25
 - **Inspiration / Source:** **LiTransProQA** (2025) & **LinguaGacha** QA scanners + sequential Syosetsu web novel fetching (`ncode.syosetu.com/n2267be/`).
 - **Weakness Targeted:**
   1. No single automated health audit checking foreign script leaks, boundary duplicates, AR/EN length ratio, glossary consistency, and Anti-‘Aranjiyyah together.
-  2. Importing JP raws from Syosetsu required manual URL-by-URL `shaula import` calls.
+  2. Importing JP raws from Syosetsu required manual URL-by-URL `shoula import` calls.
 - **Changes Made:**
-  - `src/shaula/style/auditor.py` & `src/shaula/cli.py`: added `audit_translation_text()`, `audit_chapter()`, and `shaula audit <slug> --chapter <id> | --all` (grades `A+`–`F`).
-  - `src/shaula/io/syosetsu.py` & `src/shaula/cli.py`: added polite rate-limited `fetch_syosetsu_episodes()` and `shaula import-syosetsu`.
+  - `src/shoula/style/auditor.py` & `src/shoula/cli.py`: added `audit_translation_text()`, `audit_chapter()`, and `shoula audit <slug> --chapter <id> | --all` (grades `A+`–`F`).
+  - `src/shoula/io/syosetsu.py` & `src/shoula/cli.py`: added polite rate-limited `fetch_syosetsu_episodes()` and `shoula import-syosetsu`.
   - Synced real dual-source **Arc 7 Chapters 2 & 3**:
     - `arc7-ch02` (`Animal Tracking` 8,547 EN words ↔ `第七章２ 『アニマルトラッキング』` 15,294 JP chars; **4/4 scenes matched, 357↔356 paras, 0 warnings!**)
     - `arc7-ch03` (`VS Rem` 6,305 EN words ↔ `第七章３ 『ＶＳレム』` 11,562 JP chars; **3/3 scenes matched, 273↔272 paras, 0 warnings!**)
   - `tests/test_auditor_and_syosetsu.py`: added 3 unit tests.
 - **Before → After Metrics:**
-  - Real `arc7-ch01` `shaula audit`: **Grade C (68/100)** solely due to **3 chunk-boundary duplicates** (P327≈P333, P328≈P334, P329≈P335), while achieving **0 JP leaks, 0 Latin leaks, 0 glossary warnings** (Light10 fixed `Sanpakugan`!), **0.723 AR/EN ratio**, and **100/100 Anti-‘Aranjiyyah**.
+  - Real `arc7-ch01` `shoula audit`: **Grade C (68/100)** solely due to **3 chunk-boundary duplicates** (P327≈P333, P328≈P334, P329≈P335), while achieving **0 JP leaks, 0 Latin leaks, 0 glossary warnings** (Light10 fixed `Sanpakugan`!), **0.723 AR/EN ratio**, and **100/100 Anti-‘Aranjiyyah**.
   - `pytest`: 40/40 → **43/43 passed** (1.32s)
   - `ruff`: 0 errors
 - **Next Hypotheses (Wave 5):**
-  1. Add `shaula repair <slug> --chapter <id>` to deterministically strip duplicate boundary paragraphs & apply `normalize_arabic_typography()`, raising `arc7-ch01` from **C (68)** → **A+ (98+)**.
-  2. Build a **local Gradio RTL Workbench UI** (`src/shaula/ui/app.py` + `shaula ui`) reusing `TranslationPipeline`, `audit_chapter`, `generate_diff_html`, and `run_aranjiyyah_benchmark` (guided by `huggingface-gradio` skill + Linear Precision dark theme).
-  3. Translate **Arc 7 Chapter 2 (`arc7-ch02`)** live using our upgraded deduped + Light10 pipeline and run `shaula audit` to prove **Grade A+ out of the box**!
+  1. Add `shoula repair <slug> --chapter <id>` to deterministically strip duplicate boundary paragraphs & apply `normalize_arabic_typography()`, raising `arc7-ch01` from **C (68)** → **A+ (98+)**.
+  2. Build a **local Gradio RTL Workbench UI** (`src/shoula/ui/app.py` + `shoula ui`) reusing `TranslationPipeline`, `audit_chapter`, `generate_diff_html`, and `run_aranjiyyah_benchmark` (guided by `huggingface-gradio` skill + Linear Precision dark theme).
+  3. Translate **Arc 7 Chapter 2 (`arc7-ch02`)** live using our upgraded deduped + Light10 pipeline and run `shoula audit` to prove **Grade A+ out of the box**!
 
 ---
 
-## Iteration 12 — Deterministic Chapter Auto-Repair (`shaula repair`) & `arc7-ch01` Elevated to Grade A+
+## Iteration 12 — Deterministic Chapter Auto-Repair (`shoula repair`) & `arc7-ch01` Elevated to Grade A+
 - **Date:** 2026-12-25
-- **Inspiration / Source:** Wave 4 `shaula audit` findings on real `arc7-ch01/final.md` (3 boundary duplicates + 52 Japanese bar/punctuation fixes).
+- **Inspiration / Source:** Wave 4 `shoula audit` findings on real `arc7-ch01/final.md` (3 boundary duplicates + 52 Japanese bar/punctuation fixes).
 - **Weakness Targeted:** Existing translated chapters with boundary duplicates or Japanese dashes required manual editing to repair.
 - **Changes Made:**
-  - `src/shaula/pipeline/dedup.py`: added `repair_chapter_text()` (drops redundant duplicate paragraphs cleanly and runs `normalize_arabic_typography()`).
-  - `src/shaula/cli.py`: added `shaula repair <slug> --chapter <id> [--dry-run]` (prints before/after audit grade and regenerates `diff_report.html`).
-  - `projects/rezero-arc7/chapters/arc7-ch01/final.md` & `diff_report.html`: repaired live with `shaula repair`.
+  - `src/shoula/pipeline/dedup.py`: added `repair_chapter_text()` (drops redundant duplicate paragraphs cleanly and runs `normalize_arabic_typography()`).
+  - `src/shoula/cli.py`: added `shoula repair <slug> --chapter <id> [--dry-run]` (prints before/after audit grade and regenerates `diff_report.html`).
+  - `projects/rezero-arc7/chapters/arc7-ch01/final.md` & `diff_report.html`: repaired live with `shoula repair`.
   - `tests/test_repair.py`: added 2 tests covering duplicate removal, typography fixes, and `--dry-run`.
 - **Before → After Metrics:**
   - `arc7-ch01` Audit Grade: **`C (68/100)` → `A+ (98/100)`** (**3 duplicates removed, 52 typography fixes, 0 script leaks, 0 glossary warnings, AR/EN ratio 0.718**)
@@ -336,7 +336,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 
 ## Iteration 13 — FULL Live Hybrid Translation of Re:Zero Arc 7 Chapter 2 (`arc7-ch02` — "Animal Tracking") & 2-Chapter Exports
 - **Date:** 2026-12-25
-- **Inspiration / Source:** Production validation of Iteration 10–12 fixes (XML boundary fences, `deduplicate_boundary()`, Light10 glossary matcher, `shaula repair`) on a completely fresh 8,547-word dual-source chapter (`arc7-ch02`).
+- **Inspiration / Source:** Production validation of Iteration 10–12 fixes (XML boundary fences, `deduplicate_boundary()`, Light10 glossary matcher, `shoula repair`) on a completely fresh 8,547-word dual-source chapter (`arc7-ch02`).
 - **Weakness Targeted:** Prove that chunk-boundary re-translations are **eliminated out of the box** and measure Beatrice/Subaru character voice fidelity with live Gemini + Claude.
 - **Changes Made:**
   - Translated **FULL `arc7-ch02`** (`Animal Tracking` — 8,547 EN words / 15,294 JP chars) across 7 auto-split chunks (`draft_01..07.md` + `qa_01..07.json`) reusing rolling Chapter 1 memory.
@@ -353,7 +353,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - Claude 5-hour quota: **`10.0%` used / 95% ceiling** (~288 min left; 7-day: `52.0%`). Total cumulative ledger: `$4.7402`.
 - **Next Hypotheses (Wave 6):**
   1. Exclude short intentional dialogue repetitions (`«...»` < 65 chars) from `detect_chapter_duplicates()` → raises `arc7-ch02` from **B (84)** to **A+ (94+)**.
-  2. Build a **local Gradio RTL Workbench UI** (`src/shaula/ui/app.py` + `shaula ui`) guided by our installed `huggingface-gradio` skill + Linear Precision dark theme.
+  2. Build a **local Gradio RTL Workbench UI** (`src/shoula/ui/app.py` + `shoula ui`) guided by our installed `huggingface-gradio` skill + Linear Precision dark theme.
   3. Translate **Arc 7 Chapter 3 (`arc7-ch03` — "VS Rem", 6,305 EN words, 3/3 scenes)** live → 3-chapter RTL EPUB & **1,000+ HF DPO pairs**!
 
 ---
@@ -365,14 +365,14 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   2. `arc7-ch02` flagged Beatrice's intentional catchphrase repeat `«خذ! بياتريس! على محمل! الجد! يا ترى!»` as a duplicate paragraph.
   3. `arc7-ch02` warned `Sin Archbishop → رئيس أساقفة الخطيئة` because Claude used authentic Arabic broken plural `رؤساء أساقفة الخطيئة`.
 - **Changes Made:**
-  - `src/shaula/style/arabic_morph.py`: Added `_IRREGULAR_STEM_MAP` (29 broken-plural stems mapped to canonical singular stems) checked right after prefix stripping so plurals like `رؤساء↔رئيس`, `أساقفة↔أسقف`, and `تنانين↔تنين` match cleanly without stripping broken-plural endings.
-  - `src/shaula/pipeline/dedup.py`: Added `_is_short_dialogue()` (`< 70` chars wrapped in quotes `«»`, `""`, `“”`) and skipped those in `detect_chapter_duplicates()` while preserving `deduplicate_boundary()` and narration/long-dialogue duplicate checks.
-  - `src/shaula/style/linter.py`: Added `_GENERIC_EN_NAME_WORDS` and `_GENERIC_AR_NAME_WORDS` so generic multi-word character titles like `Masked Man` require full-phrase matching, while proper nouns and Japanese names continue matching normally.
+  - `src/shoula/style/arabic_morph.py`: Added `_IRREGULAR_STEM_MAP` (29 broken-plural stems mapped to canonical singular stems) checked right after prefix stripping so plurals like `رؤساء↔رئيس`, `أساقفة↔أسقف`, and `تنانين↔تنين` match cleanly without stripping broken-plural endings.
+  - `src/shoula/pipeline/dedup.py`: Added `_is_short_dialogue()` (`< 70` chars wrapped in quotes `«»`, `""`, `“”`) and skipped those in `detect_chapter_duplicates()` while preserving `deduplicate_boundary()` and narration/long-dialogue duplicate checks.
+  - `src/shoula/style/linter.py`: Added `_GENERIC_EN_NAME_WORDS` and `_GENERIC_AR_NAME_WORDS` so generic multi-word character titles like `Masked Man` require full-phrase matching, while proper nouns and Japanese names continue matching normally.
   - Added 3 unit tests in `tests/test_morph_and_dedup.py` and `tests/test_linter.py` (`48/48` passing).
 - **Before → After Metrics:**
   - `arc7-ch01` audit: **Grade A (93/100) → Grade A+ (98/100)** (`0` glossary warnings, `0` duplicates, `0` script leaks).
   - `arc7-ch02` audit: **Grade B (84/100) → Grade A+ (99/100)** (`0` glossary warnings, `0` duplicates, `0` script leaks).
-  - `ruff`: All checks passed | `pytest`: **`48/48 passed`** (1.05s) | `shaula benchmark`: `clean_avg = 100.0/100`, `dirty_avg = 51.6/100`, margin `48.4`.
+  - `ruff`: All checks passed | `pytest`: **`48/48 passed`** (1.05s) | `shoula benchmark`: `clean_avg = 100.0/100`, `dirty_avg = 51.6/100`, margin `48.4`.
 - **Next Step:** Iteration 15 — Translate `arc7-ch03` ("VS Rem") live, refresh 3-chapter exports & HF dataset, and sync dual-source Arc 7 chapters 4–5.
 
 ---
@@ -395,7 +395,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - Cumulative usage ledger: 42 calls, 93,383 in / 393,318 out tokens, `$5.9041` list-cost equivalent.
   - Claude 5-hour quota: **`17.0%` used / 95% ceiling** (~271 min left; 7-day: `52.0%`).
 - **Next Hypotheses (Wave 7):**
-  1. Build a **local Gradio RTL Workbench UI** (`src/shaula/ui/app.py` + `shaula ui`) styled strictly with **Linear Precision (`unslop`)** tokens (`#08090a`, `#0f1011`, `#f7f8f8`, `#5e6ad2`, `tabular-nums`, no neon/gradients).
+  1. Build a **local Gradio RTL Workbench UI** (`src/shoula/ui/app.py` + `shoula ui`) styled strictly with **Linear Precision (`unslop`)** tokens (`#08090a`, `#0f1011`, `#f7f8f8`, `#5e6ad2`, `tabular-nums`, no neon/gradients).
   2. Add an **Arabic Dialogue Voice & Pronoun Consistency Auditor** (speaker-gender/register checks across chapters).
   3. Batch-translate **`arc7-ch04`** and **`arc7-ch05`** while Claude 5-hour quota remains well under 95% (~5 chapters, ~27k+ AR words, 1,500+ DPO pairs!).
 
@@ -404,30 +404,30 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 ## Iteration 16 — Arabic Gender-Agreement, Guillemet-Balance & Character-Voice Consistency Auditor (`voice_audit.py`)
 - **Date:** 2026-12-25
 - **Inspiration / Source:** *LiTransProQA* (Zhang et al., 2025) & *LITEVAL-CORPUS* (NAACL 2025) — addressing long-range gender drift and "flat voice" regression in literary LLM translations.
-- **Weakness Targeted:** Previous `shaula audit` checked length, duplicates, leaks, glossary, and Anti-‘Aranjiyyah, but did not catch subject-verb gender mismatches, unbalanced Arabic guillemets `«»`, dropped character verbal tics (e.g., Beatrice's `〜かしら`), or dialogue/character mention distribution.
+- **Weakness Targeted:** Previous `shoula audit` checked length, duplicates, leaks, glossary, and Anti-‘Aranjiyyah, but did not catch subject-verb gender mismatches, unbalanced Arabic guillemets `«»`, dropped character verbal tics (e.g., Beatrice's `〜かしら`), or dialogue/character mention distribution.
 - **Changes Made:**
-  - Created `src/shaula/style/voice_audit.py` with:
+  - Created `src/shoula/style/voice_audit.py` with:
     - `check_gender_agreement()`: high-precision check using strictly intransitive/reporting past verbs (`قال/قالت`, `ابتسم/ابتسمت`, `نهض/نهضت`, etc.) so transitive verbs (`سأل ريم`) never false-positive.
     - `check_guillemet_balance()`: flags paragraphs with mismatched `«` and `»` counts.
     - `check_voice_markers()`: tracks JP verbal tics documented in `characters.yaml` against Arabic equivalents.
     - `count_character_mentions()` and `dialogue_ratio`.
-  - Integrated into `src/shaula/style/auditor.py` (`AuditReport` fields + penalties) and `src/shaula/cli.py` (`shaula audit` Panel output).
+  - Integrated into `src/shoula/style/auditor.py` (`AuditReport` fields + penalties) and `src/shoula/cli.py` (`shoula audit` Panel output).
   - Added 4 unit tests in `tests/test_voice_audit.py` (`52/52` passing).
 - **Before → After Metrics:**
   - `arc7-ch01`: **A+ (98/100)** — `0` gender mismatches, `0` unbalanced quotes, `46%` dialogue.
   - `arc7-ch02`: **A+ (99/100)** — `0` gender mismatches, `0` unbalanced quotes, `47%` dialogue.
   - `arc7-ch03`: **A+ (100/100)** — `0` gender mismatches, `0` unbalanced quotes, `35%` dialogue.
   - `ruff`: All checks passed | `pytest`: **`52/52 passed`** (0.92s).
-- **Next Step:** Iteration 17 — Build zero-dependency Linear Precision RTL Interactive Workbench (`src/shaula/io/workbench.py` + `shaula workbench`) and translate `arc7-ch04` live.
+- **Next Step:** Iteration 17 — Build zero-dependency Linear Precision RTL Interactive Workbench (`src/shoula/io/workbench.py` + `shoula workbench`) and translate `arc7-ch04` live.
 
 ---
 
-## Iteration 17 — Linear Precision RTL Interactive Workbench (`shaula workbench`) & Live `arc7-ch04` ("A Brave Choice")
+## Iteration 17 — Linear Precision RTL Interactive Workbench (`shoula workbench`) & Live `arc7-ch04` ("A Brave Choice")
 - **Date:** 2026-12-25
 - **Weakness Targeted:** Provide an interactive, zero-dependency dark RTL workbench adhering strictly to Linear Precision (`unslop`) tokens so users can read, compare EN↔AR parallel paragraphs, inspect voice/gender audits, and search glossary/characters offline — while scaling live Arc 7 translation to Chapter 4.
 - **Changes Made:**
-  - Created `src/shaula/io/workbench.py` (`build_workbench_payload`, `generate_workbench_html`, `serve_workbench`) implementing 4 interactive tabs (**Literary Reader 65ch RTL**, **Parallel EN↔AR with live search**, **Audit & Voice QA with character mention bars**, **Glossary & Characters with instant filter**) using exact Linear Precision CSS tokens (`#08090a`, `#0f1011`, `#161719`, `#5e6ad2`, `tabular-nums`, `prefers-reduced-motion`, zero gradients/blur).
-  - Wired `shaula workbench <slug> [--serve --port 8765]` in `src/shaula/cli.py`.
+  - Created `src/shoula/io/workbench.py` (`build_workbench_payload`, `generate_workbench_html`, `serve_workbench`) implementing 4 interactive tabs (**Literary Reader 65ch RTL**, **Parallel EN↔AR with live search**, **Audit & Voice QA with character mention bars**, **Glossary & Characters with instant filter**) using exact Linear Precision CSS tokens (`#08090a`, `#0f1011`, `#161719`, `#5e6ad2`, `tabular-nums`, `prefers-reduced-motion`, zero gradients/blur).
+  - Wired `shoula workbench <slug> [--serve --port 8765]` in `src/shoula/cli.py`.
   - Added 2 unit tests in `tests/test_workbench.py` (`54/54` passing, ruff clean).
   - Translated **FULL `arc7-ch04`** (`A Brave Choice` — 6,384 EN words / 11,815 JP chars, 3/3 scenes) across 5 chunks (`draft_01..05.md` + `qa_01..05.json`) after one transient Gemini 503 retry.
   - Refreshed 4-chapter exports: `exports/rezero-arc7.epub`, `exports/rezero-arc7.html`, `exports/rezero-arc7-workbench.html`, `arc7-ch04/diff_report.html`, and HF dataset (`exports/datasets/rezero-arc7/`).
@@ -453,17 +453,17 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   3. `arc7-ch04` flagged repeated monster screech `وحش الساحرة الثعباني: «— ϡϡ؟!»`.
   4. `GeminiProvider` had no model fallback chain on HTTP 503/429 capacity spikes.
 - **Changes Made:**
-  - `src/shaula/style/arabic_morph.py`: Split `_LIGHT10_PREFIXES` into multi-letter vs single-letter and checked `_IRREGULAR_STEM_MAP` before prefix stripping so root-`و` broken plurals (`وحوش` → `وحش`) map accurately.
-  - `src/shaula/models.py`, `src/shaula/style/linter.py`, `projects/rezero-arc7/glossary.yaml`: Added backward-compatible `aliases: list[str]` to `GlossaryEntry` and checked `[entry.ar, *entry.aliases]` in `check_glossary_adherence()`.
-  - `src/shaula/pipeline/dedup.py`: Extended `_is_short_dialogue()` to skip short speaker-prefixed quotes/sound effects (`< 70` chars matching `[:：]\s*[«"“]...`).
-  - `src/shaula/llm/providers.py`: Added `DEFAULT_GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash", "gemini-flash-latest")` with automatic failover on HTTP 503/429.
+  - `src/shoula/style/arabic_morph.py`: Split `_LIGHT10_PREFIXES` into multi-letter vs single-letter and checked `_IRREGULAR_STEM_MAP` before prefix stripping so root-`و` broken plurals (`وحوش` → `وحش`) map accurately.
+  - `src/shoula/models.py`, `src/shoula/style/linter.py`, `projects/rezero-arc7/glossary.yaml`: Added backward-compatible `aliases: list[str]` to `GlossaryEntry` and checked `[entry.ar, *entry.aliases]` in `check_glossary_adherence()`.
+  - `src/shoula/pipeline/dedup.py`: Extended `_is_short_dialogue()` to skip short speaker-prefixed quotes/sound effects (`< 70` chars matching `[:：]\s*[«"“]...`).
+  - `src/shoula/llm/providers.py`: Added `DEFAULT_GEMINI_FALLBACK_MODELS = ("gemini-2.5-flash", "gemini-flash-latest")` with automatic failover on HTTP 503/429.
   - Added 3 unit tests across `tests/test_morph_and_dedup.py`, `tests/test_linter.py`, and `tests/test_providers.py` (**`57/57`** passing).
 - **Before → After Metrics:**
   - `arc7-ch01`: **A (88) → A+ (98/100)** (`0` glossary warnings, `0` leaks, `0` dups, `0` gender mismatches).
   - `arc7-ch02`: **A (94) → A+ (99/100)** (`0` glossary warnings, `0` leaks, `0` dups, `0` gender mismatches).
   - `arc7-ch03`: **A+ (95) → A+ (100/100)** (**zero findings across every metric!**).
   - `arc7-ch04`: **A (90) → A+ (100/100)** (**zero findings across every metric!**).
-  - `ruff`: All checks passed | `pytest`: **`57/57 passed`** | `shaula benchmark`: `100.0/100` clean / `51.6` dirty.
+  - `ruff`: All checks passed | `pytest`: **`57/57 passed`** | `shoula benchmark`: `100.0/100` clean / `51.6` dirty.
 - **Next Step:** Iteration 19 — Translate `arc7-ch05` (*Being a Man is Tough*) live, refresh 5-chapter exports & workbench, and sync dual-source Arc 7 chapters 6–7.
 
 ---
@@ -473,13 +473,13 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Trigger:** User feedback: *"is scoring 100 this easy? then i want better benchamark"*.
 - **Weakness Targeted:** Previous 20-passage benchmark only tested obvious calques, and linear length scaling allowed 4,000+ word chapters with findings to round right back to `100/100`. Also `gemini-2.5-flash` returned HTTP 404 (deprecated for new users).
 - **Changes Made:**
-  - `src/shaula/style/aranjiyyah.yaml`: Upgraded to **v3.0 (61 rules)** adding 16 subtle translatese rules (`كلما... كلما`, `كان هناك`, `حقيقة أن`, `الأمر الذي`, `من أجل أن`, `بسبب حقيقة`, `كنتيجة لـ`, `لم يستطع منع نفسه`, `شعر بـ [emotion]`, `وجد نفسه مضطراً`, `اتخذ قراراً`, `قدّم مساعدة/اعتذار`, `نوع من`, `إلى حد ما`, `بطريقة أو بأخرى`, `بمعنى آخر`).
-  - `src/shaula/style/linter.py`: Replaced linear scaling past 200 words with sublinear scaling `4.0 + ((total_words - 200) / 250.0) ** 0.75` and capped score at `99` whenever any finding exists.
-  - `src/shaula/style/benchmark.py` & `src/shaula/cli.py`:
+  - `src/shoula/style/aranjiyyah.yaml`: Upgraded to **v3.0 (61 rules)** adding 16 subtle translatese rules (`كلما... كلما`, `كان هناك`, `حقيقة أن`, `الأمر الذي`, `من أجل أن`, `بسبب حقيقة`, `كنتيجة لـ`, `لم يستطع منع نفسه`, `شعر بـ [emotion]`, `وجد نفسه مضطراً`, `اتخذ قراراً`, `قدّم مساعدة/اعتذار`, `نوع من`, `إلى حد ما`, `بطريقة أو بأخرى`, `بمعنى آخر`).
+  - `src/shoula/style/linter.py`: Replaced linear scaling past 200 words with sublinear scaling `4.0 + ((total_words - 200) / 250.0) ** 0.75` and capped score at `99` whenever any finding exists.
+  - `src/shoula/style/benchmark.py` & `src/shoula/cli.py`:
     - Expanded linter benchmark to **40 passages across 4 tiers**: Clean, False-Friend Traps, Subtle Translatese, Heavy ‘Aranjiyyah (with Precision/Recall/F1).
-    - Added **Real-Chapter Stylometrics** (`MATTR-100`, `Rhythm CV`, `Syndetic Cohesion`, `Voice Divergence`, `Calques/1k`, `Craft Score` via `shaula benchmark --project <slug>`).
-    - Added **Blind Adversarial Literary Critic Judge** (`shaula benchmark --project <slug> --judge`, defaults to Gemini with 0% Claude quota).
-  - `src/shaula/llm/providers.py`: Updated `DEFAULT_GEMINI_FALLBACK_MODELS` from retired `gemini-2.5-flash` → `("gemini-3.5-flash-lite", "gemini-flash-latest")`.
+    - Added **Real-Chapter Stylometrics** (`MATTR-100`, `Rhythm CV`, `Syndetic Cohesion`, `Voice Divergence`, `Calques/1k`, `Craft Score` via `shoula benchmark --project <slug>`).
+    - Added **Blind Adversarial Literary Critic Judge** (`shoula benchmark --project <slug> --judge`, defaults to Gemini with 0% Claude quota).
+  - `src/shoula/llm/providers.py`: Updated `DEFAULT_GEMINI_FALLBACK_MODELS` from retired `gemini-2.5-flash` → `("gemini-3.5-flash-lite", "gemini-flash-latest")`.
   - Translated **FULL `arc7-ch05`** (*Being a Man is Tough*, 7,110 EN / 13,290 JP, 5/5 scenes) live across 5 chunks.
   - Staged dual-source aligned **`arc7-ch06`** (3/3 scenes, 0 warnings) and **`arc7-ch07`** (4/4 scenes, 0 warnings).
   - Refreshed 5-chapter exports (`epub`, `html`, `workbench`, `diff_report.html`, HF dataset).
@@ -495,7 +495,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - Usage ledger: 66 calls, 174,058 in / 635,705 out tokens, `$9.4586` list-cost equivalent.
   - Claude 5-hour quota: **`42.0%` used / 95% ceiling** (~225 min left; 7-day: `55.0%`).
 - **Next Hypotheses (Wave 9):**
-  1. Re-run `shaula benchmark --project rezero-arc7 --chapter arc7-ch03 --judge --judge-model gemini:gemini-3.5-flash-lite` to collect real blind-critic Arabic rewrites.
+  1. Re-run `shoula benchmark --project rezero-arc7 --chapter arc7-ch03 --judge --judge-model gemini:gemini-3.5-flash-lite` to collect real blind-critic Arabic rewrites.
   2. Fix the 1 subtle calque surfaced by v3 in `arc7-ch03` (`Craft 87.6`) and improve cohesion where low (`0.37`).
   3. Translate **`arc7-ch06`** and **`arc7-ch07`** live while Claude 5-hour quota remains under 95%.
 
@@ -505,19 +505,19 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Date:** 2026-12-25
 - **User Directives:** Prioritize building the best translation pipeline (zero live chapter translations), add **Gemini 4 Neon (`agy-cli`)**, and stop cleanly after this iteration.
 - **Changes Made:**
-  - **Added `AgyCLIProvider` (`agy-cli`)** for **Gemini 4 Neon** (`neon` / `neon-low` / `neon-medium` / `neon-high` / `neon-xhigh`, plus `carbon`, `hydrogen`, `helium`) in `src/shaula/llm/providers.py`, `src/shaula/llm/factory.py`, `src/shaula/llm/__init__.py`, and `src/shaula/models.py`:
+  - **Added `AgyCLIProvider` (`agy-cli`)** for **Gemini 4 Neon** (`neon` / `neon-low` / `neon-medium` / `neon-high` / `neon-xhigh`, plus `carbon`, `hydrogen`, `helium`) in `src/shoula/llm/providers.py`, `src/shoula/llm/factory.py`, `src/shoula/llm/__init__.py`, and `src/shoula/models.py`:
     - Uses official Antigravity CLI headless `stream-json` stdin/stdout mode (bypasses Windows 32KB CLI arg limit) with `--disable-slash-commands` and optional `--effort`.
   - **Hardened `GeminiProvider` failover:** updated fallback chain to `("gemini-3-flash-preview", "gemini-3.1-flash-lite")` and broadened failover to HTTP `503`, `429`, `404`, and `network error`.
-  - **Upgraded Anti-‘Aranjiyyah rules from real blind-critic findings** (`src/shaula/style/aranjiyyah.yaml`, `src/shaula/style/linter.py`):
+  - **Upgraded Anti-‘Aranjiyyah rules from real blind-critic findings** (`src/shoula/style/aranjiyyah.yaml`, `src/shoula/style/linter.py`):
     - Added `lex_majal_ruya` (flags `مجال رؤيته` → `مرمى بصره` / `استردّ بصره`).
     - Added `density_kana_qad` (flags overuse of English past-perfect calque `كان قد`).
     - Allowed optional attached conjunctions (`و`/`ف`) in density checks (`وكان قد` / `وسوف` / `وفقط`), raising `dirty_avg` separation margin `48.4 → 50.0`.
-  - **Voice-Aware Pass 3 QA** (`src/shaula/pipeline/prompts.py`, `src/shaula/pipeline/engine.py`):
+  - **Voice-Aware Pass 3 QA** (`src/shoula/pipeline/prompts.py`, `src/shoula/pipeline/engine.py`):
     - Added `_build_voice_diagnostics()` injecting gender mismatches, unbalanced guillemets, missing character verbal tics, and low cohesion/MATTR notes directly into `build_editor_messages()`.
     - Enhanced Pass 2 Writer system prompt with idiomatic transcreation and syndetic cohesion guidance.
-  - **Pass 4 Cross-Model Blind-Critic Surgical Polish Loop** (`src/shaula/pipeline/prompts.py`, `src/shaula/pipeline/engine.py`, `src/shaula/cli.py`):
+  - **Pass 4 Cross-Model Blind-Critic Surgical Polish Loop** (`src/shoula/pipeline/prompts.py`, `src/shoula/pipeline/engine.py`, `src/shoula/cli.py`):
     - Added `build_critic_polish_messages()` and `TranslationPipeline.critic_polish_chapter()` (defaults to `agy-cli:gemini-4-neon`, includes 75% length truncation safety guard).
-    - Added `shaula polish <slug> -c <chapter>` CLI command and `--critic-loop` / `--critic-target` / `--critic-model` flags on `shaula translate`.
+    - Added `shoula polish <slug> -c <chapter>` CLI command and `--critic-loop` / `--critic-target` / `--critic-model` flags on `shoula translate`.
   - **Pipeline-First Rule #8** added to `.agents/skills/continuous-improvement/SKILL.md`.
   - **Cleaned partial `arc7-ch06` run files** (kept only `source_en.txt` and `source_jp.txt`).
   - Added tests in `tests/test_providers.py` and `tests/test_critic_loop.py`.
@@ -531,18 +531,18 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 
 ---
 
-## Iteration 21 — Minimal `shaula-translate` Skill v0.1 + AMS-Inspired Harness & Blind "No Skill vs Skill" Experiment
+## Iteration 21 — Minimal `shoula-translate` Skill v0.1 + AMS-Inspired Harness & Blind "No Skill vs Skill" Experiment
 - **Date:** 2026-12-25
 - **Inspiration:** [`9jfcc/ams-localization`](https://github.com/9jfcc/ams-localization) (`SKILL.md` + indexed `ID|Arabic` harness + `check`/`--patch fixes.ndjson`/`--keep ID@hash`).
 - **Principle:** Strict rule minimalism — only 3 core rules in `SKILL.md`; prove value via blind A/B before adding rules.
 - **Changes Made:**
-  - Created `src/shaula/skill_harness.py` (`prepare_skill_workspace`, `parse_batch_files`, `apply_ndjson_patch`, `check_skill_workspace`, `finish_skill_workspace`) with minimal hard guards (`missing-id`, `extra-id`, `script-leak`, `unbalanced-quotes`, `gender-mismatch`, `glossary-miss`).
-  - Wired `shaula skill prepare|check|finish` in `src/shaula/cli.py`.
-  - Created minimal `.agents/skills/shaula-translate/SKILL.md` (`v0.1`, `< 1.5 KB`, 3 core rules).
+  - Created `src/shoula/skill_harness.py` (`prepare_skill_workspace`, `parse_batch_files`, `apply_ndjson_patch`, `check_skill_workspace`, `finish_skill_workspace`) with minimal hard guards (`missing-id`, `extra-id`, `script-leak`, `unbalanced-quotes`, `gender-mismatch`, `glossary-miss`).
+  - Wired `shoula skill prepare|check|finish` in `src/shoula/cli.py`.
+  - Created minimal `.agents/skills/shoula-translate/SKILL.md` (`v0.1`, `< 1.5 KB`, 3 core rules).
   - Created `tests/test_skill_harness.py` (`68/68` tests passing, ruff clean).
   - Logged Experiment #1 in `EXPERIMENTS.md` (**No Skill vs Lean Skill v0.1**, same writer `claude-cli:opus`, blind judge `agy-cli:gemini-4-neon-high`).
 - **Experiment #1 Results (`P001–P030`, `arc7-ch01`):**
-  - **Blind Judge:** Arm B (`shaula-translate` v0.1) **`77/100`** vs Arm A (No Skill) **`54/100`** (**`+23` points**: Fidelity `+11`, Anti-‘Aranjiyyah `+30`, Elegance `+30`, Voice `+12`, Gender `-6`).
+  - **Blind Judge:** Arm B (`shoula-translate` v0.1) **`77/100`** vs Arm A (No Skill) **`54/100`** (**`+23` points**: Fidelity `+11`, Anti-‘Aranjiyyah `+30`, Elegance `+30`, Voice `+12`, Gender `-6`).
   - **Stylometrics:** Calques/1k dropped **`24.83 → 5.30`** (`-78.7%`); Craft Score jumped **`33.5 → 58.6`** (`+25.1`).
 - **Next Single-Rule Ablations (`EXPERIMENTS.md`):**
   1. Test feminine species/title noun agreement (`تنينة` for Patrasche).
@@ -551,12 +551,12 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 
 ---
 
-## Iteration 22 — Scientific Overnight R&D Skill + Weighted Multi-Test `ShaulaEval` Suite (NO BLEU/chrF++)
+## Iteration 22 — Scientific Overnight R&D Skill + Weighted Multi-Test `ShoulaEval` Suite (NO BLEU/chrF++)
 - **Date:** 2026-12-25
 - **User Directives:** Replace ad-hoc improvement with a strict scientific hill-climbing loop (locked champion baseline → one change → weighted multi-test eval → keep or scrap → conflict ablation). Use established MT benchmarks weighted by importance + our own custom Arabic suite. **Never use BLEU or chrF++.**
 - **Changes Made:**
   - Rewrote `.agents/skills/continuous-improvement/SKILL.md` with strict Keep-or-Scrap promotion gates, leave-one-out conflict ablation, frozen held-out check, and hard ban on BLEU/chrF++.
-  - Built `src/shaula/eval/` (`__init__.py`, `slices.py`, `metrics.py`, `runner.py`):
+  - Built `src/shoula/eval/` (`__init__.py`, `slices.py`, `metrics.py`, `runner.py`):
     - **5 Stratified Dev Slices:** `dev_01_opening_gender`, `dev_02_beatrice_voice`, `dev_03_action_climax`, `dev_04_psych_monologue`, `dev_05_out_of_domain` (original non-Re:Zero noir mystery scene).
     - **2 Frozen Held-Out Slices:** `heldout_01_rem_chase`, `heldout_02_vollachia_camp`.
     - **Weighted Composite (zero BLEU / zero chrF++):**
@@ -564,21 +564,21 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
       - **GEMBA-MQM Error Spans (`35%`)**: WMT24/25 severity weights (`Critical -25`, `Major -5`, `Minor -1`)
       - **Position-Swapped Blind Pairwise (`30%`)**: `A/B` + `B/A` (must win `2-0`; `1-1` = tie/noise)
       - **LiTransProQA Literary Diagnostics (`20%`)**: slice-specific voice/idiom/gender QA
-      - **Shaula Arabic Craft & Anti-‘Aranjiyyah v3 (`15%`)**: calques/1k + stylometrics
+      - **Shoula Arabic Craft & Anti-‘Aranjiyyah v3 (`15%`)**: calques/1k + stylometrics
     - **4-Part Promotion Gate:** Hard Gate PASS, Composite `Δ ≥ +1.5`, Pairwise Win Rate `≥ 60%`, no axis regression `> 3.0`.
-  - Wired `shaula eval-skill` CLI command in `src/shaula/cli.py`.
+  - Wired `shoula eval-skill` CLI command in `src/shoula/cli.py`.
   - Added 5 unit tests in `tests/test_eval_suite.py` (**`73/73` passing**, ruff clean).
-- **Next Step:** Wave B — Lock Champion Baseline `v0.1` on `ShaulaEval` (`dev` suite, `claude-cli:opus` writer + `agy-cli:gemini-4-neon-high` judge), then run **Experiment #2** (single-rule ablation: feminine species/title noun agreement).
+- **Next Step:** Wave B — Lock Champion Baseline `v0.1` on `ShoulaEval` (`dev` suite, `claude-cli:opus` writer + `agy-cli:gemini-4-neon-high` judge), then run **Experiment #2** (single-rule ablation: feminine species/title noun agreement).
 
 ---
 
-## Iteration 23 — Locked Champion Baseline `v0.1` on `ShaulaEval` (5 Dev Slices) + Pairwise Symmetry Fix
+## Iteration 23 — Locked Champion Baseline `v0.1` on `ShoulaEval` (5 Dev Slices) + Pairwise Symmetry Fix
 - **Date:** 2026-12-25
 - **Changes Made:**
-  - Fixed mathematical symmetry in `decide_promotion()` (`src/shaula/eval/metrics.py`): when candidate has `"pairwise"` and baseline does not, compute `base_comp` with `pairwise=50.0` so a self-tie yields exact `composite_delta == 0.0`. Added `test_decide_promotion_pairwise_symmetry()` in `tests/test_eval_suite.py` (`74/74` passing).
+  - Fixed mathematical symmetry in `decide_promotion()` (`src/shoula/eval/metrics.py`): when candidate has `"pairwise"` and baseline does not, compute `base_comp` with `pairwise=50.0` so a self-tie yields exact `composite_delta == 0.0`. Added `test_decide_promotion_pairwise_symmetry()` in `tests/test_eval_suite.py` (`74/74` passing).
   - Ran full 5-slice `dev` baseline (`exports/evals/champion-v0.1`, `claude-cli:opus` writer + `agy-cli:gemini-4-neon-high` judge).
 - **Results (`champion-v0.1`, `BASELINE LOCKED`):**
-  - Hard Gate: **PASS (5/5)** | `GEMBA-MQM`: **`82.13`** | `LiTransProQA`: **`60.17`** | `Shaula Craft`: **`76.72`** | Weighted Composite: **`74.69`** (3-axis).
+  - Hard Gate: **PASS (5/5)** | `GEMBA-MQM`: **`82.13`** | `LiTransProQA`: **`60.17`** | `Shoula Craft`: **`76.72`** | Weighted Composite: **`74.69`** (3-axis).
   - Diagnosed **40 major errors (`0` critical)**: #1 cause across **5/5 slices** was structural & lexical ‘Aranjiyyah calques (`كان يُفترض أن`, `قُذف ... على يد`, `حتى` for "even", `بينما` + verb, `أخذ على محمل الجد`, `أخذ نفسًا عميقًا`, `بحقّ الجحيم`, etc.).
 
 ---
@@ -591,10 +591,10 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - `GEMBA-MQM (35%)`: `82.13 →` **`83.34` (`+1.21`)**
   - `Position-Swapped Pairwise (30%)`: `50.0 →` **`90.0` (`4W-1T-0L`, `80%` win rate)**
   - `LiTransProQA (20%)`: `60.17 →` **`67.83` (`+7.66`, improved 5/5 slices)**
-  - `Shaula Craft (15%)`: `76.72 →` **`80.72` (`+4.00`)**
+  - `Shoula Craft (15%)`: `76.72 →` **`80.72` (`+4.00`)**
   - **Weighted Composite (4-axis symmetric):** `67.29 →` **`81.84` (`+14.55`)**
   - **Out-of-domain highlight (`dev_05_out_of_domain`):** MQM **`72.19 → 89.01` (`+16.82`)**, QA **`72.5 → 85.0` (`+12.5`)**, Craft **`63.3 → 91.0` (`+27.7`)**, major errors **`8 → 3`**.
-- **Verdict:** **PROMOTED → `.agents/skills/shaula-translate/SKILL.md` (`v0.2`)**.
+- **Verdict:** **PROMOTED → `.agents/skills/shoula-translate/SKILL.md` (`v0.2`)**.
 - **Claude 5h Quota:** `19.0%` used / `95%` ceiling (7-day: `1.0%` used).
 - **Next Step:** Hand back for **Wave C** (next single-rule ablations targeting dialogue register/screenplay tags and species/title gender appositives; periodic `--suite heldout` validation).
 
@@ -603,12 +603,12 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 ## Iteration 25 — Chained-Baseline Symmetry Fix & Experiment #3 (`SCRAPPED`: Literary Dialogue & Character Voice)
 - **Date:** 2026-12-25
 - **Changes Made:**
-  - Updated `decide_promotion()` (`src/shaula/eval/metrics.py`) to always compare against `pairwise=50.0` when candidate includes `"pairwise"` (preventing unfair penalty when chaining against a previous promoted winner whose report recorded `pairwise=90.0`). Added `test_decide_promotion_chained_baseline_symmetry()` (`75/75` passing).
+  - Updated `decide_promotion()` (`src/shoula/eval/metrics.py`) to always compare against `pairwise=50.0` when candidate includes `"pairwise"` (preventing unfair penalty when chaining against a previous promoted winner whose report recorded `pairwise=90.0`). Added `test_decide_promotion_chained_baseline_symmetry()` (`75/75` passing).
   - Ran `exp03-cand` vs `exp02-cand` (`v0.2`) on 5 dev slices (`claude-cli:opus` writer, `agy-cli:gemini-4-neon-high` judge).
 - **Results (`exp03-cand`, `SCRAP`):**
   - Hard Gate: PASS (5/5) | MQM `83.34 → 81.27` (`-2.07`) | QA `67.83 → 71.17` (`+3.34`) | Craft `80.72 → 83.18` (`+2.46`) | Pairwise **`40%` WR (2W-0T-3L)** | Composite Delta: **`-2.69`**.
   - Won 2-0 on dialogue-heavy `dev_01` & `dev_02`, lost 0-2 on `dev_03`, `dev_04`, `dev_05`.
-- **Verdict:** **SCRAPPED** — kept `.agents/skills/shaula-translate/SKILL.md` at `v0.2`.
+- **Verdict:** **SCRAPPED** — kept `.agents/skills/shoula-translate/SKILL.md` at `v0.2`.
 
 ---
 
@@ -619,7 +619,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Results (`exp04-cand`, `SCRAP`):**
   - Hard Gate: PASS (5/5) | MQM `83.34 → 84.05` (`+0.71`) | QA `67.83 → 71.50` (`+3.67`) | Craft `80.72 → 79.86` (`-0.86`) | Pairwise **`40%` WR (2W-1T-2L)** | Composite Delta: **`+0.86`**.
   - Huge targeted win on `dev_01_opening_gender` (QA **`47.5 → 70.0`**, **WIN 2-0**) and highest MQM yet on `dev_05_out_of_domain` (**`92.35`**), but missed `+1.5` delta & `60%` WR gates.
-- **Verdict:** **SCRAPPED** — kept `.agents/skills/shaula-translate/SKILL.md` at `v0.2`.
+- **Verdict:** **SCRAPPED** — kept `.agents/skills/shoula-translate/SKILL.md` at `v0.2`.
 - **Skipped Step 4 (held-out):** No new promotion occurred in Wave C (per plan condition).
 - **Claude 5h Quota:** `31.0%` used / `95%` ceiling (7-day: `2.0%` used).
 - **Next Step:** Hand back for **Wave D** (narrow 1-clause ablations, held-out check of `v0.1 → v0.2`, or conflict pruning).
@@ -631,9 +631,9 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Changes Made:**
   - Exported exact `v0.1` skill from git `2d3b337` (raw UTF-8 bytes) and ran frozen `heldout` validation (`heldout_01_rem_chase`, `heldout_02_vollachia_camp`).
   - Implemented opt-in Wave D architecture hooks:
-    - `src/shaula/skill_harness.py`: `generate_literary_brief()`, `_COLLOQUIAL_SLANG_RE`, `strict_style_guards: bool = False`.
-    - `src/shaula/eval/runner.py`: `brief_spec`, `strict_style_guards`, rich context (`address_map`, inline `|| JP:`, `brief.md`).
-    - `src/shaula/cli.py`: `--brief-model` and `--style-guards` flags on `shaula eval-skill`.
+    - `src/shoula/skill_harness.py`: `generate_literary_brief()`, `_COLLOQUIAL_SLANG_RE`, `strict_style_guards: bool = False`.
+    - `src/shoula/eval/runner.py`: `brief_spec`, `strict_style_guards`, rich context (`address_map`, inline `|| JP:`, `brief.md`).
+    - `src/shoula/cli.py`: `--brief-model` and `--style-guards` flags on `shoula eval-skill`.
     - Tests added in `tests/test_skill_harness.py` and `tests/test_eval_suite.py` (`77/77` passing, ruff clean).
 - **Held-Out Results (`v0.1` → `v0.2`):**
   - Hard Gate: PASS (2/2) | MQM `78.52 → 79.48` (`+0.96`) | QA `65.0 → 65.0` | Pairwise **`75.0` (1W-1T-0L, 0 losses)** | Craft `78.3 → 71.3` (`-7.0`, single finding on 306-word `heldout_02`) | **Composite Delta: `+6.78`**.
@@ -647,7 +647,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - **Verdict: `PROMOTE`** — All 4 gates passed!
   - Hard Gate: PASS (5/5) | MQM `83.34 → 83.96` (`+0.62`) | QA `67.83 → 75.67` (`+7.84`!) | Craft `80.72 → 83.62` (`+2.90`) | Pairwise **`70.0` (3W-1T-1L, `60%` WR)** | **Composite Delta: `+8.22`**.
   - Sample brief caught feminine Patrasche (`التنينة الأرضية السوداء`), false friend (`自然の侵食 → زحف الطبيعة`), and Anastasia's Kansai-ben in crisp MSA without slang!
-- **Promotion:** Added `brief_provider` + `address_map` to `prepare_skill_workspace()`, `--brief-model` to `shaula skill prepare`, tightened `generate_literary_brief()` against suggesting banned calques, and added `critic_flag_paragraphs()` / `--critic-patch-model` hooks for Experiment #6.
+- **Promotion:** Added `brief_provider` + `address_map` to `prepare_skill_workspace()`, `--brief-model` to `shoula skill prepare`, tightened `generate_literary_brief()` against suggesting banned calques, and added `critic_flag_paragraphs()` / `--critic-patch-model` hooks for Experiment #6.
 
 ---
 
@@ -655,7 +655,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Date:** 2026-12-26
 - **User Directive:** Support any text/script format (`.srt`/`.vtt`/`.ass`, VN/game scripts, screenplays, Markdown articles, raw text) in the translation layer while keeping Re:Zero as the primary focus.
 - **Changes Made:**
-  - Created `src/shaula/formats.py` (`PROTECTED_TOKEN_RE`, `detect_script_format`, `check_placeholder_parity`, `format_guidance_note`, lossless `parse_script` / `reassemble_script`).
+  - Created `src/shoula/formats.py` (`PROTECTED_TOKEN_RE`, `detect_script_format`, `check_placeholder_parity`, `format_guidance_note`, lossless `parse_script` / `reassemble_script`).
   - Wired into `typography.py`, `skill_harness.py`, `eval/metrics.py`, `eval/slices.py` (`SCRIPT_SLICES` — all 7 Re:Zero slices untouched), `eval/runner.py`, and `cli.py` (fixed missing `create_provider` import).
   - Added `tests/test_formats.py` + `test_scripts_suite_mock` (`85/85` passing, ruff clean).
 - **Live `--suite scripts` (`scripts-v0.2-neon-brief`, Opus + Neon Brief):**
@@ -687,8 +687,8 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 ## Iteration 32 — Anti-‘Aranjiyyah v3.1 (66 rules), `--reuse-drafts-from` Paired Mode & Experiment #7 (`SCRAPPED`)
 - **Date:** 2026-12-26
 - **Changes Made:**
-  - Added 4 empirically caught high-severity rules to `src/shaula/style/aranjiyyah.yaml` (`62 → 66`: `lex_kana_yuftarad`, `lex_bihaqq_alsama`, `lex_ya_ana`, `lex_fi_ayy_makan`). Benchmark spotless: Clean `100.0` (0 FP), Traps `100.0` (0 FP), F1 `1.000`.
-  - Added `--reuse-drafts-from` paired frozen-draft mode + zero-noise identical-slice short-circuit in `src/shaula/eval/runner.py` & `src/shaula/cli.py` + unit test (`86/86` passing, ruff clean).
+  - Added 4 empirically caught high-severity rules to `src/shoula/style/aranjiyyah.yaml` (`62 → 66`: `lex_kana_yuftarad`, `lex_bihaqq_alsama`, `lex_ya_ana`, `lex_fi_ayy_makan`). Benchmark spotless: Clean `100.0` (0 FP), Traps `100.0` (0 FP), F1 `1.000`.
+  - Added `--reuse-drafts-from` paired frozen-draft mode + zero-noise identical-slice short-circuit in `src/shoula/eval/runner.py` & `src/shoula/cli.py` + unit test (`86/86` passing, ruff clean).
 - **Experiment #7 Results (`exp07-paired-critic-patch` vs frozen `exp05-neon-brief`, `5` patched, only `1%` Claude quota):**
   - Hard Gate: PASS (5/5) | MQM `83.96 → 85.44` (**`+1.48`**, up on 4/4 patched!) | QA `75.67 → 72.50` (`-3.17`) | Craft `83.62 → 78.40` (`-5.22`) | Pairwise **`0%` WR (`0W-3T-2L`)** | Composite Delta: **`-6.89`**.
 - **Verdict:** **SCRAPPED** (skipped Step 4 held-out check). Proves isolated post-hoc paragraph patching breaks prose fluidity; upstream Pre-Translation Brief (`exp05-neon-brief`: `+8.22` dev, `100%` held-out WR) remains the undisputed champion architecture.
@@ -700,7 +700,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Date:** 2026-12-26
 - **Results (`exp08-brief-v2` vs `exp05-neon-brief`):**
   - Hard Gate: PASS (5/5) | MQM `83.96 → 84.62` (`+0.66`) | QA `75.67 → 74.67` (`-1.00`) | Craft `83.62 → 80.22` (`-3.40`) | Pairwise **`20%` WR (`1W-0T-4L`, lost 0-2 on all 4 Re:Zero slices; won `dev_05_out_of_domain` `92.5`)** | Composite Delta: **`-9.48`**.
-- **Verdict:** **SCRAPPED & REVERTED** `src/shaula/skill_harness.py` to `5a24dd7` (`brief-v1`). Skipped Step 3 held-out check.
+- **Verdict:** **SCRAPPED & REVERTED** `src/shoula/skill_harness.py` to `5a24dd7` (`brief-v1`). Skipped Step 3 held-out check.
 - **Claude 5h Quota:** `18.0%` used / `95%` ceiling (7-day: `14.0%` used).
 
 ---
@@ -709,7 +709,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Date:** 2026-12-26
 - **Changes Made:**
   - `projects/rezero-arc7/characters.yaml`: Fixed Emilia→Patrasche (`عزيزتي باتراش`), refined Subaru/Todd `voice_notes`, added approved `Otto Suwen`, `Garfiel Tinsel`, `Frufoo`.
-  - `src/shaula/skill_harness.py` & `src/shaula/eval/runner.py`: Added `_build_style_policy_lines()` (`honorifics_policy: localize`, authentic novel prose without `الاسم:` prefixes), `brief-v1` bullet #5 (voice/tag-questions/repetition), `extract_batch_terms()` + resumable `running_terms.json`, and `strict_style_guards=True` at end of `run_skill_chapter()`. Tests: `89/89` passing, ruff clean.
+  - `src/shoula/skill_harness.py` & `src/shoula/eval/runner.py`: Added `_build_style_policy_lines()` (`honorifics_policy: localize`, authentic novel prose without `الاسم:` prefixes), `brief-v1` bullet #5 (voice/tag-questions/repetition), `extract_batch_terms()` + resumable `running_terms.json`, and `strict_style_guards=True` at end of `run_skill_chapter()`. Tests: `89/89` passing, ruff clean.
 - **Results (`exp09-all6-fixes` vs `exp05-neon-brief`):**
   - **Verdict: `PROMOTE`** — All 4 gates passed!
   - Hard Gate: PASS (5/5) | MQM `83.96 → 82.92` (`-1.04`) | **QA `75.67 → 80.17` (`+4.50`, `+20.0` vs `v0.1`!)** | **Craft `83.62 → 88.22` (`+4.60`, `+11.5` vs `v0.1`!)** | **Pairwise `80.0` (`3W-2T-0L`, `0` losses!)** | **Composite Delta: `+10.23` (`82.29`)**.
@@ -719,7 +719,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 
 ## Iteration 35 — Full `arc7-ch06` v2 Re-Translation with Exp #9 Champion Stack
 - **Date:** 2026-12-27
-- **Run:** `shaula skill translate rezero-arc7 -c arc7-ch06` (`6` batches, `351/351` IDs, `15m20s`, `Patched: 1`, `Remaining flags: 0`, `Glossary warnings: 0`, `Typo fixes: 39`).
+- **Run:** `shoula skill translate rezero-arc7 -c arc7-ch06` (`6` batches, `351/351` IDs, `15m20s`, `Patched: 1`, `Remaining flags: 0`, `Glossary warnings: 0`, `Typo fixes: 39`).
 - **Before (`v1`) → After (`v2`) Diagnostics:**
   - Audit Grade: `A+ (95/100)` → **`A+ (95/100)`** (`351/351`, `0` leaks, `0` dups, `0` gender errors, `0` glossary warnings)
   - Screenplay prefixes (`الاسم: «`): `177` → **`12`** (`-93.2%`)
@@ -735,16 +735,16 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 
 ---
 
-## Iteration 36 — Unified Dual-Model Drop-In Pipeline (`shaula drop`, `shaula watch`, Linear Precision `shaula dropzone`)
+## Iteration 36 — Unified Dual-Model Drop-In Pipeline (`shoula drop`, `shoula watch`, Linear Precision `shoula dropzone`)
 - **Date:** 2026-12-27
 - **User Directive:** Automate the two-model pipeline (**Gemini 4 Neon → Claude Opus**) so dropping any chapter or script produces audited Literary Arabic output without manual wiring; then continue overnight scientific improvement.
 - **Changes Made:**
-  - `src/shaula/drop.py`: Core automated engine (`auto_detect_project` for Re:Zero, sibling `.jp.txt` auto-pairing, `.txt`/`.md`/`.srt`/`.vtt`/`.ass`/`.fountain`/`.html`/`.pdf` loading, standalone ephemeral project fallback, `translate_file`, `translate_raw_text`, `watch_drop_folder` with quota-safe pause).
-  - `src/shaula/io/dropzone.py`: Zero-dependency **Linear Precision (`unslop`)** local drag-and-drop web UI (`127.0.0.1:8787`, `#08090a`/`#0f1011`/`#5e6ad2`, `tabular-nums`, `prefers-reduced-motion`, live Claude 5h quota pill, async job queue, Side-by-Side toggle, Copy/Download).
-  - `src/shaula/cli.py`: Added `shaula drop`, `shaula watch`, and `shaula dropzone` commands.
+  - `src/shoula/drop.py`: Core automated engine (`auto_detect_project` for Re:Zero, sibling `.jp.txt` auto-pairing, `.txt`/`.md`/`.srt`/`.vtt`/`.ass`/`.fountain`/`.html`/`.pdf` loading, standalone ephemeral project fallback, `translate_file`, `translate_raw_text`, `watch_drop_folder` with quota-safe pause).
+  - `src/shoula/io/dropzone.py`: Zero-dependency **Linear Precision (`unslop`)** local drag-and-drop web UI (`127.0.0.1:8787`, `#08090a`/`#0f1011`/`#5e6ad2`, `tabular-nums`, `prefers-reduced-motion`, live Claude 5h quota pill, async job queue, Side-by-Side toggle, Copy/Download).
+  - `src/shoula/cli.py`: Added `shoula drop`, `shoula watch`, and `shoula dropzone` commands.
   - `.gitignore`: Added `drop/`.
   - `tests/test_drop_pipeline.py`: 5 unit & HTTP API tests (`94/94` total passing, ruff clean).
-- **Live End-to-End Proof (`shaula drop exports/drop-test/sample.srt`):**
+- **Live End-to-End Proof (`shoula drop exports/drop-test/sample.srt`):**
   - Duration: **`43s`** | Format: `srt` (auto-detected) | Mode: `standalone`
   - **`Anti-‘Aranjiyyah: 100/100` (`0.0` calques/1k) | `Units: 7/7` | `Remaining flags: 0` | `Patched: 0`**
   - `100%` cue numbers, timestamps, `<i>` tags, and dialogue dashes preserved verbatim.
@@ -755,7 +755,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 ## Iteration 37–38 — Multi-Format Audit Fix, Scene-Polish Hooks & Frozen Held-Out Validation of Exp #9
 - **Date:** 2026-12-27
 - **Changes Made:**
-  - `src/shaula/style/auditor.py`: Replaced local regex with `PROTECTED_TOKEN_RE` and stripped protected tokens from both `source_en` and `ar_text` when computing `AR/EN` ratio (`96/96` pytest passing, ruff clean).
+  - `src/shoula/style/auditor.py`: Replaced local regex with `PROTECTED_TOKEN_RE` and stripped protected tokens from both `source_en` and `ar_text` when computing `AR/EN` ratio (`96/96` pytest passing, ruff clean).
   - Implemented opt-in whole-scene polish hooks (`diagnose_scene_defects`, `polish_scene_with_notes`, `--scene-polish-model`) across `skill_harness.py`, `eval/runner.py`, and `cli.py`.
 - **Frozen Held-Out Validation (`heldout-exp09-all6` vs `heldout-exp05-brief`):**
   - Hard Gate: PASS (2/2) | Craft **`67.85 → 73.40` (`+5.55`!)** | MQM `79.53 → 75.91` (`-3.62`) | QA `73.34 → 65.00` (`-8.34`) | Pairwise `0W-1T-1L` (`0%` WR) | Composite **`-9.60` (`SCRAP`)**.
@@ -770,13 +770,13 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   - Hard Gate: PASS (5/5) | **MQM `82.92 → 83.98` (`+1.06`, up on 4/5 slices!)** | QA `80.17 → 79.17` (`-1.00`) | Craft `88.22 → 85.80` (`-2.42`) | **Pairwise `70.0` (`3W-1T-1L`, `60%` WR)** | **Composite Delta: `+5.81` (`79.10`)**.
   - **Crucial comparison vs Exp #7:** Isolated paragraph patching LOST `0%` WR (`-6.89`), whereas **whole-scene cohesive polish** WON `60%` WR (`+5.81`), scoring `89.7` (`dev_03`), `91.7` (`dev_04`), and `90.2` (`dev_05`)!
 - **Claude 5h Quota:** `2.0%` used / `95%` ceiling (7-day: `15.0%` used).
-- **Status:** Paused after push per user request to walk through the entire Shaula project.
+- **Status:** Paused after push per user request to walk through the entire Shoula project.
 
 ---
 
 ## Iterations 41–42 — Wave M: Engine #1 (Emotion & Cadence) & Engine #2 (Arabic *Balāgha*)
 - **Date:** 2026-12-27 → 2026-12-28
-- **New Code:** `src/shaula/engines/__init__.py`, `src/shaula/engines/emotion_cadence.py`, `src/shaula/engines/balagha.py`, `tests/test_engines_m.py`; opt-in flags `--engine-emotion` / `--engine-balagha` in `src/shaula/eval/runner.py` and `src/shaula/cli.py`; deterministic `chunk_by_scene_beats()` wired into `run_skill_chapter()`.
+- **New Code:** `src/shoula/engines/__init__.py`, `src/shoula/engines/emotion_cadence.py`, `src/shoula/engines/balagha.py`, `tests/test_engines_m.py`; opt-in flags `--engine-emotion` / `--engine-balagha` in `src/shoula/eval/runner.py` and `src/shoula/cli.py`; deterministic `chunk_by_scene_beats()` wired into `run_skill_chapter()`.
 - **Iteration 41 — Engine #1 (`Emotion & Cadence`):**
   - Try 1 (`exp11-emotion-t1`, `card`): **SCRAP** (`65.71` comp, `-7.58`, `20%` WR, `QA -8.17`).
   - Try 2 (`exp11-emotion-t2`, `rhythm_only`): **SCRAP** (`65.50` comp, `-7.79`, `0%` WR, `MQM +1.91`, `Craft -11.04`).
@@ -790,7 +790,7 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 
 ## Iteration 43 — Wave N: Engine #3 (Global Genre & Skopos Profiler) & Engine #4 Built
 - **Date:** 2026-12-28
-- **New Code:** `src/shaula/engines/skopos.py`, `src/shaula/engines/style_exemplars.yaml` (18 curated EN→AR exemplars, all 0 lint findings), `src/shaula/engines/style_memory.py` (zero-dependency TF-IDF / token-overlap + char-trigram retriever), `tests/test_engines_n.py`; opt-in flags `--engine-skopos` / `--engine-rag` in `src/shaula/eval/runner.py` and `src/shaula/cli.py`.
+- **New Code:** `src/shoula/engines/skopos.py`, `src/shoula/engines/style_exemplars.yaml` (18 curated EN→AR exemplars, all 0 lint findings), `src/shoula/engines/style_memory.py` (zero-dependency TF-IDF / token-overlap + char-trigram retriever), `tests/test_engines_n.py`; opt-in flags `--engine-skopos` / `--engine-rag` in `src/shoula/eval/runner.py` and `src/shoula/cli.py`.
 - **Iteration 43 — Engine #3 (`Global Genre & Skopos Profiler`):**
   - Try 1 (`exp13-skopos-t1`, `profile`): Near-promote (`76.42` comp, **`+1.35`**, **`60%` WR `3W-0T-2L`**, zero axis regressions; `dev_05` hit **`94.2`**), missed `+1.50` by `0.15`.
   - Try 2 (`exp13-skopos-t2`, `register_only`): **SCRAP** (`62.82` comp, `-12.25`, `0%` WR, `MQM -6.93`, `QA -4.67`).
@@ -802,25 +802,25 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 ## Iteration 44 — Wave O Built: Engine #5 (Error-Trap Memory), Engine #6 (Character-State Graph) & `Witch's Miasma` Fix
 - **Date:** 2026-12-28
 - **New Code (0% Claude calls required):**
-  - `src/shaula/engines/error_traps.yaml` (16 empirically mined major/critical MQM traps from `exp02–exp13`).
-  - `src/shaula/engines/error_trap_memory.py` (`load_error_traps`, `retrieve_error_traps`, `harvest_traps_from_reports`, `save_learned_traps`).
-  - `src/shaula/engines/character_graph.py` (`extract_character_state_graph` with cross-batch state merging + graceful JSON fallback).
+  - `src/shoula/engines/error_traps.yaml` (16 empirically mined major/critical MQM traps from `exp02–exp13`).
+  - `src/shoula/engines/error_trap_memory.py` (`load_error_traps`, `retrieve_error_traps`, `harvest_traps_from_reports`, `save_learned_traps`).
+  - `src/shoula/engines/character_graph.py` (`extract_character_state_graph` with cross-batch state merging + graceful JSON fallback).
   - `tests/test_engines_o.py` (5 new unit tests).
-  - Opt-in CLI/eval flags `--engine-traps`, `--engine-chargraph`, and new `shaula learn-traps` command.
+  - Opt-in CLI/eval flags `--engine-traps`, `--engine-chargraph`, and new `shoula learn-traps` command.
   - Fixed `projects/rezero-arc7/glossary.yaml`: `Witch's Miasma` (`عبق الساحرة` → `أبخرة الساحرة`).
 - **Verification:**
   - `uv run ruff check src tests` → **All checks passed!**
   - `uv run pytest -q` → **`113/113 passed`** (`3.32s`).
-  - `uv run shaula benchmark` → `66` rules, **`F1 = 1.000`** (`0` FP).
+  - `uv run shoula benchmark` → `66` rules, **`F1 = 1.000`** (`0` FP).
   - Live `agy-cli:gemini-4-neon-high` smoke test passed on `dev_01` (`445 chars`) and `dev_02` (`442 chars`); Engine #5 matched exact slice traps on 5/5 `dev` slices (zero bloat on unrelated text).
-- **Status:** All **6/6 SOTA literary engines** are now built, wired, and verified. Only `claude auth login` is needed to run the remaining `ShaulaEval` benchmarks (`exp14-rag`, `exp15-traps`, `exp16-chargraph`, and final frozen `heldout`).
+- **Status:** All **6/6 SOTA literary engines** are now built, wired, and verified. Only `claude auth login` is needed to run the remaining `ShoulaEval` benchmarks (`exp14-rag`, `exp15-traps`, `exp16-chargraph`, and final frozen `heldout`).
 
 ---
 
 ## Iterations 45–48 — Opus 5.6 Upgrade & Final SOTA Engine Benchmarks (All 6/6 Tested!)
 - **Date:** 2026-12-29
-- **Iteration 45 (`exp14-opus56-base`):** Upgraded default writer/editor to **`claude-cli:claude-opus-5-6`** (`76.38` comp, `+1.31` vs `exp12-balagha-t2`, `2W-2T-1L`, `Craft 87.04`). Fixed false-positive `allowed_warning` check in `src/shaula/llm/providers.py`.
+- **Iteration 45 (`exp14-opus56-base`):** Upgraded default writer/editor to **`claude-cli:claude-opus-5-6`** (`76.38` comp, `+1.31` vs `exp12-balagha-t2`, `2W-2T-1L`, `Craft 87.04`). Fixed false-positive `allowed_warning` check in `src/shoula/llm/providers.py`.
 - **Iteration 46 — Engine #4 (`RAG Style & Motif Memory`):** `fewshot` (`+0.20`, `40%` WR) & `motifs` (`+2.52`, `40%` WR, `dev_05` MQM `96.1`) → **SCRAP as default** (opt-in only).
 - **Iteration 47 — Engine #5 (`Self-Evolving Error-Trap Memory`, `targeted`):** **`PROMOTED!`** (**ALL-TIME RECORD `83.13` comp**, **`+9.75`**, **UNDEFEATED `3W-2T-0L`**, **`MQM 87.72` [`+2.40`]**, **`QA 78.17` [`+0.84`]**, **`0` patches**, **0% extra LLM cost**). Wired into `prepare_skill_workspace()` and `run_skill_chapter()`.
 - **Iteration 48 — Engine #6 (`Character-State & Relationship Graph`):** `graph` (`+0.17`, **all-time `MQM 88.59`**, `dev_05` `96.6`, `20%` WR) & `relations_only` (`-7.02`, `20%` WR) → **SCRAP as default** (opt-in only).
-- **Winning Production Stack (`shaula` champion):** `claude-cli:claude-opus-5-6` + `agy-cli:gemini-4-neon-high` + `SKILL.md v0.2` + `brief-v1` + **Engine #2 (`Balāgha minimal`)** + **Engine #5 (`Error-Trap Memory targeted`)** + deterministic `chunk_by_scene_beats()` + `strict_style_guards=True`.
+- **Winning Production Stack (`shoula` champion):** `claude-cli:claude-opus-5-6` + `agy-cli:gemini-4-neon-high` + `SKILL.md v0.2` + `brief-v1` + **Engine #2 (`Balāgha minimal`)** + **Engine #5 (`Error-Trap Memory targeted`)** + deterministic `chunk_by_scene_beats()` + `strict_style_guards=True`.

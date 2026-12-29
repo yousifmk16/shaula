@@ -1,5 +1,5 @@
 [project]
-name = "shaula"
+name = "shoula"
 version = "0.1.0"
 description = "Hybrid Gemini + Claude novel-to-Arabic CLI translation pipeline with an Anti-Aranjiyyah engine"
 readme = "README.md"
@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.scripts]
-shaula = "shaula.cli:app"
+shoula = "shoula.cli:app"
 
 [dependency-groups]
 dev = [
@@ -29,7 +29,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/shaula"]
+packages = ["src/shoula"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

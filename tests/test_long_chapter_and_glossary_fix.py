@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from unittest.mock import patch
 
-from shaula.models import (
+from shoula.models import (
     ChapterAnalysis,
     CharacterStore,
     ChunkPlan,
@@ -13,8 +13,8 @@ from shaula.models import (
     LLMResponse,
     ProjectConfig,
 )
-from shaula.pipeline.engine import TranslationPipeline, enforce_chunk_word_limit
-from shaula.style.linter import check_glossary_adherence, lint_arabic_text
+from shoula.pipeline.engine import TranslationPipeline, enforce_chunk_word_limit
+from shoula.style.linter import check_glossary_adherence, lint_arabic_text
 
 
 def test_glossary_masks_compound_terms_longest_first() -> None:
@@ -91,7 +91,7 @@ def test_draft_and_chunked_qa_resume_from_checkpoints(tmp_path: Path) -> None:
 
 
 def test_export_hf_dataset_writes_sft_and_dpo_jsonl(tmp_path: Path) -> None:
-    from shaula.io.dataset_export import export_hf_dataset
+    from shoula.io.dataset_export import export_hf_dataset
 
     pipe = TranslationPipeline("hf-demo", projects_dir=tmp_path)
     pipe.save_config(ProjectConfig(slug="hf-demo", title="HF Demo"))

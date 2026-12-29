@@ -2,8 +2,8 @@
 
 import httpx
 
-from shaula.io.syosetsu import fetch_syosetsu_episodes
-from shaula.style.auditor import audit_translation_text
+from shoula.io.syosetsu import fetch_syosetsu_episodes
+from shoula.style.auditor import audit_translation_text
 
 
 def test_auditor_detects_script_leaks_duplicates_and_low_ratio() -> None:

@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from shaula.engines.balagha import extract_balagha_anchors
-from shaula.engines.emotion_cadence import (
+from shoula.engines.balagha import extract_balagha_anchors
+from shoula.engines.emotion_cadence import (
     analyze_scene_emotion_cadence,
     chunk_by_scene_beats,
 )
-from shaula.eval.runner import run_skill_eval
-from shaula.models import LLMMessage, LLMResponse
-from shaula.pipeline.engine import TranslationPipeline
+from shoula.eval.runner import run_skill_eval
+from shoula.models import LLMMessage, LLMResponse
+from shoula.pipeline.engine import TranslationPipeline
 
 
 class _EchoProvider:
