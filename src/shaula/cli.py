@@ -19,6 +19,8 @@ from shaula.engines.error_trap_memory import (
     save_learned_traps,
 )
 from shaula.eval import EVAL_WEIGHTS, run_skill_eval
+from shaula.eval.slices import get_slices, load_slice_sources
+from shaula.eval.transept import evaluate_transept_run
 from shaula.io.dataset_export import export_hf_dataset
 from shaula.io.diff_report import generate_diff_html
 from shaula.io.dropzone import create_dropzone_server
@@ -1431,3 +1433,69 @@ def learn_traps_cmd(
         table.add_row(str(t["id"]), str(t["category"]), str(t.get("count", 1)), str(t["bad_ar"])[:50])
     console.print(table)
     console.print(f"[green]Saved/merged {len(traps)} trap candidate(s) into {out_path}[/green]")
+
+
+@app.command("eval-transept")
+def eval_transept_cmd(
+    slug: str = typer.Argument(..., help="Project slug."),
+    run_a: Path = typer.Option(..., "--run-a", help="First run directory (containing <slice_id>/out.md)."),
+    run_b: Path | None = typer.Option(None, "--run-b", help="Optional second run directory for head-to-head comparison."),
+    suite: Literal["dev", "heldout"] = typer.Option("dev", "--suite", help="Slice suite: dev or heldout."),
+    judge: str = typer.Option("agy-cli:gemini-4-neon-high", "--judge", help="Judge model spec (provider:model)."),
+    slices: str = typer.Option("", "--slices", help="Optional comma-separated slice IDs."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Run Transept-AI source-blind reading judges + dual-run consensus meaning gate."""
+    pipe = _pipe(slug, projects_dir)
+    only_ids = [s.strip() for s in slices.split(",") if s.strip()] or None
+    slice_objs = get_slices(suite, only_ids=only_ids)
+    slices_data = []
+    for sl in slice_objs:
+        en_t, jp_t, _ = load_slice_sources(pipe, sl)
+        slices_data.append((sl.id, en_t, jp_t))
+
+    jp, jm = judge.split(":", 1) if ":" in judge else (judge, "")
+    judge_prov = create_provider(jp.strip(), jm.strip())
+
+    runs = [run_a] + ([run_b] if run_b else [])
+    summaries = [evaluate_transept_run(rdir, slices_data, judge_prov) for rdir in runs]
+
+    table = Table(title=f"Transept-AI Literary Evaluation ({suite})")
+    table.add_column("Run")
+    table.add_column("Gate")
+    table.add_column("Reading", justify="right")
+    table.add_column("Editor/100", justify="right")
+    table.add_column("Copy/100", justify="right")
+    table.add_column("Fric-D/100", justify="right")
+    table.add_column("Fric-A/100", justify="right")
+    table.add_column("Mirror 1-5", justify="right")
+    table.add_column("HardErr/1k", justify="right")
+    for s in summaries:
+        gate_str = "[green]PASS[/green]" if s["gate_pass"] else "[red]FAIL[/red]"
+        table.add_row(
+            Path(s["run_dir"]).name,
+            gate_str,
+            f"{s['reading_score']:+.2f}",
+            f"{s['editor_style_per_100']:.2f}",
+            f"{s['copyedit_per_100']:.2f}",
+            f"{s['friction_demanding_per_100']:.2f}",
+            f"{s['friction_avid_per_100']:.2f}",
+            f"{s['reader_mirror_mean']:.2f}",
+            f"{s['hard_errors_per_1k']:.2f}",
+        )
+    console.print(table)
+    if len(summaries) == 2:
+        a_s, b_s = summaries[0], summaries[1]
+        by_id_a = {r["slice_id"]: r["reading_score"] for r in a_s["slices"]}
+        by_id_b = {r["slice_id"]: r["reading_score"] for r in b_s["slices"]}
+        common = sorted(set(by_id_a) & set(by_id_b))
+        wins_b = sum(1 for k in common if by_id_b[k] > by_id_a[k])
+        delta = b_s["reading_score"] - a_s["reading_score"]
+        console.print(
+            Panel(
+                f"{Path(b_s['run_dir']).name} − {Path(a_s['run_dir']).name}: "
+                f"[bold]{delta:+.2f}[/bold] Reading Score "
+                f"(ahead in {wins_b}/{len(common)} slices)",
+                title="Transept Paired Comparison",
+            )
+        )
