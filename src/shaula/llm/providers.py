@@ -449,10 +449,11 @@ class ClaudeCLIProvider(LLMProvider):
         utilization = float(five_hour.get("utilization") or 0.0)
         fh_status = five_hour.get("status")
         top_status = info.get("status")
+        allowed_statuses = {"allowed", "allowed_warning"}
         if (
             utilization >= self.max_five_hour_utilization
-            or (fh_status is not None and fh_status != "allowed")
-            or (top_status is not None and top_status != "allowed")
+            or (fh_status is not None and fh_status not in allowed_statuses)
+            or (top_status is not None and top_status not in allowed_statuses)
         ):
             raise ClaudeQuotaLimitError(
                 utilization=utilization,
