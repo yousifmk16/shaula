@@ -72,7 +72,7 @@ load_dotenv()
 
 app = typer.Typer(
     name="shaula",
-    help="Shaula (قلم): Hybrid Gemini + Claude novel-to-Arabic translation pipeline with Anti-‘Aranjiyyah QA.",
+    help="Shaula (شاولا): Hybrid Gemini + Claude novel & script-to-Arabic translation pipeline with Anti-‘Aranjiyyah QA.",
     no_args_is_help=True,
 )
 glossary_app = typer.Typer(help="Manage locked and pending glossary terms.")

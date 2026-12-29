@@ -434,7 +434,7 @@ def _render_workbench_html(payload: dict[str, Any]) -> str:
     </aside>
 
     <main class="main">
-      <nav class="tabs" role="tablist" aria-label="أقسام منصة قلم">
+      <nav class="tabs" role="tablist" aria-label="أقسام منصة شاولا">
         <button class="tab-btn" role="tab" data-tab="reader" aria-selected="true">القراءة الأدبية</button>
         <button class="tab-btn" role="tab" data-tab="parallel" aria-selected="false">المقارنة المتوازية</button>
         <button class="tab-btn" role="tab" data-tab="audit" aria-selected="false">التدقيق وجودة الصوت</button>
