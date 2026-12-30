@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
+import re
+
 from shoula.models import CharacterStore, GlossaryStore, SceneBrief
+
+
+def _contains_en_term(en_lower: str, term: str) -> bool:
+    """Match an English term/name using strict word boundaries to avoid substring leaks."""
+    t = term.strip().lower()
+    if not t:
+        return False
+    return bool(re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", en_lower))
 
 
 def filter_context_for_chunk(
@@ -29,7 +39,7 @@ def filter_context_for_chunk(
     approved_terms = [e for e in glossary.entries if e.status == "approved"]
     matched_terms = []
     for entry in approved_terms:
-        hit_en = bool(entry.en and entry.en.lower() in en_lower)
+        hit_en = bool(entry.en and _contains_en_term(en_lower, entry.en))
         hit_jp = bool(entry.jp and chunk_jp and entry.jp in chunk_jp)
         is_core = entry.category.lower() == "core"
         if hit_en or hit_jp or is_core:
@@ -53,7 +63,7 @@ def filter_context_for_chunk(
             part in active_names for part in name_lower.split() if len(part) >= 3
         )
         parts = [p for p in name_lower.split() if len(p) >= 3]
-        hit_en = any(p in en_lower for p in parts) if parts else False
+        hit_en = any(_contains_en_term(en_lower, p) for p in parts) if parts else False
         hit_jp = bool(char.name_jp and chunk_jp and char.name_jp in chunk_jp)
         if in_scene or hit_en or hit_jp:
             matched_chars.append(char)

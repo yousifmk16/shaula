@@ -9,10 +9,11 @@ from shoula.formats import PROTECTED_TOKEN_RE
 # Match inline code spans, URLs, Markdown links, HTML/ASS tags, placeholders, and timestamps
 _PROTECTED_RE = PROTECTED_TOKEN_RE
 _AR_CHAR = r"[\u0621-\u064A\u064B-\u0652]"
+_AR_OR_QUOTE = rf"(?:{_AR_CHAR}|»)"
 
-_LATIN_COMMA_RE = re.compile(rf"({_AR_CHAR}),")
-_LATIN_QMARK_RE = re.compile(rf"({_AR_CHAR})\?")
-_LATIN_SEMI_RE = re.compile(rf"({_AR_CHAR});")
+_LATIN_COMMA_RE = re.compile(rf"({_AR_OR_QUOTE}),")
+_LATIN_QMARK_RE = re.compile(rf"({_AR_OR_QUOTE})\?")
+_LATIN_SEMI_RE = re.compile(rf"({_AR_OR_QUOTE});")
 _AR_QUOTES_RE = re.compile(r'(?:"|“|”)([^"\n“”]*?[\u0621-\u064A][^"\n“”]*?)(?:"|“|”)')
 _JP_BAR_RE = re.compile(r"―+")
 _MIXED_EXCL_Q_RE = re.compile(r"!\?|؟!|!؟")

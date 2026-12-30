@@ -824,3 +824,19 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
 - **Iteration 47 — Engine #5 (`Self-Evolving Error-Trap Memory`, `targeted`):** **`PROMOTED!`** (**ALL-TIME RECORD `83.13` comp**, **`+9.75`**, **UNDEFEATED `3W-2T-0L`**, **`MQM 87.72` [`+2.40`]**, **`QA 78.17` [`+0.84`]**, **`0` patches**, **0% extra LLM cost**). Wired into `prepare_skill_workspace()` and `run_skill_chapter()`.
 - **Iteration 48 — Engine #6 (`Character-State & Relationship Graph`):** `graph` (`+0.17`, **all-time `MQM 88.59`**, `dev_05` `96.6`, `20%` WR) & `relations_only` (`-7.02`, `20%` WR) → **SCRAP as default** (opt-in only).
 - **Winning Production Stack (`shoula` champion):** `claude-cli:claude-opus-5-6` + `agy-cli:gemini-4-neon-high` + `SKILL.md v0.2` + `brief-v1` + **Engine #2 (`Balāgha minimal`)** + **Engine #5 (`Error-Trap Memory targeted`)** + deterministic `chunk_by_scene_beats()` + `strict_style_guards=True`.
+
+---
+
+## Iteration 49 — 9-Bug Root-Cause Audit & Fixes
+- **Date:** 2026-12-30
+- **Root-Cause Fixes Applied (0% LLM quota):**
+  1. **Beatrice voice contradiction (`characters.yaml` & `voice_audit.py`):** Replaced `«أظنّ ذلك» / «يا ترى» / «فيما أرى»` (which contradicted `error_traps.yaml`) with aristocratic Arabic cues (`لعمري / فلتعلم / هيهات / لا مراء` + `بيتي`). Sharpened Subaru & Anastasia contrast.
+  2. **Grammar bug in `error_traps.yaml`:** Fixed `trap_aydan_negation` from `وليس هذا هزلاً قط` (invalid `قطّ` with `ليس`) → `وليس هذا هزلًا البتّة`.
+  3. **Patrasche & stale miasma lore (`characters.yaml`, `glossary.yaml`):** Feminized Patrasche's role (`تنينة الأرض السوداء الوفية`), added `تنينة الأرض` / `تنينة الأرض السوداء` aliases to `Earth Dragon`, and replaced leftover `عبق الساحرة` → `أبخرة الساحرة`.
+  4. **Word-boundary matching (`context_filter.py`):** Switched from raw substring `in` to regex word boundaries so `rem`/`ram`/`mana`/`gate` never false-match `remember`/`drama`/`manage`/`investigate`.
+  5. **Prompt truncation & context window (`balagha.py`, `error_trap_memory.py`, `skill_harness.py`):** Replaced mid-line character slicing with whole-line budget accumulation; expanded Neon input windows from `3,600–3,800` → `9,000` EN chars (`5,500` JP chars) so 60-paragraph batches are fully read.
+  6. **Over-broad trap triggers + 5 new MQM traps (`error_traps.yaml`):** Tightened generic single-word triggers and added `trap_lawla_larubbama`, `trap_hatta_not_even`, `trap_dubbed_mahlan`, `trap_sarra_adras`, and `trap_shakhas_basar` (`21` total curated traps).
+  7. **`drop.py` staging:** Now copies project-local `error_traps.yaml` and `style_memory.yaml` into attached staging dirs.
+  8. **Stray prefix guard & strict final count (`skill_harness.py`):** Added novel-mode `stray-speaker-prefix` guard under `strict_style_guards=True`, and passed `strict_style_guards=True` to `finish_skill_workspace()` in `run_skill_chapter()`.
+  9. **Present-tense gender & guillemet punctuation (`voice_audit.py`, `typography.py`):** Added 17 high-precision present-tense intransitive verb pairs (`0` FP on `arc7-ch06/final.md`) and normalized Latin `, ? ;` immediately after `»`.
+- **Verification:** `ruff` clean, **`124/124` pytest passing** (`tests/test_bug_audit_fixes.py`), `shoula benchmark` **`F1 = 1.000`**, `arc7-ch06` gender false positives = **`0`**.

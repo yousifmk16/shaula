@@ -16,6 +16,24 @@ from shoula.models import LLMMessage
 BalaghaMode = Literal["anchors", "minimal"]
 
 
+def _trim_lines_to_budget(text: str, max_chars: int) -> str:
+    """Keep whole lines within `max_chars` without cutting a bullet mid-sentence."""
+    lines = [ln.rstrip() for ln in text.strip().splitlines() if ln.strip()]
+    chosen: list[str] = []
+    cur = 0
+    for ln in lines:
+        extra = len(ln) + (1 if chosen else 0)
+        if chosen and cur + extra > max_chars:
+            break
+        if not chosen and len(ln) > max_chars:
+            cut = ln[:max_chars].rsplit(" ", 1)[0].rstrip("،؛:,(")
+            chosen.append(cut if cut else ln[:max_chars])
+            break
+        chosen.append(ln)
+        cur += extra
+    return "\n".join(chosen).strip()
+
+
 def extract_balagha_anchors(
     en_text: str,
     jp_text: str,
@@ -28,18 +46,18 @@ def extract_balagha_anchors(
     - `mode="anchors"`: up to 5 concrete figurative/idiomatic anchors with natural
       *bayan*/*majaz*/*kinaya* Arabic renderings (plus one word on why literal fails).
     - `mode="minimal"`: ultra-lean `source phrase -> Arabic equivalent` pairs only
-      (up to 4 lines, <= 350 chars).
+      (up to 4 lines, <= 380 chars).
     """
-    jp_block = f"\n\n[JAPANESE]\n{jp_text[:2400]}" if jp_text.strip() else ""
+    jp_block = f"\n\n[JAPANESE]\n{jp_text[:5500]}" if jp_text.strip() else ""
     if mode == "minimal":
         prompt = (
             "Find AT MOST 4 non-literal idioms, metaphors, or imagery phrases in this excerpt "
             "that sound unnatural or flat if translated literally into Arabic.\n"
             "Output ONLY concise lines in the exact format:\n"
-            "- \"source phrase\" → idiomatic Literary Arabic equivalent\n"
+            '- "source phrase" → idiomatic Literary Arabic equivalent\n'
             "If none need adaptation, output ONLY: NONE\n"
             "Never suggest ‘Aranjiyyah calques (حرفيًا، أخذ على محمل الجد، كان يُفترض أن، بحق السماء).\n"
-            f"\n[ENGLISH]\n{en_text[:3600]}{jp_block}"
+            f"\n[ENGLISH]\n{en_text[:9000]}{jp_block}"
         )
         max_chars = 380
     else:
@@ -51,7 +69,7 @@ def extract_balagha_anchors(
             "*tashbih*, *isti'ara*, or crisp verbal phrasing).\n"
             "Keep total output under 600 characters. If none, output ONLY: NONE\n"
             "Never use ‘Aranjiyyah calques (حرفيًا، أخذ على محمل الجد، كان يُفترض أن، بحق السماء/الجحيم).\n"
-            f"\n[ENGLISH]\n{en_text[:3600]}{jp_block}"
+            f"\n[ENGLISH]\n{en_text[:9000]}{jp_block}"
         )
         max_chars = 650
 
@@ -59,4 +77,4 @@ def extract_balagha_anchors(
     text = resp.content.strip()
     if text.upper() == "NONE":
         return ""
-    return text[:max_chars].strip()
+    return _trim_lines_to_budget(text, max_chars)

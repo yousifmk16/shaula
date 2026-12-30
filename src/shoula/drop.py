@@ -209,6 +209,10 @@ def translate_file(
         stage_pipe.save_config(pipe.load_config())
         stage_pipe.save_glossary(pipe.load_glossary())
         stage_pipe.save_characters(pipe.load_characters())
+        for extra_yaml in ("error_traps.yaml", "style_memory.yaml"):
+            src_extra = pipe.project_dir / extra_yaml
+            if src_extra.exists():
+                shutil.copy2(src_extra, stage_pipe.project_dir / extra_yaml)
         stage_dir = stage_pipe.chapter_dir(drop_cid)
         run_pipe = stage_pipe
     else:

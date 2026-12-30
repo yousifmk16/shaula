@@ -1,97 +1,127 @@
 traps:
   - id: trap_jaala_min
     category: aranjiyyah
-    triggers: [made, into, turn, whip, hardship]
+    triggers: ["hardship", "whip", "into a", "turn into", "made his"]
     bad_ar: "جعل من مشاقّه سوطًا"
     better_ar: "جعل مشاقّه سوطًا"
     rule: "No intrusive «من» before the first object of doubly transitive «جعل»."
   - id: trap_rafaa_min
     category: aranjiyyah
-    triggers: [lift, spirits, raise, increase, boost, morale]
+    triggers: ["lift his spirits", "lifting his own spirits", "raise morale", "boost morale", "spirits"]
     bad_ar: "رفع من عزيمته / زاد من حماسته"
     better_ar: "رفع عزيمته / زاد حماسته"
     rule: "Direct transitive verbs take their object without «من»."
   - id: trap_aydan_negation
     category: aranjiyyah
-    triggers: [either, neither, not, never, joke, nor]
+    triggers: ["either", "neither", "not a joke", "nor"]
     bad_ar: "وليست هذه مزحةً أيضًا"
-    better_ar: "وليس هذا هزلاً قط"
-    rule: "Never calque negative «not... either» as «أيضًا / كذلك»."
+    better_ar: "وليس هذا هزلًا البتّة"
+    rule: "Never calque negative «not... either» as «أيضًا / كذلك», and never use past-only «قطّ» with «ليس»."
   - id: trap_tark_intiba
     category: aranjiyyah
-    triggers: [impression, leave, reminds, kitten, like]
+    triggers: ["leave an impression", "impression", "reminds me of", "kitten"]
     bad_ar: "ترك لديه انطباعًا"
     better_ar: "بدا كأنه / أوحى بـ"
     rule: "Avoid «ترك انطباعًا» calque of 'leave an impression'."
   - id: trap_akhadh_waqfa
     category: aranjiyyah
-    triggers: [pause, break, breath, stop, beat]
+    triggers: ["take a pause", "short pause", "deep breath", "took a breath", "pause"]
     bad_ar: "أخذ وقفة / أخذ نفسًا عميقًا"
     better_ar: "توقّف هنيهة / استجمع أنفاسه"
     rule: "Arabic does not «take» a pause or breath."
   - id: trap_ahad_ma
     category: aranjiyyah
-    triggers: [someone, somebody, lurking, stranger, figure]
+    triggers: ["someone lurking", "somebody", "lurking", "stranger"]
     bad_ar: "أحدٌ ما"
     better_ar: "مجهول / أحدهم / شخصٌ"
     rule: "Avoid «أحدٌ ما» in bare affirmative clauses."
   - id: trap_shahara_qaws
     category: accuracy
-    triggers: [wielding, bow, arrow, archer, draw]
+    triggers: ["wielding a bow", "bow and arrow", "archer", "drawn bow"]
     bad_ar: "شاهرًا قوسًا"
     better_ar: "حاملًا قوسًا / ممتشقًا قوسه"
     rule: "«شهر» applies to blades being unsheathed, not bows."
   - id: trap_injaz_drama
     category: aranjiyyah
-    triggers: [accomplish, achieve, anything, unable, dying]
+    triggers: ["accomplish anything", "achieve anything", "unable to accomplish"]
     bad_ar: "إنجاز أيّ شيء"
     better_ar: "فعل شيء / بلوغ غايته"
     rule: "Avoid bureaucratic «إنجاز» in dramatic/mortal scenes."
   - id: trap_law_fas
     category: grammar_gender
-    triggers: [even if, if, keep, chase, realize, would]
+    triggers: ["even if", "if i keep", "if that happens", "would have"]
     bad_ar: "لو واصلتُ... فستدرك"
     better_ar: "مهما واصلتُ... فستدرك / لو واصلتُ... لأدركت"
     rule: "«لو» never takes «فـ + سـ» in its apodosis."
   - id: trap_abadan_past
     category: grammar_gender
-    triggers: [always, never, ever, admired, stubborn, past]
+    triggers: ["always admired", "never once", "ever since", "stubborn"]
     bad_ar: "كان يُكبِر ... أبدًا"
     better_ar: "قطّ (نفي الماضي) / دائمًا"
     rule: "«أبدًا» is strictly future-oriented in Classical Arabic."
   - id: trap_mandoub_scar
     category: grammar_gender
-    triggers: [scar, scarred, jaw, wound, face, cheek]
+    triggers: ["scarred", "scar", "jaw", "cheek"]
     bad_ar: "فكّه المندوب"
     better_ar: "فكّه الموشوم بالندوب / ذو الندوب"
     rule: "«المندوب» means 'delegated', not 'scarred'."
   - id: trap_ala_washak
     category: aranjiyyah
-    triggers: [about to, nearly, almost, verge, step]
+    triggers: ["about to", "on the verge", "nearly stepped", "almost stepped"]
     bad_ar: "كان على وشك أن"
     better_ar: "أوشك أن / كاد"
     rule: "Prefer single classical verb «أوشك/كاد»."
   - id: trap_ladayhi_body
     category: aranjiyyah
-    triggers: [movement, immobile, disabled, paralyzed, body]
+    triggers: ["disabling all movement", "immobile", "paralyzed"]
     bad_ar: "كل حركة لديه"
     better_ar: "حركته كلّها"
     rule: "Use direct annexation for one's own body/movement."
   - id: trap_ya_ana
     category: aranjiyyah
-    triggers: [think, me, myself, idiot, come on]
+    triggers: ["think, think", "come on, me", "myself"]
     bad_ar: "يا أنا"
     better_ar: "يا سوبارو / يا نفسي"
     rule: "First-person pronoun cannot follow vocative «يا»."
   - id: trap_rushd_senses
     category: accuracy
-    triggers: [senses, wake, snap, back, daze, shock]
+    triggers: ["back to her senses", "back to his senses", "snap out", "daze"]
     bad_ar: "أعادتها إلى رشدها"
     better_ar: "أفاقت من شرودها / عادت إلى وعيها"
     rule: "«الرشد» means moral maturity, not waking from a daze."
   - id: trap_beatrice_tics
     category: voice
-    triggers: [suppose, in fact, betty, beatrice, kashira]
+    triggers: ["i suppose", "in fact", "betty", "beatrice", "kashira"]
     bad_ar: "فيما أرى / أظن ذلك / يا ترى"
     better_ar: "لعمري / فلتعلم / هيهات"
     rule: "Convey Beatrice's haughty certainty naturally; never end assertions with «يا ترى»."
+  - id: trap_lawla_larubbama
+    category: grammar_gender
+    triggers: ["if not for", "had it not been", "otherwise", "would have fallen"]
+    bad_ar: "لولا... لربما"
+    better_ar: "لولا... لكانت / لأوشكت"
+    rule: "Classical Arabic never attaches «لـ» to «ربما» in a «لولا» apodosis."
+  - id: trap_hatta_not_even
+    category: aranjiyyah
+    triggers: ["not even", "couldn't even", "didn't even", "beneath her feet"]
+    bad_ar: "لم تبصر حتى موطئ قدميها"
+    better_ar: "لم تبصر موطئ قدميها نفسه / ولا موطئ قدميها"
+    rule: "Avoid English-calqued mid-clause «حتى» before a direct object for 'not even'."
+  - id: trap_dubbed_mahlan
+    category: aranjiyyah
+    triggers: ["hey hey", "from now on", "strictly speaking", "literally"]
+    bad_ar: "مهلًا مهلًا / من الآن فصاعدًا / بمعنى الكلمة"
+    better_ar: "على رسلك / منذ هذه اللحظة / حقًّا"
+    rule: "Avoid stiff dubbed-anime clichés and modern journalistic calques."
+  - id: trap_sarra_adras
+    category: grammar_gender
+    triggers: ["gnashing", "gritting", "clenched his teeth", "teeth together"]
+    bad_ar: "صرّ على أضراسه"
+    better_ar: "صرّ بأضراسه / عضّ على أضراسه"
+    rule: "«صرّ» takes «بـ» (صرّ بأضراسه), whereas «عضّ/كزّ» takes «على»."
+  - id: trap_shakhas_basar
+    category: accuracy
+    triggers: ["face the front", "facing forward", "looking forward", "head-on"]
+    bad_ar: "شاخصًا ببصره إلى الأمام"
+    better_ar: "ماضيًا قُدمًا / مواجهًا ما أمامه"
+    rule: "«شخص بصره» denotes wide-eyed terror or agony, not facing forward."

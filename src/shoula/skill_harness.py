@@ -40,6 +40,7 @@ _COLLOQUIAL_SLANG_RE = re.compile(
     r"(?<!\w)(?:خلّونا|خلونا|ما\s+راح|سوّينا|سوينا|هالشي|إيش|ليش|عشان|علشان|كده|برضو)(?!\w)"
 )
 _FAN_TL_SPEAKER_RE = re.compile(r"^[A-Za-z0-9?.\s'-]{2,25}:\s*[“\"«]")
+_AR_STRAY_SPEAKER_PREFIX_RE = re.compile(r"^[\u0621-\u064A\s]{2,22}:\s*«")
 
 
 def _build_style_policy_lines(
@@ -107,7 +108,7 @@ def generate_literary_brief(
     brief_provider: LLMProvider,
 ) -> str:
     """Produce a concise Pass 1 literary trap brief (< 1,350 chars, NO full translation)."""
-    jp_block = f"\n\n[JAPANESE SOURCE]\n{jp_text[:3000]}" if jp_text.strip() else ""
+    jp_block = f"\n\n[JAPANESE SOURCE]\n{jp_text[:5500]}" if jp_text.strip() else ""
     prompt = (
         "You are a senior Arabic literary translation director preparing a compact Pass 1 brief "
         "for a literary translator (do NOT translate the full passage).\n"
@@ -121,11 +122,23 @@ def generate_literary_brief(
         "(avoid bookish/medieval clichés like فلم يُتَح لي، أصبتَ كبد الحقيقة، أتجاذب أطراف الحديث), "
         "vary English tag questions instead of repeating «أليس كذلك؟», and avoid repeating the same noun 3× in one sentence.\n"
         "Never suggest banned ‘Aranjiyyah calques (e.g., حرفيًا، كان يُفترض أن، أخذ على محمل الجد، بحق السماء/الجحيم) in your Arabic examples.\n"
-        f"\n[CONTEXT]\n{context_md[:1500]}\n\n[ENGLISH SOURCE]\n{en_text[:3800]}{jp_block}"
+        f"\n[CONTEXT]\n{context_md[:1500]}\n\n[ENGLISH SOURCE]\n{en_text[:9000]}{jp_block}"
     )
     resp = brief_provider.complete([LLMMessage(role="user", content=prompt)])
-    brief = resp.content.strip()
-    return brief[:1350].strip()
+    brief_lines = [ln.rstrip() for ln in resp.content.strip().splitlines() if ln.strip()]
+    chosen: list[str] = []
+    cur = 0
+    for ln in brief_lines:
+        extra = len(ln) + (1 if chosen else 0)
+        if chosen and cur + extra > 1350:
+            break
+        if not chosen and len(ln) > 1350:
+            cut = ln[:1350].rsplit(" ", 1)[0].rstrip("،؛:,(")
+            chosen.append(cut if cut else ln[:1350])
+            break
+        chosen.append(ln)
+        cur += extra
+    return "\n".join(chosen).strip()
 
 
 def diagnose_scene_defects(
@@ -421,6 +434,10 @@ def check_skill_workspace(
     glossary = pipeline.load_glossary()
     characters = pipeline.load_characters()
     flags: list[dict[str, str]] = []
+    check_stray_speaker = False
+    if strict_style_guards and meta.get("script_format", "novel") == "novel" and source_units:
+        prefixed_src = sum(1 for u in source_units if _FAN_TL_SPEAKER_RE.match(u.strip()))
+        check_stray_speaker = (prefixed_src / max(len(source_units), 1)) >= 0.15
 
     for pid in expected_ids:
         if pid not in rows or not rows[pid].strip():
@@ -514,6 +531,15 @@ def check_skill_workspace(
                         "token": tok,
                         "code": "colloquial-slang",
                         "detail": f"Regional slang in MSA prose: {', '.join(slang_hits[:3])}",
+                    }
+                )
+            if check_stray_speaker and _AR_STRAY_SPEAKER_PREFIX_RE.match(ar.strip()):
+                flags.append(
+                    {
+                        "id": pid,
+                        "token": tok,
+                        "code": "stray-speaker-prefix",
+                        "detail": "Leftover screenplay speaker prefix in novel prose; weave naturally or drop when clear.",
                     }
                 )
 
@@ -772,7 +798,12 @@ def run_skill_chapter(
         patch_file.write_text("\n".join(patch_lines).strip() + "\n", encoding="utf-8")
 
     fin = finish_skill_workspace(
-        pipeline, workdir, out_path, patch_path=patch_file, allow_flags=True
+        pipeline,
+        workdir,
+        out_path,
+        patch_path=patch_file,
+        allow_flags=True,
+        strict_style_guards=True,
     )
     return {
         "out_path": str(out_path),

@@ -95,8 +95,20 @@ def retrieve_error_traps(
             rule_part = f" ({rule})" if rule else ""
             lines.append(f"- Avoid «{bad}» → use «{better}»{rule_part}")
 
-    out = "\n".join(lines).strip()
-    return out[:max_chars].strip()
+    chosen: list[str] = []
+    cur_len = 0
+    for line in lines:
+        extra = len(line) + (1 if chosen else 0)
+        if chosen and cur_len + extra > max_chars:
+            break
+        if not chosen and len(line) > max_chars:
+            # Trim single oversized bullet cleanly at a word boundary
+            cut = line[:max_chars].rsplit(" ", 1)[0].rstrip("،؛:,(")
+            chosen.append(cut if cut else line[:max_chars])
+            break
+        chosen.append(line)
+        cur_len += extra
+    return "\n".join(chosen).strip()
 
 
 def _extract_triggers(reason: str) -> list[str]:
