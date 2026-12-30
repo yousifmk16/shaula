@@ -40,7 +40,42 @@ _COLLOQUIAL_SLANG_RE = re.compile(
     r"(?<!\w)(?:خلّونا|خلونا|ما\s+راح|سوّينا|سوينا|هالشي|إيش|ليش|عشان|علشان|كده|برضو)(?!\w)"
 )
 _FAN_TL_SPEAKER_RE = re.compile(r"^[A-Za-z0-9?.\s'-]{2,25}:\s*[“\"«]")
-_AR_STRAY_SPEAKER_PREFIX_RE = re.compile(r"^[\u0621-\u064A\s]{2,22}:\s*«")
+_AR_STRAY_SPEAKER_PREFIX_RE = re.compile(r"^([\u0621-\u064A\u064B-\u0652\s]{2,24}):\s*«")
+_AR_DIACRITICS_RE = re.compile(r"[\u064B-\u0652\u0670\u0640]")
+_AR_DIALOGUE_LEAD_VERBS: frozenset[str] = frozenset(
+    {
+        "قال", "قالت", "أجاب", "أجابت", "سأل", "سألت", "همس", "همست",
+        "تمتم", "تمتمت", "صرخ", "صرخت", "هتف", "هتفت", "رد", "ردت",
+        "أردف", "أردفت", "أضاف", "أضافت", "تابع", "تابعت", "صاح", "صاحت",
+        "علق", "علقت", "نادى", "نادت", "غمغم", "غمغمت", "يهمس", "تهمس",
+        "يقول", "تقول", "قاطع", "قاطعت", "استدرك", "استدركت", "ابتسم", "ابتسمت",
+        "ضحك", "ضحكت", "تنهد", "تنهدت", "أكمل", "أكملت", "واصل", "واصلت",
+        "تحدث", "تحدثت", "نطق", "نطقت", "أوضح", "أوضحت", "حذر", "حذرت",
+    }
+)
+
+
+def _has_fan_tl_speaker_prefixes(units: list[str]) -> bool:
+    """Return True when source units use fan-TL screenplay prefixes like `Subaru: \"...\"`."""
+    if not units:
+        return False
+    prefixed = sum(1 for u in units if _FAN_TL_SPEAKER_RE.match(u.strip()))
+    return prefixed >= 2 or (prefixed / max(len(units), 1)) >= 0.15
+
+
+def _is_stray_arabic_speaker_prefix(ar_line: str) -> bool:
+    """Return True ONLY for bare screenplay prefixes (`سوبارو: «...»`), NOT novel beats (`قالت رام: «...»`)."""
+    m = _AR_STRAY_SPEAKER_PREFIX_RE.match(ar_line.strip())
+    if not m:
+        return False
+    prefix = _AR_DIACRITICS_RE.sub("", m.group(1)).strip()
+    words = prefix.split()
+    if not words or len(words) > 3:
+        return False
+    first = words[0]
+    if first in _AR_DIALOGUE_LEAD_VERBS:
+        return False
+    return not (first[:1] in ("و", "ف") and first[1:] in _AR_DIALOGUE_LEAD_VERBS)
 
 
 def _build_style_policy_lines(
@@ -58,14 +93,12 @@ def _build_style_policy_lines(
             "(-san → السيد/يا, -sama → مولاتي/سيدي, -chan → عزيزتي NOT الصغيرة, -bro/兄ィ → أخي) "
             "with ZERO raw hyphenated suffixes like «ناتسوكي-سان»."
         )
-    if detected_fmt == "novel" and units:
-        prefixed = sum(1 for u in units if _FAN_TL_SPEAKER_RE.match(u.strip()))
-        if prefixed / max(len(units), 1) >= 0.15:
-            lines.append(
-                "- Novel dialogue style: write authentic Arabic novel prose with «...» WITHOUT "
-                "screenplay `الاسم:` prefixes (drop the prefix when the speaker is clear from context, "
-                "or weave a brief natural Arabic beat like «قال أوتو: «...»» on speaker shifts)."
-            )
+    if detected_fmt == "novel" and _has_fan_tl_speaker_prefixes(units):
+        lines.append(
+            "- Novel dialogue style: write authentic Arabic novel prose with «...» WITHOUT "
+            "screenplay `الاسم:` prefixes (drop the prefix when the speaker is clear from context, "
+            "or weave a brief natural Arabic beat like «قال أوتو: «...»» on speaker shifts)."
+        )
     return lines
 
 
@@ -434,10 +467,11 @@ def check_skill_workspace(
     glossary = pipeline.load_glossary()
     characters = pipeline.load_characters()
     flags: list[dict[str, str]] = []
-    check_stray_speaker = False
-    if strict_style_guards and meta.get("script_format", "novel") == "novel" and source_units:
-        prefixed_src = sum(1 for u in source_units if _FAN_TL_SPEAKER_RE.match(u.strip()))
-        check_stray_speaker = (prefixed_src / max(len(source_units), 1)) >= 0.15
+    check_stray_speaker = (
+        strict_style_guards
+        and meta.get("script_format", "novel") == "novel"
+        and _has_fan_tl_speaker_prefixes(source_units)
+    )
 
     for pid in expected_ids:
         if pid not in rows or not rows[pid].strip():
@@ -533,7 +567,7 @@ def check_skill_workspace(
                         "detail": f"Regional slang in MSA prose: {', '.join(slang_hits[:3])}",
                     }
                 )
-            if check_stray_speaker and _AR_STRAY_SPEAKER_PREFIX_RE.match(ar.strip()):
+            if check_stray_speaker and _is_stray_arabic_speaker_prefix(ar):
                 flags.append(
                     {
                         "id": pid,
@@ -776,8 +810,10 @@ def run_skill_chapter(
     chk = check_skill_workspace(pipeline, workdir, strict_style_guards=True)
     patch_file: Path | None = None
     if chk["flags"]:
+        cur_rows = parse_batch_files(workdir)
         flagged = "\n".join(f"- {f['id']} [{f['code']}]: {f['detail']}" for f in chk["flags"])
         flagged_src = "\n".join(input_by_id.get(f["id"], f["id"]) for f in chk["flags"])
+        flagged_ar = "\n".join(f"{f['id']} | {cur_rows.get(f['id'], '')}" for f in chk["flags"])
         full_ctx = (workdir / "context.md").read_text(encoding="utf-8")
         presp = writer_provider.complete(
             [
@@ -786,7 +822,8 @@ def run_skill_chapter(
                     content=(
                         'Fix ONLY these flagged paragraph IDs. Return NDJSON lines: ["P001", "Arabic"] '
                         "with no commentary or fences.\n\n"
-                        f"Flags:\n{flagged}\n\nSources:\n{flagged_src}\n\nContext:\n{full_ctx}"
+                        f"Flags:\n{flagged}\n\nSources:\n{flagged_src}\n\n"
+                        f"Current Arabic Draft:\n{flagged_ar}\n\nContext:\n{full_ctx}"
                     ),
                 )
             ]

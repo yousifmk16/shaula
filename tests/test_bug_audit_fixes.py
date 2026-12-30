@@ -13,7 +13,11 @@ from shoula.engines.error_trap_memory import load_error_traps, retrieve_error_tr
 from shoula.models import CharacterProfile, CharacterStore, GlossaryEntry, GlossaryStore
 from shoula.pipeline.context_filter import filter_context_for_chunk
 from shoula.pipeline.engine import TranslationPipeline
-from shoula.skill_harness import check_skill_workspace
+from shoula.skill_harness import (
+    _has_fan_tl_speaker_prefixes,
+    _is_stray_arabic_speaker_prefix,
+    check_skill_workspace,
+)
 from shoula.style.linter import lint_arabic_text
 from shoula.style.typography import normalize_arabic_typography
 from shoula.style.voice_audit import check_gender_agreement
@@ -164,3 +168,40 @@ def test_present_tense_gender_agreement_and_guillemet_punctuation() -> None:
     norm, fixes = normalize_arabic_typography('قال «أهلاً», ثم سأل «حقاً»?')
     assert norm == "قال «أهلاً»، ثم سأل «حقاً»؟"
     assert fixes == 2
+
+    html_line = '<font color="#fff">مرحباً</font>'
+    norm_html, _ = normalize_arabic_typography(html_line)
+    assert '<font color="#fff">' in norm_html
+
+
+def test_stray_speaker_prefix_skips_novel_beats_and_generic_char_names() -> None:
+    assert _is_stray_arabic_speaker_prefix("بياتريس: «لا تضطرّ بيتي إلى التكرار.»") is True
+    assert _is_stray_arabic_speaker_prefix("سوبارو: «...بوابتي إذن.»") is True
+    assert _is_stray_arabic_speaker_prefix("الرجل الملثم: «أخرس.»") is True
+
+    # Legitimate Arabic novel attribution beats must NOT be flagged
+    assert _is_stray_arabic_speaker_prefix("قالت رام: «مولاتي… إميليا…»") is False
+    assert _is_stray_arabic_speaker_prefix("أجابت نادية: «وعدتُ أرملة عامل الميناء.»") is False
+    assert _is_stray_arabic_speaker_prefix("تمتم وقد خفض صوته: «ما كان الأمر ليعدو تفتيشًا.»") is False
+    assert _is_stray_arabic_speaker_prefix("همس: «خذيه.»") is False
+    assert _is_stray_arabic_speaker_prefix("فقال أوتو: «انتظر لحظة.»") is False
+
+    # Fan-TL threshold triggers on 2/18 lines (dev_03)
+    units = ['Subaru: "A"', 'Subaru: "B"'] + [f"Narration {i}." for i in range(16)]
+    assert _has_fan_tl_speaker_prefixes(units) is True
+
+    # Generic words like "man", "white", "fox" must NOT leak generic/parenthetical characters
+    chars = CharacterStore(
+        characters=[
+            CharacterProfile(name_en="Masked Man", name_ar="الرجل الملثم", gender="ذكر", status="approved"),
+            CharacterProfile(name_en="Echidna (White Fox)", name_ar="إيكيدنا", gender="أنثى", status="approved"),
+            *(
+                CharacterProfile(name_en=f"ZZChar{i}", name_ar=f"شخصية{i}", gender="ذكر", status="approved")
+                for i in range(20)
+            ),
+        ]
+    )
+    _, fc_none = filter_context_for_chunk("The man saw a white fox in the snow.", "", [], GlossaryStore(), chars)
+    assert [c.name_en for c in fc_none.characters] == []
+    _, fc_hit = filter_context_for_chunk("The masked man drew his blade.", "", [], GlossaryStore(), chars)
+    assert [c.name_en for c in fc_hit.characters] == ["Masked Man"]

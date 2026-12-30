@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from shoula.models import CharacterStore, GlossaryStore, SceneBrief
+from shoula.style.linter import _GENERIC_EN_NAME_WORDS
 
 
 def _contains_en_term(en_lower: str, term: str) -> bool:
@@ -58,13 +59,20 @@ def filter_context_for_chunk(
     approved_chars = [c for c in characters.characters if c.status == "approved"]
     matched_chars = []
     for char in approved_chars:
-        name_lower = char.name_en.strip().lower()
-        in_scene = name_lower in active_names or any(
-            part in active_names for part in name_lower.split() if len(part) >= 3
+        en_clean = re.sub(r"\(.*?\)", "", char.name_en).strip().lower()
+        in_scene = en_clean in active_names or any(
+            part in active_names for part in en_clean.split() if len(part) >= 3
         )
-        parts = [p for p in name_lower.split() if len(p) >= 3]
-        hit_en = any(_contains_en_term(en_lower, p) for p in parts) if parts else False
-        hit_jp = bool(char.name_jp and chunk_jp and char.name_jp in chunk_jp)
+        parts = [p for p in re.findall(r"[a-z][a-z'-]*", en_clean) if len(p) >= 3]
+        proper_parts = [p for p in parts if p not in _GENERIC_EN_NAME_WORDS]
+        if proper_parts:
+            hit_en = _contains_en_term(en_lower, en_clean) or any(
+                _contains_en_term(en_lower, p) for p in proper_parts
+            )
+        else:
+            hit_en = bool(en_clean) and _contains_en_term(en_lower, en_clean)
+        jp_clean = re.sub(r"（.*?）", "", char.name_jp).strip() if char.name_jp else ""
+        hit_jp = bool(jp_clean and chunk_jp and jp_clean in chunk_jp)
         if in_scene or hit_en or hit_jp:
             matched_chars.append(char)
 

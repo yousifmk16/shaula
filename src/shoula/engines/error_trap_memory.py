@@ -80,7 +80,7 @@ def retrieve_error_traps(
 
     scored.sort(key=lambda item: item[0], reverse=True)
     limit = 3 if mode == "minimal" else max(1, top_k)
-    max_chars = 260 if mode == "minimal" else 480
+    max_chars = 260 if mode == "minimal" else 640
 
     lines: list[str] = []
     for _, trap in scored[:limit]:

@@ -52,7 +52,7 @@ def test_retrieve_error_traps_modes_and_zero_bloat() -> None:
 
     src = "He made his hardship into a whip and tried to lift his spirits, wielding a bow."
     targeted = retrieve_error_traps(src, mode="targeted")
-    assert len(targeted) <= 480
+    assert len(targeted) <= 640
     assert "جعل مشاقّه سوطًا" in targeted
 
     minimal = retrieve_error_traps(src, mode="minimal")

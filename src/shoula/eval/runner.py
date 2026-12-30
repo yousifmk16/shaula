@@ -298,9 +298,11 @@ def _translate_slice_with_skill(
                 seen_ids.add(cf["id"])
     patch_file: Path | None = None
     if all_flags and not is_mock:
+        cur_rows = parse_batch_files(workdir)
         flagged = "\n".join(f"- {f['id']} [{f['code']}]: {f['detail']}" for f in all_flags)
         src_map = {ln.split("|", 1)[0].strip(): ln for ln in input_txt.splitlines() if "|" in ln}
         flagged_src = "\n".join(src_map.get(f["id"], f["id"]) for f in all_flags)
+        flagged_ar = "\n".join(f"{f['id']} | {cur_rows.get(f['id'], '')}" for f in all_flags)
         presp = writer.complete(
             [
                 LLMMessage(
@@ -308,7 +310,8 @@ def _translate_slice_with_skill(
                     content=(
                         'Fix ONLY these flagged paragraph IDs. Return NDJSON lines: ["P001", "Arabic"] '
                         "with no commentary or fences.\n\n"
-                        f"Flags:\n{flagged}\n\nSources:\n{flagged_src}\n\nContext:\n{context_md}"
+                        f"Flags:\n{flagged}\n\nSources:\n{flagged_src}\n\n"
+                        f"Current Arabic Draft:\n{flagged_ar}\n\nContext:\n{context_md}"
                     ),
                 )
             ]

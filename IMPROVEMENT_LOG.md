@@ -840,3 +840,10 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   8. **Stray prefix guard & strict final count (`skill_harness.py`):** Added novel-mode `stray-speaker-prefix` guard under `strict_style_guards=True`, and passed `strict_style_guards=True` to `finish_skill_workspace()` in `run_skill_chapter()`.
   9. **Present-tense gender & guillemet punctuation (`voice_audit.py`, `typography.py`):** Added 17 high-precision present-tense intransitive verb pairs (`0` FP on `arc7-ch06/final.md`) and normalized Latin `, ? ;` immediately after `»`.
 - **Verification:** `ruff` clean, **`124/124` pytest passing** (`tests/test_bug_audit_fixes.py`), `shoula benchmark` **`F1 = 1.000`**, `arc7-ch06` gender false positives = **`0`**.
+- **Hardening Pass (5 subtle edge-case bugs eliminated via exhaustive 10-slice stress test):**
+  1. Excluded Arabic dialogue reporting verbs (`قال/قالت/أجاب/أجابت/تمتم/همس/...` + `و/ف` prefix, `len<=3`) from `_is_stray_arabic_speaker_prefix()` → `0` false positives on `dev_01`/`dev_05`, still catches all `4` on `dev_02` and `2` on `dev_03`.
+  2. Filtered generic nouns/parentheticals in `context_filter.py` using `_GENERIC_EN_NAME_WORDS` → eliminated `Masked Man` false leak in `dev_04` while preserving exact proper-noun/JP matches.
+  3. Lowered fan-TL prefix detection to `prefixed >= 2` or `>= 15%` (`_has_fan_tl_speaker_prefixes`) → now catches `dev_03` (`2/18`).
+  4. Added `Current Arabic Draft:` alongside `Sources:` in surgical `fixes.ndjson` patch prompts (`skill_harness.py` & `eval/runner.py`).
+  5. Raised Engine #5 targeted trap budget `480 → 640` chars so all 4 matched traps fit cleanly without dropping any bullet.
+- **Final Verification:** `ruff` clean, **`125/125` pytest passing**, `shoula benchmark` **`F1 = 1.000`**, `10/10` slices + `arc7-ch06` stress-test passed with **`0` false positives**.
