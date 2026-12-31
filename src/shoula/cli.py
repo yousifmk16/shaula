@@ -1232,6 +1232,12 @@ def eval_skill_cmd(
     engine_chargraph: str | None = typer.Option(
         None, "--engine-chargraph", help="Engine #6 Character-State & Relationship Graph mode: graph or relations_only."
     ),
+    engine_comprehension: str | None = typer.Option(
+        None, "--engine-comprehension", help="Phase 1 JP-Anchor & Comprehension mode: full or referents_only."
+    ),
+    meaning_gate_polish: bool = typer.Option(
+        False, "--meaning-gate-polish", help="Phase 1 dual-run consensus meaning gate -> whole-scene polish."
+    ),
     style_guards: bool = typer.Option(
         False, "--style-guards", help="Enable high-precision ‘Aranjiyyah & colloquial-slang surgical patch guards."
     ),
@@ -1263,6 +1269,8 @@ def eval_skill_cmd(
         engine_rag=engine_rag,
         engine_traps=engine_traps,
         engine_chargraph=engine_chargraph,
+        engine_comprehension=engine_comprehension,
+        meaning_gate_polish=meaning_gate_polish,
         strict_style_guards=style_guards,
         reuse_drafts_from=reuse_drafts_from,
         output_root=output_root,

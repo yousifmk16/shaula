@@ -29,6 +29,7 @@ from shoula.pipeline.align import align_jp_for_en_range
 from shoula.pipeline.context_filter import filter_context_for_chunk
 from shoula.pipeline.engine import TranslationPipeline, split_paragraphs
 from shoula.style.linter import check_glossary_adherence, lint_arabic_text
+from shoula.style.morpho_syntax import check_morpho_syntax
 from shoula.style.typography import normalize_arabic_typography
 from shoula.style.voice_audit import check_gender_agreement
 
@@ -574,6 +575,15 @@ def check_skill_workspace(
                         "token": tok,
                         "code": "stray-speaker-prefix",
                         "detail": "Leftover screenplay speaker prefix in novel prose; weave naturally or drop when clear.",
+                    }
+                )
+            for ms in check_morpho_syntax(ar):
+                flags.append(
+                    {
+                        "id": pid,
+                        "token": tok,
+                        "code": f"morpho-{ms['id']}",
+                        "detail": f"«{ms['matched']}» — {ms['suggestion']}",
                     }
                 )
 

@@ -9,8 +9,10 @@ from typing import Any, Literal
 
 from shoula.engines.balagha import extract_balagha_anchors
 from shoula.engines.character_graph import extract_character_state_graph
+from shoula.engines.comprehension import extract_comprehension_anchors
 from shoula.engines.emotion_cadence import analyze_scene_emotion_cadence
 from shoula.engines.error_trap_memory import retrieve_error_traps
+from shoula.engines.meaning_gate import run_consensus_meaning_polish
 from shoula.engines.skopos import profile_genre_skopos
 from shoula.engines.style_memory import retrieve_style_exemplars
 from shoula.eval.metrics import (
@@ -62,6 +64,7 @@ def _prepare_slice_workspace(
     engine_rag: str | None = None,
     engine_traps: str | None = None,
     engine_chargraph: str | None = None,
+    engine_comprehension: str | None = None,
     is_mock: bool = False,
 ) -> tuple[str, str, list[str], GlossaryStore, CharacterStore]:
     source_en, source_jp, en_paras = load_slice_sources(pipeline, eval_slice)
@@ -190,6 +193,18 @@ def _prepare_slice_workspace(
             )
             context_md = context_md.rstrip() + f"\n\n## Dynamic Character-State & Relationship Graph\n{cg_text}\n"
 
+    if engine_comprehension and brief_provider is not None:
+        cp_mode = "referents_only" if engine_comprehension == "referents_only" else "full"
+        if is_mock:
+            cp_text = '- P001: "she" → Ram, NOT Emilia.'
+        else:
+            cp_text = extract_comprehension_anchors(
+                source_en, source_jp, brief_provider, mode=cp_mode
+            )
+        if cp_text:
+            (workdir / "comprehension.md").write_text(cp_text + "\n", encoding="utf-8")
+            context_md = context_md.rstrip() + f"\n\n## Comprehension & JP-Anchor Alerts\n{cp_text}\n"
+
     (workdir / "context.md").write_text(context_md, encoding="utf-8")
 
     jp_paras = source_jp.split("\n\n") if source_jp.strip() else []
@@ -234,6 +249,7 @@ def _translate_slice_with_skill(
     strict_style_guards: bool = False,
     critic_provider: LLMProvider | None = None,
     scene_polish_provider: LLMProvider | None = None,
+    meaning_gate_provider: LLMProvider | None = None,
     source_batch_path: Path | None = None,
 ) -> tuple[str, dict[str, str], dict[str, Any]]:
     meta = json.loads((workdir / "meta.json").read_text(encoding="utf-8"))
@@ -281,6 +297,29 @@ def _translate_slice_with_skill(
             )
             polished_txt = "\n".join(
                 f"{pid} | {polished[pid]}" for pid in meta["expected_ids"] if polished.get(pid, "").strip()
+            )
+            (workdir / "batch_001.txt").write_text(polished_txt + "\n", encoding="utf-8")
+    if meaning_gate_provider is not None and not is_mock:
+        cur_rows = parse_batch_files(workdir)
+        polished, mg_info = run_consensus_meaning_polish(
+            input_txt,
+            str(meta.get("source_en", "")),
+            str(meta.get("source_jp", "")),
+            cur_rows,
+            list(meta["expected_ids"]),
+            context_md,
+            skill_text,
+            meaning_gate_provider,
+            writer,
+        )
+        (workdir / "meaning_gate.json").write_text(
+            json.dumps(mg_info, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        if mg_info.get("triggered"):
+            polished_txt = "\n".join(
+                f"{pid} | {polished[pid]}"
+                for pid in meta["expected_ids"]
+                if polished.get(pid, "").strip()
             )
             (workdir / "batch_001.txt").write_text(polished_txt + "\n", encoding="utf-8")
     chk = check_skill_workspace(pipeline, workdir, strict_style_guards=strict_style_guards)
@@ -361,6 +400,8 @@ def run_skill_eval(
     engine_rag: str | None = None,
     engine_traps: str | None = None,
     engine_chargraph: str | None = None,
+    engine_comprehension: str | None = None,
+    meaning_gate_polish: bool = False,
     strict_style_guards: bool = False,
     reuse_drafts_from: Path | None = None,
     output_root: Path = Path("exports/evals"),
@@ -445,6 +486,7 @@ def run_skill_eval(
                 engine_rag=engine_rag,
                 engine_traps=engine_traps,
                 engine_chargraph=engine_chargraph,
+                engine_comprehension=engine_comprehension,
                 is_mock=is_mock,
             )
         ar_text, rows, fin = _translate_slice_with_skill(
@@ -457,6 +499,7 @@ def run_skill_eval(
             strict_style_guards=strict_style_guards,
             critic_provider=critic_provider,
             scene_polish_provider=scene_polish_provider,
+            meaning_gate_provider=(judge if meaning_gate_polish else None),
             source_batch_path=reused_batch,
         )
 
@@ -553,6 +596,8 @@ def run_skill_eval(
         "engine_rag": engine_rag,
         "engine_traps": engine_traps,
         "engine_chargraph": engine_chargraph,
+        "engine_comprehension": engine_comprehension,
+        "meaning_gate_polish": meaning_gate_polish,
         "reuse_drafts_from": str(reuse_drafts_from) if reuse_drafts_from else None,
         "strict_style_guards": strict_style_guards,
         "patched_count": sum(int(r.get("patched_count", 0)) for r in slice_results),
