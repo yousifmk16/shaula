@@ -50,8 +50,8 @@ def test_morpho_syntax_catches_objective_errors_and_has_zero_fp() -> None:
     assert check_morpho_syntax(clean) == []
 
     # Zero false positives across all 20 clean + trap benchmark passages
-    for item in (*CLEAN_PASSAGES, *FALSE_FRIEND_TRAPS):
-        assert check_morpho_syntax(item["text"]) == [], f"FP on {item['id']}"
+    for item_id, item_text in (*CLEAN_PASSAGES, *FALSE_FRIEND_TRAPS):
+        assert check_morpho_syntax(item_text) == [], f"FP on {item_id}"
 
 
 def test_comprehension_anchors_modes_and_none() -> None:
