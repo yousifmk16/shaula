@@ -847,3 +847,37 @@ Tracks every autonomous R&D iteration following `.agents/skills/continuous-impro
   4. Added `Current Arabic Draft:` alongside `Sources:` in surgical `fixes.ndjson` patch prompts (`skill_harness.py` & `eval/runner.py`).
   5. Raised Engine #5 targeted trap budget `480 → 640` chars so all 4 matched traps fit cleanly without dropping any bullet.
 - **Final Verification:** `ruff` clean, **`125/125` pytest passing**, `shoula benchmark` **`F1 = 1.000`**, `10/10` slices + `arc7-ch06` stress-test passed with **`0` false positives**.
+
+---
+
+## Iteration 50 — Phase 1 Accuracy Foundations (0% Claude Usage)
+- **Date:** 2027-01-01
+- **Added:**
+  - `src/shoula/style/morpho_syntax.py` (8 high-precision Classical/MSA rules, optional lazy `camel_tools` hook, wired into `check_skill_workspace(..., strict_style_guards=True)`).
+  - `src/shoula/engines/comprehension.py` (`extract_comprehension_anchors`, wired `--engine-comprehension`).
+  - `src/shoula/engines/meaning_gate.py` (`run_consensus_meaning_polish`, wired `--meaning-gate-polish`).
+  - `tests/test_phase1_accuracy.py` (**`129/129`** passing, `0` FP on 20 clean/trap benchmark passages).
+
+---
+
+## Iteration 51 — Phase 2 Human-Translator Studio & Round-Trip (0% Claude Usage)
+- **Date:** 2027-01-01
+- **Added (100% pure Python, zero C-extension deps):**
+  - `src/shoula/engines/adaptive_memory.py` (`record_human_edit` via `difflib.SequenceMatcher` → `error_traps.yaml` & `style_memory.yaml`; `add_glossary_term_interactive` → `glossary.yaml`).
+  - `src/shoula/engines/copilot.py` (`suggest_balagha_rewrites`: instant offline lint + morpho diagnostics + optional LLM JSON `crisp`/`elevated`/`faithful` rewrites).
+  - `src/shoula/io/roundtrip.py` (stdlib `zipfile` + `ElementTree`: `parse_docx_units`, `reassemble_docx` with `<w:bidi/>`/`<w:rtl/>`, `create_minimal_docx`, `export_xliff`, `import_xliff`). Wired `.docx` into `src/shoula/drop.py`.
+  - `src/shoula/io/studio.py` (`ThreadingHTTPServer`, `unslop · Linear Precision` dark tokens: 3-pane EN | JP | Editable RTL Arabic editor, endpoints `GET /`, `GET /api/chapter`, `POST /api/lint`, `POST /api/save`, `POST /api/glossary`, `POST /api/rewrite`).
+  - CLI commands: `shoula studio`, `shoula export-xliff`, `shoula import-xliff`.
+  - `tests/test_phase2_studio.py`.
+
+---
+
+## Iteration 52 — Phase 3 Whole-Book Engines (0% Claude Usage, Zero BLEU / Zero chrF++)
+- **Date:** 2027-01-01
+- **Added (100% pure Python, zero C-extension deps):**
+  - `src/shoula/engines/mbr_rerank.py` (`rerank_candidates_mbr`: Anti-‘Aranjiyyah + morpho penalty + Shoula Craft + pairwise Arabic word-set Jaccard MBR consensus; optional judge-assisted tiebreak; zero BLEU / zero chrF++).
+  - `src/shoula/engines/book_graph.py` (`BookKnowledgeGraph` persisted to `book_graph.json`, chapter-stamped entity state history + temporal edge invalidation + `format_context`).
+  - `src/shoula/style/diacritize.py` (`apply_functional_diacritics`: selective disambiguating *harakat*, protects `PROTECTED_TOKEN_RE`, never overwrites already-diacritized words, optional lazy `camel_tools` hook).
+  - CLI commands: `shoula rerank`, `shoula graph`, `shoula diacritize`.
+  - `tests/test_phase3_book_engines.py`.
+- **Verification:** `uv run ruff check src tests` → **All checks passed!**, `uv run pytest -q` → **`136/136 passed`**, `uv run shoula benchmark` → **`66` rules, `F1 = 1.000`** (`0` FP).

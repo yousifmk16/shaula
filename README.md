@@ -70,7 +70,15 @@ uv run shoula watch       # drop/inbox/ -> drop/outbox/
 # 6. Translate a full chapter inside a Shoula project (resumable batches)
 uv run shoula skill translate rezero-arc7 --chapter arc7-ch07
 
-# 7. Run benchmarks & audits
+# 7. Human-translator workspace, round-trip & Phase 3 engines (0% LLM optional)
+uv run shoula studio rezero-arc7 --chapter arc7-ch06   # http://127.0.0.1:8788 (3-pane EN | JP | RTL AR)
+uv run shoula export-xliff rezero-arc7 -c arc7-ch06 -o ch06.xliff
+uv run shoula import-xliff rezero-arc7 -c arc7-ch06 --in ch06.xliff
+uv run shoula rerank draft_a.md draft_b.md draft_c.md --en-source source_en.txt
+uv run shoula graph rezero-arc7 -c 12 --set-state "Subaru=leading rebellion"
+uv run shoula diacritize chapter.ar.md -o chapter.ar.diac.md
+
+# 8. Run benchmarks & audits
 uv run shoula benchmark
 uv run shoula lint path\to\arabic.md
 uv run shoula eval-transept rezero-arc7 --suite dev --run-a exports/evals/exp16-traps-t1

@@ -23,6 +23,7 @@ from pypdf import PdfReader
 
 from shoula.formats import detect_script_format
 from shoula.io.ingest import load_text_source
+from shoula.io.roundtrip import parse_docx_units, reassemble_docx
 from shoula.llm.base import ClaudeQuotaLimitError
 from shoula.llm.factory import create_provider
 from shoula.models import ProjectConfig
@@ -32,7 +33,7 @@ from shoula.style.auditor import audit_translation_text
 from shoula.style.benchmark import evaluate_chapter_stylometrics
 
 SUPPORTED_DROP_EXTS: frozenset[str] = frozenset(
-    {".txt", ".md", ".srt", ".vtt", ".ass", ".fountain", ".html", ".htm", ".pdf"}
+    {".txt", ".md", ".srt", ".vtt", ".ass", ".fountain", ".html", ".htm", ".pdf", ".docx"}
 )
 
 _REZERO_MARKERS: tuple[str, ...] = (
@@ -139,6 +140,9 @@ def load_drop_input(input_path: Path) -> str:
         reader = PdfReader(str(input_path))
         pages = [page.extract_text() or "" for page in reader.pages]
         return "\n\n".join(p.strip() for p in pages if p.strip()).strip() + "\n"
+    if ext == ".docx":
+        units = parse_docx_units(input_path)
+        return "\n\n".join(units).strip() + "\n"
     if ext in {".html", ".htm"}:
         return load_text_source(str(input_path))
     return input_path.read_text(encoding="utf-8").lstrip("\ufeff").replace("\r\n", "\n")
@@ -236,11 +240,14 @@ def translate_file(
             bp, bm = _split_spec(brief_model)
             brief_provider = create_provider(bp, bm)
 
+    is_docx = input_path.suffix.lower() == ".docx"
+    run_out_path = (wd / f"{input_path.stem}.ar.md") if is_docx else out_path
+
     res = run_skill_chapter(
         run_pipe,
         drop_cid,
         wd / "run",
-        out_path,
+        run_out_path,
         skill_path=skill_path,
         writer_provider=writer_provider,
         brief_provider=brief_provider,
@@ -248,7 +255,10 @@ def translate_file(
         script_format=detected_fmt,
     )
 
-    ar_text = out_path.read_text(encoding="utf-8")
+    ar_text = run_out_path.read_text(encoding="utf-8")
+    if is_docx:
+        ar_paragraphs = [p.strip() for p in re.split(r"\n{2,}", ar_text.strip()) if p.strip()]
+        reassemble_docx(input_path, ar_paragraphs, out_path)
     audit = audit_translation_text(
         input_path.name,
         ar_text,

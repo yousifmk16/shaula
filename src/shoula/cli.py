@@ -14,10 +14,12 @@ from rich.panel import Panel
 from rich.table import Table
 
 from shoula.drop import translate_file, watch_drop_folder
+from shoula.engines.book_graph import BookKnowledgeGraph
 from shoula.engines.error_trap_memory import (
     harvest_traps_from_reports,
     save_learned_traps,
 )
+from shoula.engines.mbr_rerank import rerank_candidates_mbr
 from shoula.eval import EVAL_WEIGHTS, run_skill_eval
 from shoula.eval.slices import get_slices, load_slice_sources
 from shoula.eval.transept import evaluate_transept_run
@@ -32,6 +34,8 @@ from shoula.io.ingest import (
     list_pdf_chapters,
     load_text_source,
 )
+from shoula.io.roundtrip import export_xliff, import_xliff
+from shoula.io.studio import create_studio_server, load_studio_chapter
 from shoula.io.syosetsu import fetch_syosetsu_episodes
 from shoula.io.workbench import generate_workbench_html, serve_workbench
 from shoula.llm.base import ClaudeQuotaLimitError
@@ -60,6 +64,7 @@ from shoula.style.benchmark import (
     judge_chapter_literary_quality,
     run_aranjiyyah_benchmark,
 )
+from shoula.style.diacritize import apply_functional_diacritics
 from shoula.style.linter import lint_arabic_text, load_aranjiyyah_rules
 
 # Ensure UTF-8 stdout/stderr on Windows consoles so Arabic renders cleanly
@@ -1507,3 +1512,145 @@ def eval_transept_cmd(
                 title="Transept Paired Comparison",
             )
         )
+
+
+@app.command("studio")
+def studio_cmd(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID to open."),
+    host: str = typer.Option("127.0.0.1", "--host", help="Bind address (local only by default)."),
+    port: int = typer.Option(8788, "--port", help="Port for the 3-pane RTL Studio UI."),
+    copilot_model: str = typer.Option("", "--copilot-model", help="Optional provider:model for Balāgha rewrites."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Launch the interactive 3-pane EN | JP | RTL Arabic CAT Studio."""
+    prov = None
+    if copilot_model.strip():
+        cp, cm = copilot_model.split(":", 1) if ":" in copilot_model else (copilot_model, "")
+        prov = create_provider(cp.strip(), cm.strip())
+    srv = create_studio_server(
+        slug,
+        chapter,
+        host=host,
+        port=port,
+        projects_dir=projects_dir or DEFAULT_PROJECTS_DIR,
+        copilot_provider=prov,
+    )
+    console.print(f"[green]Shoula Studio running at http://{host}:{port}/ (Ctrl+C to stop)[/green]")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        console.print("\n[yellow]Studio stopped.[/yellow]")
+    finally:
+        srv.server_close()
+
+
+@app.command("export-xliff")
+def export_xliff_cmd(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID."),
+    out: Path = typer.Option(..., "--out", "-o", help="Output .xliff file path."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Export aligned EN→AR chapter units to standard XLIFF 1.2."""
+    pipe = _pipe(slug, projects_dir)
+    data = load_studio_chapter(pipe, chapter)
+    units = [{"id": r["id"], "source": r["en"], "target": r["ar"]} for r in data["rows"]]
+    export_xliff(units, out, original=f"{slug}/{chapter}")
+    console.print(f"[green]Exported {len(units)} XLIFF unit(s) → {out}[/green]")
+
+
+@app.command("import-xliff")
+def import_xliff_cmd(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: str = typer.Option(..., "--chapter", "-c", help="Chapter ID."),
+    src: Path = typer.Option(..., "--in", help="Input .xliff file path."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Import translated targets from XLIFF 1.2 back into a chapter's `final.md`."""
+    pipe = _pipe(slug, projects_dir)
+    units = import_xliff(src)
+    targets = [u["target"].strip() for u in units if u["target"].strip()]
+    out_md = pipe.chapter_dir(chapter) / "final.md"
+    out_md.parent.mkdir(parents=True, exist_ok=True)
+    out_md.write_text("\n\n".join(targets).strip() + "\n", encoding="utf-8")
+    console.print(f"[green]Imported {len(targets)} target unit(s) → {out_md}[/green]")
+
+
+@app.command("rerank")
+def rerank_cmd(
+    files: list[Path] = typer.Argument(..., help="Two or more candidate Arabic draft files."),
+    en_source: Path | None = typer.Option(None, "--en-source", help="Optional English source file."),
+    judge: str = typer.Option("", "--judge", help="Optional provider:model for reader-mirror tiebreak."),
+) -> None:
+    """Rank candidate Arabic drafts with MBR Jaccard consensus + QA (zero BLEU / zero chrF++)."""
+    texts = [p.read_text(encoding="utf-8") for p in files]
+    en_text = en_source.read_text(encoding="utf-8") if en_source else ""
+    j_prov = None
+    if judge.strip():
+        jp, jm = judge.split(":", 1) if ":" in judge else (judge, "")
+        j_prov = create_provider(jp.strip(), jm.strip())
+    res = rerank_candidates_mbr(texts, en_source=en_text, judge_provider=j_prov)
+    table = Table(title="Shoula MBR Reranking (No BLEU / No chrF++)")
+    table.add_column("Rank", justify="right")
+    table.add_column("File")
+    table.add_column("Total", justify="right")
+    table.add_column("Aranjiyyah", justify="right")
+    table.add_column("Craft", justify="right")
+    table.add_column("Morpho", justify="right")
+    table.add_column("Jaccard", justify="right")
+    for rank_i, row in enumerate(res["ranking"], start=1):
+        table.add_row(
+            str(rank_i),
+            files[row["index"]].name,
+            f"{row['total_score']:.2f}",
+            str(row["aranjiyyah_score"]),
+            f"{row['craft_score']:.1f}",
+            str(row["morpho_errors"]),
+            f"{row['jaccard_consensus']:.3f}",
+        )
+    console.print(table)
+    winner = files[res["best_index"]]
+    console.print(f"[green]Winner: {winner}[/green]")
+
+
+@app.command("graph")
+def graph_cmd(
+    slug: str = typer.Argument(..., help="Project slug."),
+    chapter: int = typer.Option(1, "--chapter", "-c", help="Chapter number to query/stamp."),
+    set_state: str = typer.Option("", "--set-state", help="Format: 'Entity=Status'."),
+    set_edge: str = typer.Option("", "--set-edge", help="Format: 'Source|relation|Target'."),
+    projects_dir: Path | None = typer.Option(None, "--projects-dir", hidden=True),
+) -> None:
+    """Inspect or update a project's whole-book temporal knowledge graph (`book_graph.json`)."""
+    pipe = _pipe(slug, projects_dir)
+    kg = BookKnowledgeGraph(pipe.project_dir / "book_graph.json")
+    changed = False
+    if set_state and "=" in set_state:
+        name, status = set_state.split("=", 1)
+        kg.set_entity_state(name.strip(), chapter, status.strip())
+        changed = True
+    if set_edge and set_edge.count("|") == 2:
+        src_e, rel_e, tgt_e = [x.strip() for x in set_edge.split("|", 2)]
+        kg.set_relationship(src_e, rel_e, tgt_e, from_chapter=chapter)
+        changed = True
+    if changed:
+        kg.save()
+    ctx = kg.format_context(chapter)
+    console.print(Panel(ctx or "(empty graph for this chapter)", title=f"Book Graph: {slug} @ ch {chapter}"))
+
+
+@app.command("diacritize")
+def diacritize_cmd(
+    input_file: Path = typer.Argument(..., help="Arabic text/Markdown file."),
+    out: Path | None = typer.Option(None, "--out", "-o", help="Optional output path (defaults to stdout)."),
+) -> None:
+    """Apply selective functional literary diacritics (التشكيل الوظيفي الخفيف)."""
+    text = input_file.read_text(encoding="utf-8")
+    diac, stats = apply_functional_diacritics(text)
+    if out:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(diac, encoding="utf-8")
+        console.print(f"[green]Diacritized ({stats['applied']} marks) → {out}[/green]")
+    else:
+        console.print(diac)
